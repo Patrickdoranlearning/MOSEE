@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-07-06 — Consistency remediation: single analysis engine + cross-stack fixes
+
+- `6b733ca` fix(methodology): unify the analysis engine into `MOSEE/analysis_runner.py` — retires the forked on-demand copy that flipped verdicts (abs-growth, phantom-5% imputation, fabricated EPS), crashed on distressed stocks, and NULLed `implied_annual_return`; adds NaN earnings-power gate, one quality-grade scale across Python+web, MoS/MOSEE band alignment, PDF WATCHLIST/INSUFFICIENT-DATA fix, `auth()` on analyze/ai-analysis/knowledge-base + shared `runPythonScript`, email case-normalization, cap_size derivation + scuttlebutt for all paths
+- `0f43597` fix(db): Phase 4 — on-demand runs tagged `kind='on_demand'`, excluded from the deep-dive cooldown (dual-stack: `run_on_demand.py` write + `db.ts` read filters + `AnalysisRun.kind`)
+- Audit: `reports/CONSISTENCY-AUDIT-2026-07-06.md` (3-agent read-only sweep). Gates: quant-reviewer APPROVED (weekly stored output unchanged, FX blocks intact, only intended NaN verdict flip), validator VALIDATED. tsc/py_compile clean
+- On branch `consistency-remediation` (base `6d366c7`); NOT merged/pushed. Deferred (own passes): confidence-scale unify, numeric.py, error-envelope sweep, rate-limiter wrappers, dead-code. Pending on Patrick: live before/after verdict comparison (no pandas here) before merge
+- 8 FIXED-REGISTRY entries added (no-fork rule, NaN gate, grade scale, on-demand cooldown exclusion, cap_size/scuttlebutt, auth, email, top-picks sort)
+
 ## 2026-06-12 — Wealth education layer
 
 - `0267b6f` feat(web): wealth education layer — book/guru teachings registry (8 books, 48 teachings, attribution honesty flags), TeachingCard on all 8 wealth tools, Learn Library + guru sections on cure pages, Skills page (Cure 7) + DELETE endpoint, debt-payoff calculator tab, net-worth auto-snapshot, honest cure scores 5/6/7 (`number | null`, "Not tracked" UI)
