@@ -88,7 +88,11 @@ def run_on_demand(ticker: str) -> dict:
     log("Saving to database...")
     try:
         db = MOSEEDatabaseClient()
-        run_id = db.start_analysis_run()
+        # Tag this as an on-demand single-ticker run so it is excluded from the
+        # deep-dive cooldown/active checks (getLatestRun/getActiveRun in db.ts).
+        # Otherwise a routine web re-analyse re-arms the monthly cooldown and the
+        # full-market deep dive can be perpetually skipped.
+        run_id = db.start_analysis_run(kind='on_demand', scope={'on_demand': True})
         saved = db.save_analysis_result(run_id, result)
         db.complete_analysis_run(run_id, 1 if saved else 0)
 

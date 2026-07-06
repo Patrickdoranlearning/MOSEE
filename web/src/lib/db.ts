@@ -239,7 +239,10 @@ export async function getIndustryPeers(industry: string, excludeTicker: string):
 export type AnalysisRun = {
   id: string
   status: 'pending' | 'running' | 'completed' | 'failed'
-  kind: 'manual' | 'scheduled'
+  // 'on_demand' = a single-ticker web re-analyse. These are EXCLUDED from the
+  // deep-dive cooldown/active checks (getLatestRun/getActiveRun) so a user
+  // re-analysing one stock never suppresses or masks the full-market monthly run.
+  kind: 'manual' | 'scheduled' | 'on_demand'
   triggered_by: string | null
   total_stocks: number
   current_index: number
@@ -305,10 +308,14 @@ export async function sweepStaleRuns(): Promise<number> {
 }
 
 export async function getLatestRun(): Promise<AnalysisRun | null> {
+  // Exclude on-demand single-ticker runs: the "latest deep dive" the cooldown
+  // and status UI care about is a full-market/manual batch, never a one-stock
+  // web re-analyse (which would otherwise perpetually re-arm the cooldown).
   const { rows } = await sql`
     SELECT id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
            stocks_analyzed, error_message, started_at, finished_at, created_at
     FROM mosee_analysis_runs
+    WHERE kind <> 'on_demand'
     ORDER BY created_at DESC
     LIMIT 1
   `
@@ -316,11 +323,13 @@ export async function getLatestRun(): Promise<AnalysisRun | null> {
 }
 
 export async function getActiveRun(): Promise<AnalysisRun | null> {
+  // On-demand single-ticker runs must not 409 a deep-dive trigger or masquerade
+  // as an in-flight deep dive in the status UI.
   const { rows } = await sql`
     SELECT id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
            stocks_analyzed, error_message, started_at, finished_at, created_at
     FROM mosee_analysis_runs
-    WHERE status IN ('pending', 'running')
+    WHERE status IN ('pending', 'running') AND kind <> 'on_demand'
     ORDER BY created_at DESC
     LIMIT 1
   `

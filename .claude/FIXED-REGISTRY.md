@@ -157,3 +157,19 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: `margin_of_safety ASC NULLS LAST`. Any other MoS-based sort in the codebase must sort ascending for "best/cheapest first" — never assume higher-is-better for a MoS ratio
 - **Date**: 2026-07-06
 - **Protected until**: permanent
+
+### On-demand runs excluded from the deep-dive cooldown
+- **File**: `scripts/run_on_demand.py` (~91, `start_analysis_run(kind='on_demand', ...)`) and `web/src/lib/db.ts` (`getLatestRun`/`getActiveRun` + `AnalysisRun.kind`)
+- **Lines**: see functions above
+- **What was fixed**: a single-ticker web re-analyse wrote a `mosee_analysis_runs` row with the default `kind='scheduled'`; the cooldown/active readers had no kind filter, so a routine re-analyse re-armed the monthly cooldown and the full-market deep dive could be perpetually skipped (and an in-flight on-demand run 409'd the deep-dive trigger / showed as the "latest deep dive")
+- **What the fix looks like**: on-demand runs are tagged `kind='on_demand'` (Python write side); `getLatestRun` and `getActiveRun` both carry `WHERE ... kind <> 'on_demand'` (TS read side); `AnalysisRun.kind` union includes `'on_demand'`. This is a DUAL-STACK pair — the write tag and BOTH read filters must stay together. No CHECK constraint on `kind`, so no DDL. Never drop the read filters while keeping the write tag (or vice versa)
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Analysis engine derives cap_size and computes scuttlebutt for all paths
+- **File**: `MOSEE/analysis_runner.py` (`_derive_cap_size`, cap_size fallback in the result dict; scuttlebutt block gated by `include_scuttlebutt`)
+- **Lines**: see functions above
+- **What was fixed**: during the pipeline unification the on-demand path lost two things the old forks had — (1) `cap_size` came from `ticker_info.get('cap')`, which is None for on-demand (yfinance has no 'cap' key), so a re-analyse upserted `cap_size=NULL` and the ticker vanished from cap-size filters; (2) the scuttlebutt / competitive-advantage block was dropped, so `all_metrics.scuttlebutt` was never produced and `CompetitorAnalysis.tsx`'s "re-run analysis to generate scuttlebutt" prompt became permanently false
+- **What the fix looks like**: `cap_size = ticker_info.get('cap') or _derive_cap_size(stock_cap)` — always resolves to a real bucket. Scuttlebutt is computed for ALL paths (`include_scuttlebutt=True` default), additive to `all_metrics` only, failure-tolerant, and NEVER feeds a verdict/score. Keep both in the single engine — do not let a future refactor drop them on one path only
+- **Date**: 2026-07-06
+- **Protected until**: permanent
