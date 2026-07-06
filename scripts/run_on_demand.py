@@ -46,17 +46,11 @@ def run_on_demand(ticker: str) -> dict:
 
     Returns a dict with status and result summary.
     """
-    # Import run_single_analysis from run_local_report via importlib
-    # (scripts/ is not a Python package, so we load by file path)
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "run_local_report",
-        Path(__file__).parent / "run_local_report.py"
-    )
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    run_single_analysis = mod.run_single_analysis
-
+    # Use the single shared analysis engine (same code path as the weekly
+    # batch runner) so on-demand rows can never diverge from weekly-computed
+    # rows in the table the site serves.
+    from MOSEE.analysis_runner import run_single_analysis
+    from MOSEE.data_retrieval.market_data import get_ticker_info
     from MOSEE.db_client import MOSEEDatabaseClient
 
     log(f"Starting analysis for {ticker}...")
@@ -64,8 +58,24 @@ def run_on_demand(ticker: str) -> dict:
     start_date = "2020-01-01"
     end_date = datetime.now().strftime("%Y-%m-%d")
 
-    # Run the analysis (reuses run_local_report's self-contained version)
-    result = run_single_analysis(ticker, start_date, end_date)
+    # Fetch company metadata (name/industry/country) for the result row. Best
+    # effort — the engine tolerates an empty dict.
+    ticker_info = {}
+    try:
+        info = get_ticker_info(ticker) or {}
+        ticker_info = {
+            'name': info.get('shortName') or info.get('longName') or ticker,
+            'industry': info.get('industry') or info.get('sector'),
+            'country': info.get('country'),
+            'cap': info.get('cap'),
+            'fiftyTwoWeekHigh': info.get('fiftyTwoWeekHigh'),
+            'fiftyTwoWeekLow': info.get('fiftyTwoWeekLow'),
+        }
+    except Exception as e:
+        log(f"Warning: could not fetch ticker info: {e}")
+
+    # Run the analysis via the shared engine
+    result = run_single_analysis(ticker, start_date, end_date, ticker_info)
 
     if result is None:
         return {

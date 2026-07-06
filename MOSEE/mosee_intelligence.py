@@ -447,7 +447,8 @@ def _determine_verdict(
     confidence: str,
     mosee_score: float = None,
     years_to_payback: float = None,
-    earnings_equity: float = None
+    earnings_equity: float = None,
+    required_mos: float = 0.70
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -479,7 +480,10 @@ def _determine_verdict(
     thresholds = {
         "mosee_min": 0.05,
         "payback_max": 50,
-        "mos_required": 0.70,
+        # Risk-adjusted required MoS actually used for the has_mos gate decision
+        # (tightened to 0.60/0.50 for cyclical/turnaround/distressed upstream).
+        # Never hardcode 0.70 here — the disclosed threshold must match the gate.
+        "mos_required": required_mos,
         "quality_min": 65,
         "strong_buy_mos": 0.50,
         "buy_mos": 0.70,
@@ -514,12 +518,24 @@ def _determine_verdict(
     # mosee_score/years_to_payback are None and the threshold checks below are
     # skipped — without these explicit branches the gate would pass with
     # "Acceptable earnings power" and hand a loss-maker a BUY/ACCUMULATE verdict.
-    if earnings_equity is not None and earnings_equity <= 0:
-        has_poor_earnings_power = True
-        earnings_details.append("Negative average earnings")
-    elif earnings_equity is None:
+    # A NaN earnings_equity (e.g. get_earnings_equity divided by a NaN market cap
+    # from yfinance) must NOT slip through: float('nan') <= 0 is False and NaN is
+    # not None, so without this explicit check a NaN would skip both branches and
+    # the gate would pass as if earnings power were fine. Treat NaN the same as
+    # an unknown/absent value.
+    ee_is_nan = False
+    if earnings_equity is not None:
+        try:
+            ee_is_nan = math.isnan(earnings_equity)
+        except (TypeError, ValueError):
+            ee_is_nan = False
+
+    if earnings_equity is None or ee_is_nan:
         has_poor_earnings_power = True
         earnings_details.append("Earnings power unknown")
+    elif earnings_equity <= 0:
+        has_poor_earnings_power = True
+        earnings_details.append("Negative average earnings")
 
     if mosee_score is not None and mosee_score < 0.05:
         has_poor_earnings_power = True
@@ -586,7 +602,7 @@ def _determine_verdict(
     gates.append({
         "gate": "Margin of Safety",
         "passed": has_mos,
-        "detail": f"MoS ratio {mos_ratio:.2f} {'<=' if has_mos else '>'} 0.70 threshold — {'trading below' if has_mos else 'trading above'} conservative intrinsic value"
+        "detail": f"MoS ratio {mos_ratio:.2f} {'<=' if has_mos else '>'} {required_mos:.2f} threshold — {'trading below' if has_mos else 'trading above'} conservative intrinsic value"
     })
 
     # Gate 4: Quality Check
@@ -760,7 +776,8 @@ def generate_mosee_intelligence(
         valuation.composite_confidence.value,
         mosee_score=mosee_score,
         years_to_payback=years_to_payback,
-        earnings_equity=earnings_equity
+        earnings_equity=earnings_equity,
+        required_mos=required_mos
     )
     
     # Generate recommendation text

@@ -1,3 +1,4 @@
+import { spawn } from 'child_process'
 import path from 'path'
 import fs from 'fs'
 
@@ -9,4 +10,43 @@ export function moseePython(projectRoot: string): string {
   const venv = path.join(projectRoot, 'venv311', 'bin', 'python')
   if (fs.existsSync(venv)) return venv
   return 'python'
+}
+
+// Spawn a MOSEE Python script and collect its output. Resolves on process
+// `close` with the exit code plus captured stdout/stderr — never rejects on a
+// non-zero exit, so each caller decides how to interpret failure. Rejects only
+// when the process fails to start (`error`). Mirrors the resolution the API
+// routes previously duplicated inline (projectRoot one level up from web/,
+// scripts under projectRoot/scripts, interpreter via moseePython).
+export function runPythonScript(
+  scriptName: string,
+  args: string[],
+  opts: { timeoutMs: number },
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const projectRoot = path.resolve(process.cwd(), '..')
+    const scriptPath = path.join(projectRoot, 'scripts', scriptName)
+
+    const proc = spawn(moseePython(projectRoot), [scriptPath, ...args], {
+      cwd: projectRoot,
+      env: { ...process.env },
+      timeout: opts.timeoutMs,
+    })
+
+    let stdout = ''
+    let stderr = ''
+
+    proc.stdout.on('data', (data: Buffer) => { stdout += data.toString() })
+    proc.stderr.on('data', (data: Buffer) => { stderr += data.toString() })
+
+    proc.on('close', (code) => {
+      // code is null when the process is killed by a signal (e.g. timeout);
+      // surface that as a non-zero exit so callers stay on their failure path.
+      resolve({ code: code ?? 1, stdout, stderr })
+    })
+
+    proc.on('error', (err) => {
+      reject(err)
+    })
+  })
 }

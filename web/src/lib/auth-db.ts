@@ -40,9 +40,12 @@ export async function createUser(
   passwordHash: string,
   name?: string
 ): Promise<DBUser> {
+  // Normalize at the write boundary — uniqueness is enforced case-insensitively
+  // (getUserByEmail uses LOWER(email)), so store the canonical lowercased form.
+  const normalizedEmail = email.trim().toLowerCase()
   const { rows } = await sql`
     INSERT INTO mosee_users (email, password_hash, name)
-    VALUES (${email}, ${passwordHash}, ${name || null})
+    VALUES (${normalizedEmail}, ${passwordHash}, ${name || null})
     RETURNING *
   `
   return rows[0] as unknown as DBUser
@@ -59,10 +62,11 @@ export async function findOrCreateOAuthUser(
   let user = await getUserByEmail(email)
 
   if (!user) {
-    // Create user
+    // Create user — store the canonical lowercased email (see createUser).
+    const normalizedEmail = email.trim().toLowerCase()
     const { rows } = await sql`
       INSERT INTO mosee_users (email, name, image, email_verified)
-      VALUES (${email}, ${name}, ${image}, NOW())
+      VALUES (${normalizedEmail}, ${name}, ${image}, NOW())
       RETURNING *
     `
     user = rows[0] as unknown as DBUser

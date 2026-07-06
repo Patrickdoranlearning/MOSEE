@@ -55,7 +55,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Protected until**: permanent
 
 ### FX never-fabricate contract — None propagates, never a fake 1.0
-- **File**: `MOSEE/data_retrieval/market_data.py` (`get_exchange_rate_to_usd`, `convert_value_to_usd`, `convert_dataframe_to_usd`), `MOSEE/data_retrieval/rate_limiter.py` (`get_fx_pair_rate`), `scripts/run_local_report.py` (~166-178), `scripts/run_weekly_analysis.py` (~186-193)
+- **File**: `MOSEE/data_retrieval/market_data.py` (`get_exchange_rate_to_usd`, `convert_value_to_usd`, `convert_dataframe_to_usd`), `MOSEE/data_retrieval/rate_limiter.py` (`get_fx_pair_rate`), `MOSEE/analysis_runner.py` (skip-on-None-rate block, ~151-163 — the single shared engine; the per-script blocks in run_local_report.py/run_weekly_analysis.py were consolidated here on 2026-07-06)
 - **Lines**: see functions above
 - **What was fixed**: FX rates now come exclusively from yfinance pair tickers (`{CCY}USD=X`) through the rate limiter with TTL cache — freecurrencyapi/forex_python removed. A failed/unknown rate returns `None`, the ticker is skipped with a warning, and the on-demand path no longer crashes with TypeError
 - **What the fix looks like**: NO code path may return or substitute a default rate (1.0 or otherwise). `get_fx_pair_rate` guards empty history/NaN/Inf/zero/negative and never caches None. `convert_value_to_usd` returns None and `convert_dataframe_to_usd` returns the df unconverted (with warning) when the rate is None. Both analysis scripts skip the ticker on a None rate. NEVER reintroduce a keyed FX API or a fabricated fallback rate
@@ -92,4 +92,68 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What was fixed**: Total Repaid read the live balance input, so editing inputs after calculating silently desynced it from the displayed schedule
 - **What the fix looks like**: `schedule.reduce((sum, row) => sum + (Number(row.payment) || 0), 0)` — always derived from the schedule rows, never from input state
 - **Date**: 2026-06-12
+- **Protected until**: permanent
+
+### Single analysis engine — on-demand can never diverge from weekly
+- **File**: `MOSEE/analysis_runner.py` (new, single source of truth for `run_single_analysis`), consumed by `scripts/run_weekly_analysis.py`, `scripts/run_on_demand.py`, `scripts/run_local_report.py`
+- **Lines**: whole module
+- **What was fixed**: `scripts/run_local_report.py` carried a stale, buggy fork of the per-ticker engine (fabricated 5% phantom growth, `abs(earnings_growth)` flipping decliners into "growers", fabricated `eps_10yr_ago = eps * 0.7`, total-vs-per-share net income mismatch feeding Graham criterion 5, MoS stored as `0` instead of `None` causing `TypeError` on distressed tickers). The web's on-demand "Re-Analyse" button called this fork and upserted its output over the correct weekly-computed row in the same DB table the site serves
+- **What the fix looks like**: exactly ONE `run_single_analysis(ticker, start_date, end_date, ticker_info, db_client=None)` implementation, extracted verbatim from the (correct) weekly script. All three entry-point scripts import it. NEVER let `run_local_report.py` or any new on-demand path grow its own duplicate per-ticker analysis logic again — it must always call `MOSEE.analysis_runner.run_single_analysis`
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Market MoS / Market MOSEE — both sides of the ratio in the same currency
+- **File**: `MOSEE/analysis_runner.py` (~232-240, market-average price conversion)
+- **Lines**: see above
+- **What was fixed**: `current_price` was FX-converted to USD but the historical average price used for Market MoS was computed from the never-converted `stock_data['Close']` series — comparing a USD number to a local-currency number. For JPY tickers this made Market MoS wrong by ~150x (fairly-priced stocks read as absurdly undervalued); for GBP it flipped the direction of the error. Verified live: 7203.T Market MoS went from ~0.007 to 1.32 (now consistent with PAD/DCF/Book MoS in the 0.7-0.8 range); SHEL.L from a GBP-skewed ratio to 1.31 (consistent with PAD/DCF/Book MoS in the 1.2-2.0 range)
+- **What the fix looks like**: the average price (or the `Close` series before averaging) is converted with the SAME `trading_to_usd_rate` used for `current_price`, inside the same guarded block that already skips the ticker on an unknown FX rate (see FX never-fabricate contract above — never fabricate a rate here either)
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Verdict rationale discloses the actual risk-adjusted MoS threshold
+- **File**: `MOSEE/mosee_intelligence.py` (`_determine_verdict` ~443-451, `thresholds` dict ~483-489, Gate 3 detail string ~589-598, caller `generate_mosee_intelligence` ~697-780)
+- **Lines**: see above
+- **What was fixed**: `generate_mosee_intelligence` risk-adjusts `required_mos` to 0.60 (cyclical/turnaround) or 0.50 (distressed) and uses it correctly for the actual `has_mos` gate decision, but `_determine_verdict` hardcoded `0.70` in both the disclosed `thresholds` dict and the printed Gate 3 rationale string — so a cyclical stock failing at MoS 0.65 showed a rationale claiming "0.65 > 0.70 threshold — FAILED", which is arithmetically false. Verified live: SHEL.L (classified Cyclical) now correctly discloses "MoS ratio 1.52 > 0.60 threshold"; 7203.T (not cyclical) correctly discloses the standard "0.70 threshold"
+- **What the fix looks like**: `required_mos` is threaded as an explicit parameter into `_determine_verdict` and used in place of any hardcoded 0.70 in both the thresholds payload and the detail string. This is a disclosure-only fix — it must never change what `has_mos`/the verdict actually decides, only what the rationale says was decided
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### NaN earnings_equity no longer bypasses the loss-maker gate
+- **File**: `MOSEE/mosee_intelligence.py` (~517-538, earnings-power gate)
+- **Lines**: see above
+- **What was fixed**: the gate checked `earnings_equity <= 0` and `earnings_equity is None`, but `float('nan') <= 0` is `False` and NaN `is not None` — so a NaN `earnings_equity` (produced when `get_earnings_equity` divides by a NaN market cap from yfinance) skipped both checks and fell through as if earnings power were acceptable, potentially reaching a BUY-capable verdict on unknown data
+- **What the fix looks like**: an explicit `math.isnan(earnings_equity)` check alongside the existing `<= 0` and `is None` branches, routing NaN to the same "Earnings power unknown" outcome as `None`. NEVER let a NaN financial value silently pass a gate that's supposed to catch missing/invalid data — treat NaN the same as unknown, not the same as "fine"
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### One quality-grade scale, not three
+- **File**: `MOSEE/mosee_intelligence.py` (`_calculate_quality_grade` ~181-194, source of truth), `MOSEE/scoring/composite_score.py` (~650-665), `web/src/components/MarketPulse.tsx` (~10-20)
+- **Lines**: see above
+- **What was fixed**: three independent grade-letter scales existed for the same 0-100 score — Python's `_calculate_quality_grade` (90/80/70/60/50), `composite_score.py`'s own grading (80/70/55/40, no A+), and the web dashboard's `MarketPulse.tsx` (90/75/60/40/20). The same score could be a "D" on one component and a "C" on another on the same page
+- **What the fix looks like**: all three now use the SAME breakpoints — A+≥90, A≥80, B≥70, C≥60, D≥50, else F. If a fourth grading surface is ever added, it must copy these breakpoints exactly, not invent new ones "for that context"
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Auth required on mutating on-demand analysis routes
+- **File**: `web/src/app/api/analyze/[ticker]/route.ts` (~67-74), `web/src/app/api/ai-analysis/[ticker]/route.ts`, `web/src/app/api/knowledge-base/route.ts`
+- **Lines**: see above
+- **What was fixed**: these routes spawned Python processes and wrote to the production DB (or, for ai-analysis, spent paid Gemini API credits; for knowledge-base, wrote/deleted files on disk) with zero session/auth check — anyone on the internet could trigger them
+- **What the fix looks like**: `const session = await auth(); if (!session?.user?.id) return 401` before any mutation/spawn, matching the existing pattern already used by `api/deep-dive/trigger`. Any new mutating API route must follow this same pattern — check `api/deep-dive/trigger/route.ts` for the reference implementation
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Email uniqueness enforced consistently (lowercase at write)
+- **File**: `web/src/lib/auth-db.ts` (`createUser` ~40-50, `findOrCreateOAuthUser` ~62-72)
+- **Lines**: see above
+- **What was fixed**: `getUserByEmail` looks up case-insensitively (`LOWER(email)`) but `createUser`/OAuth user creation inserted the raw-case email, so two signups differing only in case both inserted successfully and login resolution became nondeterministic
+- **What the fix looks like**: `email.trim().toLowerCase()` at both insert sites, storing the canonical lowercased form. Any new user-creation path must normalize the same way before insert
+- **Date**: 2026-07-06
+- **Protected until**: permanent
+
+### Top Picks sorts cheapest-first, not most-expensive-first
+- **File**: `web/src/lib/db.ts` (`getTopPicks` ~82-88)
+- **Lines**: see above
+- **What was fixed**: the tiebreak within a verdict+quality tier sorted `margin_of_safety DESC`, surfacing the LEAST discounted (most expensive) stock first — inverted from the engine's convention that a lower MoS ratio (price/conservative value) means cheaper and better
+- **What the fix looks like**: `margin_of_safety ASC NULLS LAST`. Any other MoS-based sort in the codebase must sort ascending for "best/cheapest first" — never assume higher-is-better for a MoS ratio
+- **Date**: 2026-07-06
 - **Protected until**: permanent

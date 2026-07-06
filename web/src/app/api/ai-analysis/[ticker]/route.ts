@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { spawn } from 'child_process'
-import path from 'path'
-import { moseePython } from '@/lib/python'
+import { auth } from '@/auth'
+import { runPythonScript } from '@/lib/python'
 import { sql } from '@vercel/postgres'
 
 interface RouteContext {
@@ -11,51 +10,42 @@ interface RouteContext {
 // Track active AI analyses to prevent concurrent runs
 const activeAnalyses = new Set<string>()
 
-function runAIAnalysis(ticker: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const projectRoot = path.resolve(process.cwd(), '..')
-    const scriptPath = path.join(projectRoot, 'scripts', 'run_ai_analysis.py')
+async function runAIAnalysis(ticker: string): Promise<void> {
+  let code: number
+  let stderr: string
+  try {
+    ({ code, stderr } = await runPythonScript('run_ai_analysis.py', [ticker, '--verbose'], { timeoutMs: 180_000 })) // 3 minutes — AI analysis takes longer
+  } catch (err) {
+    throw new Error(`Failed to start AI analysis process: ${err instanceof Error ? err.message : String(err)}`)
+  }
 
-    const proc = spawn(moseePython(projectRoot), [scriptPath, ticker, '--verbose'], {
-      cwd: projectRoot,
-      env: { ...process.env },
-      timeout: 180_000, // 3 minutes — AI analysis takes longer
-    })
+  if (stderr) {
+    console.log(`[ai-analysis/${ticker}] ${stderr}`)
+  }
 
-    let stderr = ''
-
-    proc.stderr.on('data', (data: Buffer) => {
-      stderr += data.toString()
-    })
-
-    proc.on('close', (code) => {
-      if (stderr) {
-        console.log(`[ai-analysis/${ticker}] ${stderr}`)
-      }
-
-      if (code === 0) {
-        resolve()
-      } else {
-        reject(new Error(
-          `AI analysis process exited with code ${code}: ${stderr.slice(-300)}`
-        ))
-      }
-    })
-
-    proc.on('error', (err) => {
-      reject(new Error(`Failed to start AI analysis process: ${err.message}`))
-    })
-  })
+  if (code !== 0) {
+    throw new Error(
+      `AI analysis process exited with code ${code}: ${stderr.slice(-300)}`
+    )
+  }
 }
 
 async function fetchAIAnalysis(ticker: string) {
   const result = await sql`
     SELECT * FROM mosee_ai_analyses
-    WHERE ticker = ${ticker}
+    WHERE UPPER(ticker) = UPPER(${ticker})
     ORDER BY analysis_date DESC
     LIMIT 1
   `
-  return result.rows.length > 0 ? result.rows[0] : null
+  if (result.rows.length === 0) return null
+  const row = result.rows[0]
+  // composite_ai_score is NUMERIC(5,2); @vercel/postgres returns NUMERIC as a
+  // string. The client calls .toFixed() on it, which throws on a string — coerce
+  // to a real number here (same discipline as convertNumericFields in db.ts).
+  if (row.composite_ai_score != null) {
+    row.composite_ai_score = Number(row.composite_ai_score)
+  }
+  return row
 }
 
 /**
@@ -66,6 +56,13 @@ export async function POST(
   request: NextRequest,
   context: RouteContext
 ): Promise<NextResponse> {
+  // This route spawns a Python process and spends paid Gemini credits, so it
+  // must be authenticated — same session gate as the other mutating routes.
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { ticker } = await context.params
   const sanitized = ticker.toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
 

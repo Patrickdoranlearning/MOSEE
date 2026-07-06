@@ -68,7 +68,7 @@ function pctColor(val: number | null): string {
 function mosColor(mos: number | null): string {
   if (mos == null || !isFinite(mos)) return 'text-gray-500'
   if (mos < 0.5) return 'text-green-600'
-  if (mos < 0.75) return 'text-emerald-600'
+  if (mos < 0.70) return 'text-emerald-600'
   if (mos < 1.0) return 'text-yellow-600'
   return 'text-red-600'
 }

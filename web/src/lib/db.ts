@@ -82,7 +82,10 @@ export async function getTopPicks(limit: number = 10): Promise<StockAnalysis[]> 
         ELSE 4
       END,
       quality_score DESC NULLS LAST,
-      margin_of_safety DESC NULLS LAST
+      -- MoS ratio = price / conservative value: LOWER = cheaper = better. Within a
+      -- verdict+quality tier, surface the most-discounted stock first (ASC), not
+      -- the most expensive. NULLS LAST so unknown-MoS rows never lead the picks.
+      margin_of_safety ASC NULLS LAST
     LIMIT ${limit}
   `
 

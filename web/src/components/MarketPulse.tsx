@@ -7,12 +7,15 @@ interface MarketPulseProps {
   analyses: StockSummary[]
 }
 
+// Breakpoints MUST match _calculate_quality_grade in MOSEE/mosee_intelligence.py
+// (>=90 A+, >=80 A, >=70 B, >=60 C, >=50 D, else F) so the dashboard average
+// grade agrees with every per-stock grade.
 function getGradeForScore(score: number): QualityGrade {
   if (score >= 90) return 'A+'
-  if (score >= 75) return 'A'
-  if (score >= 60) return 'B'
-  if (score >= 40) return 'C'
-  if (score >= 20) return 'D'
+  if (score >= 80) return 'A'
+  if (score >= 70) return 'B'
+  if (score >= 60) return 'C'
+  if (score >= 50) return 'D'
   return 'F'
 }
 

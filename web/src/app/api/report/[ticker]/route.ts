@@ -1870,7 +1870,20 @@ export async function GET(
         yPos += 6
         pdf.text('2. Do not add at current prices', margin + 5, yPos)
         yPos += 6
+      } else if (verdict === 'WATCHLIST') {
+        // WATCHLIST = quality company trading above a safe entry price. The
+        // engine's guidance is to wait for a better price, NOT to exit.
+        pdf.text('1. Add to watchlist — quality business, price too high today', margin + 5, yPos)
+        yPos += 6
+        pdf.text('2. Wait for a pullback to your margin-of-safety entry', margin + 5, yPos)
+        yPos += 6
+      } else if (verdict === 'INSUFFICIENT DATA') {
+        pdf.text('1. Insufficient data — do not act on this analysis', margin + 5, yPos)
+        yPos += 6
+        pdf.text('2. Revisit once more financial history is available', margin + 5, yPos)
+        yPos += 6
       } else {
+        // REDUCE / SELL / AVOID
         pdf.text('1. Consider exiting position if owned', margin + 5, yPos)
         yPos += 6
         pdf.text('2. Look for better opportunities elsewhere', margin + 5, yPos)

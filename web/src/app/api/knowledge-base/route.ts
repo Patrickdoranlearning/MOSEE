@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import { moseePython } from '@/lib/python'
+import { auth } from '@/auth'
+import { runPythonScript } from '@/lib/python'
 
 const KB_DIR = path.resolve(process.cwd(), '..', 'knowledge_base')
+
+// Guard against concurrent rebuilds — build_knowledge_base.py is a 10-minute
+// spawn; without this, repeated POSTs stack multiple concurrent builds.
+let rebuildInProgress = false
 
 // Allowed subdirectories
 const CATEGORIES = ['berkshire_letters', 'book_principles', 'marks_memos', 'munger_speeches'] as const
@@ -100,7 +104,19 @@ export async function GET(request: NextRequest) {
  * Add or update a knowledge base file, or trigger rebuild.
  */
 export async function POST(request: NextRequest) {
-  const body = await request.json()
+  // Mutating route: writes files to the server and spawns Python. Require a
+  // session, matching the other mutating routes (deep-dive/trigger, wealth-tree).
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
+  }
+
+  let body
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ status: 'error', error: 'Invalid JSON body' }, { status: 400 })
+  }
   const { action } = body
 
   if (action === 'rebuild') {
@@ -143,6 +159,12 @@ export async function POST(request: NextRequest) {
  * Delete a knowledge base file.
  */
 export async function DELETE(request: NextRequest) {
+  // Mutating route: deletes files from the server. Require a session.
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const filePath = searchParams.get('file')
 
@@ -162,43 +184,38 @@ export async function DELETE(request: NextRequest) {
 }
 
 async function rebuildKB(): Promise<NextResponse> {
-  return new Promise((resolve) => {
-    const projectRoot = path.resolve(process.cwd(), '..')
-    const scriptPath = path.join(projectRoot, 'scripts', 'build_knowledge_base.py')
+  if (rebuildInProgress) {
+    return NextResponse.json(
+      { status: 'error', error: 'A knowledge-base rebuild is already in progress' },
+      { status: 409 }
+    )
+  }
+  rebuildInProgress = true
 
-    const proc = spawn(moseePython(projectRoot), [scriptPath], {
-      cwd: projectRoot,
-      env: { ...process.env },
-      timeout: 600_000,  // 10 min — first run downloads embedding model
-    })
-
-    let stdout = ''
-    let stderr = ''
-
-    proc.stdout.on('data', (data: Buffer) => { stdout += data.toString() })
-    proc.stderr.on('data', (data: Buffer) => { stderr += data.toString() })
-
-    proc.on('close', (code) => {
-      if (code === 0) {
-        resolve(NextResponse.json({
-          status: 'ok',
-          message: 'Knowledge base rebuilt successfully',
-          output: stdout,
-        }))
-      } else {
-        resolve(NextResponse.json({
-          status: 'error',
-          error: `Build failed with code ${code}`,
-          output: stdout + '\n' + stderr,
-        }, { status: 500 }))
-      }
-    })
-
-    proc.on('error', (err) => {
-      resolve(NextResponse.json({
-        status: 'error',
-        error: `Failed to start build: ${err.message}`,
-      }, { status: 500 }))
-    })
-  })
+  try {
+    const { code, stdout, stderr } = await runPythonScript(
+      'build_knowledge_base.py',
+      [],
+      { timeoutMs: 600_000 },  // 10 min — first run downloads embedding model
+    )
+    if (code === 0) {
+      return NextResponse.json({
+        status: 'ok',
+        message: 'Knowledge base rebuilt successfully',
+        output: stdout,
+      })
+    }
+    return NextResponse.json({
+      status: 'error',
+      error: `Build failed with code ${code}`,
+      output: stdout + '\n' + stderr,
+    }, { status: 500 })
+  } catch (err) {
+    return NextResponse.json({
+      status: 'error',
+      error: `Failed to start build: ${err instanceof Error ? err.message : String(err)}`,
+    }, { status: 500 })
+  } finally {
+    rebuildInProgress = false
+  }
 }

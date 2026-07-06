@@ -650,13 +650,16 @@ def calculate_composite_score(
         components.append(comp_score)
     
     # Determine grade
-    if total_score >= 80:
+    # Canonical scale — must match _calculate_quality_grade in mosee_intelligence.py
+    if total_score >= 90:
+        grade = "A+"
+    elif total_score >= 80:
         grade = "A"
     elif total_score >= 70:
         grade = "B"
-    elif total_score >= 55:
+    elif total_score >= 60:
         grade = "C"
-    elif total_score >= 40:
+    elif total_score >= 50:
         grade = "D"
     else:
         grade = "F"

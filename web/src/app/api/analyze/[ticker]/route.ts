@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { spawn } from 'child_process'
-import path from 'path'
-import { moseePython } from '@/lib/python'
+import { auth } from '@/auth'
+import { runPythonScript } from '@/lib/python'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -10,59 +9,47 @@ interface RouteContext {
 // Track active analyses to prevent concurrent runs for the same ticker
 const activeAnalyses = new Set<string>()
 
-function runAnalysis(ticker: string): Promise<{ status: string; ticker: string; [key: string]: unknown }> {
-  return new Promise((resolve, reject) => {
-    const projectRoot = path.resolve(process.cwd(), '..')
-    const scriptPath = path.join(projectRoot, 'scripts', 'run_on_demand.py')
+async function runAnalysis(ticker: string): Promise<{ status: string; ticker: string; [key: string]: unknown }> {
+  let code: number
+  let stdout: string
+  let stderr: string
+  try {
+    ({ code, stdout, stderr } = await runPythonScript('run_on_demand.py', [ticker], { timeoutMs: 120_000 }))
+  } catch (err) {
+    throw new Error(`Failed to start analysis process: ${err instanceof Error ? err.message : String(err)}`)
+  }
 
-    const proc = spawn(moseePython(projectRoot), [scriptPath, ticker], {
-      cwd: projectRoot,
-      env: { ...process.env },
-      timeout: 120_000,
-    })
+  if (stderr) {
+    console.log(`[analyze/${ticker}] ${stderr}`)
+  }
 
-    let stdout = ''
-    let stderr = ''
+  // Parse the last line of stdout as JSON (in case there's extra output)
+  const lines = stdout.trim().split('\n')
+  const lastLine = lines[lines.length - 1]
 
-    proc.stdout.on('data', (data: Buffer) => {
-      stdout += data.toString()
-    })
-
-    proc.stderr.on('data', (data: Buffer) => {
-      stderr += data.toString()
-    })
-
-    proc.on('close', (code) => {
-      if (stderr) {
-        console.log(`[analyze/${ticker}] ${stderr}`)
-      }
-
-      // Parse the last line of stdout as JSON (in case there's extra output)
-      const lines = stdout.trim().split('\n')
-      const lastLine = lines[lines.length - 1]
-
-      try {
-        const result = JSON.parse(lastLine)
-        resolve(result)
-      } catch {
-        reject(new Error(
-          code !== 0
-            ? `Analysis process exited with code ${code}: ${stderr.slice(-200)}`
-            : 'Failed to parse analysis output'
-        ))
-      }
-    })
-
-    proc.on('error', (err) => {
-      reject(new Error(`Failed to start analysis process: ${err.message}`))
-    })
-  })
+  try {
+    return JSON.parse(lastLine)
+  } catch {
+    throw new Error(
+      code !== 0
+        ? `Analysis process exited with code ${code}: ${stderr.slice(-200)}`
+        : 'Failed to parse analysis output'
+    )
+  }
 }
 
 export async function POST(
   request: NextRequest,
   context: RouteContext
 ): Promise<NextResponse> {
+  // This route spawns a Python process and overwrites stored verdicts in the
+  // production DB, so it must be authenticated — same session gate as the other
+  // mutating routes (e.g. api/deep-dive/trigger).
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { ticker } = await context.params
   const sanitized = ticker.toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
 
