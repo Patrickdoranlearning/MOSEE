@@ -8,6 +8,13 @@ Managed via `jimmy roadmap` commands (`show` / `add` / `plan` / `sync` / `releas
 
 | Item | Status | Plan | Issues | Priority |
 |------|--------|------|--------|----------|
+| **Bagger program — Phase 0 mechanical fixes** (A+ bug, NII, growth sign-flip, F7 limiter, circuit breaker, Doubler quality floor, failure ledger, on-demand warehouse) | done (2026-07-21 — verifier GREEN, quant APPROVED w/ condition applied) | `reports/UNIVERSE-BAGGER-REVIEW-2026-07-21.md` §Phase 0 | — | P0 |
+| **Bagger program — universe coverage** (full-market mode, cap taxonomy, sharded+resumable runs, tombstones, FX whitelist) | planned — **Ready** (Karen cycle 2) | `plans/PLAN-universe-coverage.md` | — | P0 |
+| **Bagger program — prospective validation** (`mosee_verdict_outcomes` triple-barrier +100%/5yr, marking job, universe snapshots) | done (2026-07-21 — implemented dual-stack, db-engineer PARITY PASS; first cohort enrolls next analysis run) | `plans/PLAN-verdict-outcomes.md` | — | P1 |
+| **Bagger program — methodology overhaul** (missing-data honesty, quality/cheapness split, durability + holder track) | planned — **Ready** (Karen cycle 2; Phases 2/3/4.1 gated on Patrick OQ5/OQ2/OQ3) | `plans/PLAN-bagger-methodology.md` | — | P0 |
+| **Bagger program — qualitative moat lens** (AI-read filings vs moat taxonomy, gate-only, UNVALIDATED until outcomes data) | planned — stub, gated on methodology Phases 2-3 + outcomes table + Gemini spend | `plans/PLAN-qualitative-moat.md` | — | P2 |
+| Cheaper universe data acquisition (F7, EDGAR bulk, price warehouse) | ready — Phase 1a folded into Phase 0 fix batch | `plans/PLAN-cheaper-universe-data.md` | — | P1 |
+| **SECURITY D1: rotate leaked freecurrencyapi key + revoke 2 GitHub PATs** | **blocked on Patrick** (accounts access) | — | — | **P0** |
 | Land in-flight cron + deep-dive work | done (2026-06-11, `4fe67fd`) | — | — | P1 |
 | Configure Vercel env vars for deep-dive (GITHUB_REPO, GITHUB_DISPATCH_TOKEN, CRON_SECRET) | planned | — | — | P1 |
 | World-class MOSEE remediation (deep-dive findings: security P0s, methodology, data, validation, UX) | planned — **blocked on Patrick decisions D1–D4** | `plans/PLAN-world-class-mosee.md` | — | P0 |

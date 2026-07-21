@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-07-21 — Bagger program launch: review, Phase 0 fixes, validation schema, 2 Ready plans
+
+- `aab7eb8` fix(engine): Phase 0 robustness batch — A+→STRONG BUY recommendation, NII removed from interest-expense fallbacks + tax-rate guard, loss-maker growth never positive, get_stock_data through rate limiter (F7 closed), doubler screen quality≥65 + buy-side verdict floor, on-demand warehouse-first db_client. Gates: verifier GREEN, quant APPROVED (condition applied)
+- `d52936d` feat(db): `mosee_verdict_outcomes` prospective validation — triple-barrier (+100%/−50%/5y, EUR total return, ACWI benchmark, all verdict cohorts incl. AVOID control), enrollment-on-verdict-change hook, universe CSV sha256 into runs.scope, monthly marking job + `mark-outcomes.yml` cron. Dual-stack, db-engineer PARITY PASS 36/36. Plan: `plans/PLAN-verdict-outcomes.md` (Implemented)
+- Foundation: `reports/UNIVERSE-BAGGER-REVIEW-2026-07-21.md` — 6-agent review (investment committee + quant + pipeline); Patrick's goal clarified to 100%/5yr doubles at 50c/€, hold-until-death, deterioration-based sells
+- Plans shipped Ready (Karen 2 cycles each): `plans/PLAN-universe-coverage.md` (staged 1,035→7,049), `plans/PLAN-bagger-methodology.md` (4 phases, Patrick gates OQ2/OQ3 outstanding); `plans/PLAN-qualitative-moat.md` gated stub
+- FIXED-REGISTRY: +8 entries + scuttlebutt amendment (may feed business quality). Not pushed — Patrick chose commit-only
+
 ## 2026-07-06 — Consistency remediation: single analysis engine + cross-stack fixes
 
 - `6b733ca` fix(methodology): unify the analysis engine into `MOSEE/analysis_runner.py` — retires the forked on-demand copy that flipped verdicts (abs-growth, phantom-5% imputation, fabricated EPS), crashed on distressed stocks, and NULLed `implied_annual_return`; adds NaN earnings-power gate, one quality-grade scale across Python+web, MoS/MOSEE band alignment, PDF WATCHLIST/INSUFFICIENT-DATA fix, `auth()` on analyze/ai-analysis/knowledge-base + shared `runPythonScript`, email case-normalization, cap_size derivation + scuttlebutt for all paths

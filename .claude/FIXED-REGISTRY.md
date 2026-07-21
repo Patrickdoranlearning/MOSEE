@@ -170,6 +170,71 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **File**: `MOSEE/analysis_runner.py` (`_derive_cap_size`, cap_size fallback in the result dict; scuttlebutt block gated by `include_scuttlebutt`)
 - **Lines**: see functions above
 - **What was fixed**: during the pipeline unification the on-demand path lost two things the old forks had — (1) `cap_size` came from `ticker_info.get('cap')`, which is None for on-demand (yfinance has no 'cap' key), so a re-analyse upserted `cap_size=NULL` and the ticker vanished from cap-size filters; (2) the scuttlebutt / competitive-advantage block was dropped, so `all_metrics.scuttlebutt` was never produced and `CompetitorAnalysis.tsx`'s "re-run analysis to generate scuttlebutt" prompt became permanently false
-- **What the fix looks like**: `cap_size = ticker_info.get('cap') or _derive_cap_size(stock_cap)` — always resolves to a real bucket. Scuttlebutt is computed for ALL paths (`include_scuttlebutt=True` default), additive to `all_metrics` only, failure-tolerant, and NEVER feeds a verdict/score. Keep both in the single engine — do not let a future refactor drop them on one path only
+- **What the fix looks like**: `cap_size = ticker_info.get('cap') or _derive_cap_size(stock_cap)` — always resolves to a real bucket. Scuttlebutt is computed for ALL paths (`include_scuttlebutt=True` default), additive to `all_metrics` only, and failure-tolerant. Keep both in the single engine — do not let a future refactor drop them on one path only
 - **Date**: 2026-07-06
+- **Protected until**: permanent
+- **AMENDED 2026-07-21 (Patrick-approved)**: the original "NEVER feeds a verdict/score" clause is lifted for `PLAN-bagger-methodology.md` Phase 2 — scuttlebutt's price-free dimensions MAY feed the business-quality score. The surviving invariant is failure-tolerance: scuttlebutt computation failure or missing inputs must degrade the quality score honestly (missing dimension → no points/lower confidence), NEVER crash a ticker or fabricate a dimension score
+
+### A+ grade maps to STRONG BUY recommendation (not AVOID fallthrough)
+- **File**: `MOSEE/scoring/composite_score.py`
+- **Lines**: ~678
+- **What was fixed**: the recommendation ladder checked grades "A"/"B"/"C"/"D" only, so "A+" (score ≥ 90, the canonical scale's top grade) fell to the else branch → "AVOID - Poor performance across most criteria" on the best-scoring stocks
+- **What the fix looks like**: `if grade in ("A+", "A")` on the STRONG BUY branch. Any future grade-scale change must update BOTH the grade ladder (~654) and the recommendation ladder together
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Net Interest Income is never treated as interest expense; tax-rate calc tolerates missing interest row
+- **File**: `MOSEE/data_retrieval/fundamental_data.py`
+- **Lines**: ~633 (fallback list), ~679 (tax-rate guard)
+- **What was fixed**: (1) the interest-expense fallback list contained 'Net Interest Income' — a bank's REVENUE line — which was `.abs()`'d into "interest expense", producing garbage coverage ratios for financials; (2) removing it exposed a `Series - None` TypeError in the tax-rate calc for companies with no genuine interest-expense row
+- **What the fix looks like**: fallback list holds genuine expense rows only ('Interest Expense', 'Interest Expense Non Operating'); tax-rate denominator uses `_ie = interest_expense if isinstance(interest_expense, pd.Series) else 0`. Missing interest data degrades to missing-coverage (no points), never a fabricated ratio and never a ticker crash
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Loss-maker earnings growth is never a fabricated positive rate
+- **File**: `MOSEE/data_retrieval/fundamental_data.py`
+- **Lines**: ~893
+- **What was fixed**: `growth = slope / weighted_avg_NI` with only a `!= 0` guard sign-flipped for loss-makers — deepening losses (slope<0, avg<0) produced POSITIVE growth capped at +15%, inflating Lynch points and DCF/owner-earnings fair values for exactly the most dangerous companies
+- **What the fix looks like**: denominator guard is `if net_income_average > 0 else 0` — weighted-avg NI ≤ 0 yields growth 0.0 (float, never None — downstream comparisons at mosee_intelligence.py:829, indicators.py:410, valuation.py:42-69 would crash on None). Positive-avg decliners keep their legitimate negative growth. Never "fix" this back to a slope-sign-based rate
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### get_stock_data routes ALL yfinance access through the rate limiter (F7 closed)
+- **File**: `MOSEE/data_retrieval/market_data.py` (~46-59), `MOSEE/data_retrieval/rate_limiter.py` (`download_stock_data`, `get_fast_info`)
+- **Lines**: see functions
+- **What was fixed**: the first yfinance touchpoint per ticker (raw `yf.download` + raw `.fast_info`) bypassed the rate limiter entirely — a mid-run Yahoo IP block turned into a zero-backoff death spiral burning every remaining ticker as "No data", invisible to the limiter's silent-block detector
+- **What the fix looks like**: `get_stock_data` calls `rl_download_stock_data` and `rl_get_fast_info`; no raw `yf.download(`/`.fast_info` anywhere in market_data.py; `get_fast_info` caches only non-empty results (never-cache-failures). The GBp/minor-unit conversion block (~76-84) stays downstream and untouched
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Doubler screen defaults to a quality + buy-side-verdict floor
+- **File**: `scripts/screen_stocks.py` (`_apply_filters`)
+- **Lines**: ~119-183
+- **What was fixed**: the screen filtered only on implied return ≥14.87%, confidence ≥50, MoS ≤1.0, freshness — ranking by the size of the price-vs-value gap with no quality gate made it a value-trap magnet (melting ice cubes with towering trailing-earnings "fair values")
+- **What the fix looks like**: defaults `quality_score >= 65` AND verdict in ('STRONG BUY','BUY','ACCUMULATE','WATCHLIST') — strings exact-match the db_client CHECK constraint (spaces, not underscores). Escape hatches: `--min-quality`, `--no-quality-gate`, `--verdicts`, `--all`. Never ship the screen with both gates silently removed
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Weekly run has a consecutive-failure circuit breaker and an honest failure ledger
+- **File**: `scripts/run_weekly_analysis.py`
+- **Lines**: run loop (~140-230)
+- **What was fixed**: per-ticker exceptions were swallowed with a print; a 90%-failed run exited green with no failure counts. A Yahoo block mid-run could burn thousands of tickers with zero backoff and no abort
+- **What the fix looks like**: `MAX_CONSECUTIVE_FAILURES=25` aborts the run loudly (run marked failed, non-zero exit, per-ticker upserts preserve partial work); failure ledger tallies `failed_count` + reason Counter, prints a RUN SUMMARY block, and `MAX_FAILURE_RATE=0.5` fails the run. Consecutive counter resets on success. Do not remove the ledger or breaker when refactoring the loop (universe-coverage plan extends, never replaces, this)
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### On-demand analysis passes db_client (warehouse-first reads)
+- **File**: `scripts/run_on_demand.py` (~77-90)
+- **Lines**: see above
+- **What was fixed**: the on-demand path called `run_single_analysis` without `db_client`, skipping warehouse-first history reads — every web re-analyse re-fetched everything from yfinance
+- **What the fix looks like**: `MOSEEDatabaseClient` constructed before the engine call, passed as `db_client=db`, reused for the save block; DB failure falls back to `db=None` (non-fatal). `kind='on_demand'` tagging and cooldown exclusion untouched (see that entry)
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Verdict-outcome enrollment sequencing and never-fabricate marking
+- **File**: `scripts/run_weekly_analysis.py` (`_enroll_outcome` hook), `MOSEE/db_client.py` (outcome methods), `scripts/mark_verdict_outcomes.py`
+- **Lines**: enrollment hook inside `if db_client and run_id:` block
+- **What was fixed**: n/a — new prospective-validation system (PLAN-verdict-outcomes.md), protected from birth because its integrity IS the product
+- **What the fix looks like**: (1) the enrollment hook runs AFTER `save_analysis_result` and BEFORE `result.pop('raw_data')` — entry price/currency/FX live only in `raw_data['market_data']`; (2) enrollment is double-walled (own try/except + never-raise client method) and must never break the analysis loop; (3) FX never fabricated — missing leg → NULL fx + blocked reason, never 1.0; (4) marking computes returns from ONE adjusted series (stored entry prices are audit anchors, never the denominator); (5) labeled rows are immutable (`WHERE status='OPEN'` guards); (6) DELISTED/ACQUIRED are manual/evidence-gated, never inferred from empty responses; (7) outcome FKs are SET NULL — outcome history must survive `clear_all_data()`
+- **Date**: 2026-07-21
 - **Protected until**: permanent
