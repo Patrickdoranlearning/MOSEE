@@ -248,6 +248,90 @@ def init_database():
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_fh_ticker_stmt ON mosee_financial_history(ticker, statement_type)")
 
+    # ─── Prospective validation ledger (verdict outcomes) ────────────────────
+    # Every enrolled verdict becomes a triple-barrier bet (profit-take / stop /
+    # expiry) labeled by first touch on EUR total return. Additive only — this
+    # table joins mosee_financial_history in the "never DELETE" sacred-history
+    # set (SET NULL FKs, so clear_all_data() cannot vaporize outcome rows).
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_verdict_outcomes (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+            -- Identity + provenance. SET NULL (never CASCADE): outcomes must
+            -- survive clear_all_data() and any analysis-row deletion.
+            ticker TEXT NOT NULL,
+            entry_analysis_date DATE NOT NULL,
+            analysis_id UUID REFERENCES mosee_stock_analyses(id) ON DELETE SET NULL,
+            run_id UUID REFERENCES mosee_analysis_runs(id) ON DELETE SET NULL,
+
+            -- The signal being tested. INSUFFICIENT DATA is deliberately absent
+            -- from the CHECK: it is not a signal and is never enrolled.
+            verdict TEXT NOT NULL CHECK (verdict IN (
+                'STRONG BUY', 'BUY', 'ACCUMULATE', 'HOLD',
+                'WATCHLIST', 'REDUCE', 'SELL', 'AVOID'
+            )),
+
+            -- Covariate snapshot: self-sufficient even if the analysis row is deleted.
+            quality_grade TEXT,
+            quality_score NUMERIC,
+            margin_of_safety NUMERIC,
+            confidence_score NUMERIC,
+
+            -- Entry pricing, fully auditable. Native close is the snapshot close
+            -- in trading-currency MAJOR units (GBp already normalized upstream).
+            -- fx_native_to_eur is the composed cross rate at entry
+            -- (= trading_to_usd_rate / eur_to_usd_rate). NULL = FX unavailable —
+            -- NEVER a fabricated 1.0. entry_price_eur = native × fx (NULL if fx NULL).
+            entry_price_native NUMERIC,
+            entry_currency TEXT,
+            fx_native_to_eur NUMERIC,
+            entry_price_eur NUMERIC,
+            entry_price_usd NUMERIC,
+            entry_price_source TEXT NOT NULL DEFAULT 'analysis_close',
+
+            -- Triple-barrier configuration (per-row, so policy changes never
+            -- rewrite history). Returns are FRACTIONS: 1.00 = +100%, -0.50 = -50%.
+            barrier_up NUMERIC NOT NULL DEFAULT 1.00 CHECK (barrier_up > 0),
+            barrier_down NUMERIC NOT NULL DEFAULT -0.50 CHECK (barrier_down > -1 AND barrier_down < 0),
+            horizon_days INTEGER NOT NULL DEFAULT 1826 CHECK (horizon_days > 0),
+            expiry_date DATE NOT NULL,
+            benchmark_ticker TEXT NOT NULL DEFAULT 'ACWI',
+
+            -- Lifecycle. OPEN is the only non-terminal state; first touch wins.
+            status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN (
+                'OPEN', 'PT_HIT', 'STOP_HIT', 'EXPIRED', 'DELISTED', 'ACQUIRED'
+            )),
+            label_date DATE,
+            time_to_barrier_days INTEGER,
+            terminal_return NUMERIC,
+            max_drawdown NUMERIC,
+            benchmark_return NUMERIC,
+
+            -- Marking bookkeeping (OPEN rows). A blocked mark records WHY — a row
+            -- is never silently stale and never fabricated.
+            last_marked_at TIMESTAMPTZ,
+            last_mark_date DATE,
+            last_return NUMERIC,
+            mark_source TEXT,
+            mark_blocked_reason TEXT,
+            consecutive_blocked_marks INTEGER NOT NULL DEFAULT 0,
+
+            notes TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+            -- One enrollment per ticker per analysis day → set-based idempotence.
+            UNIQUE(ticker, entry_analysis_date),
+
+            -- Terminal states must carry their evidence.
+            CHECK (status = 'OPEN' OR label_date IS NOT NULL)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mvo_status  ON mosee_verdict_outcomes(status)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mvo_ticker  ON mosee_verdict_outcomes(ticker)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mvo_verdict ON mosee_verdict_outcomes(verdict)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mvo_open_expiry ON mosee_verdict_outcomes(expiry_date) WHERE status = 'OPEN'")
+
     # Create SEC filings cache table (for AI analysis)
     cur.execute("""
         CREATE TABLE IF NOT EXISTS mosee_sec_filings (
@@ -603,6 +687,28 @@ class MOSEEDatabaseClient:
         except Exception as e:
             # Progress writes must never crash the analysis loop.
             print(f"  [warn] progress update failed: {e}")
+
+    def update_run_scope(self, run_id: str, scope_patch: Dict[str, Any]):
+        """
+        Shallow-merge additional keys into a run's scope JSONB (same `||` merge
+        semantics start_analysis_run uses). Used to fold in the universe snapshot
+        once the post-filter row count is known. Never crashes the run loop.
+        """
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE mosee_analysis_runs
+                SET scope = COALESCE(scope, '{}'::jsonb) || %s::jsonb
+                WHERE id = %s
+                """,
+                (json.dumps(clean_dict_for_json(scope_patch)), run_id),
+            )
+            conn.commit()
+            cur.close()
+        except Exception as e:
+            print(f"  [warn] scope update failed: {e}")
 
     def complete_analysis_run(
         self,
@@ -1140,8 +1246,286 @@ class MOSEEDatabaseClient:
             
             if progress_callback:
                 progress_callback(i + 1, total)
-        
+
         return saved_count
+
+    # ===== Verdict Outcomes (prospective validation ledger) =====
+
+    def enroll_verdict_outcome(
+        self,
+        *,
+        ticker: str,
+        run_id: Optional[str],
+        verdict: str,
+        entry_price_native: Optional[float],
+        entry_currency: Optional[str],
+        fx_native_to_eur: Optional[float],
+        entry_price_usd: Optional[float],
+        quality_grade: Optional[str] = None,
+        quality_score: Optional[float] = None,
+        margin_of_safety: Optional[float] = None,
+        confidence_score: Optional[float] = None,
+        barrier_up: float = 1.00,
+        barrier_down: float = -0.50,
+        horizon_days: int = 1826,
+        benchmark_ticker: str = 'ACWI',
+    ) -> Optional[str]:
+        """
+        Enroll a verdict into the prospective outcomes ledger (D1 rule).
+
+        Skips (returns None) when the verdict is 'INSUFFICIENT DATA' (not a
+        signal) or when it is unchanged from the ticker's most recently enrolled
+        outcome (a restated bet, not a new one). Idempotent on (ticker,
+        entry_analysis_date) via ON CONFLICT DO NOTHING. Never crashes the run
+        loop — errors print + rollback + return None (save_analysis_result style).
+        """
+        # INSUFFICIENT DATA never enrolls (also enforced by the table CHECK).
+        if not verdict or verdict == 'INSUFFICIENT DATA':
+            return None
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+
+            # D1: skip if the ticker's most recently enrolled verdict is unchanged.
+            cur.execute(
+                """
+                SELECT verdict FROM mosee_verdict_outcomes
+                WHERE ticker = %s
+                ORDER BY entry_analysis_date DESC, created_at DESC
+                LIMIT 1
+                """,
+                (ticker,),
+            )
+            last = cur.fetchone()
+            if last and last['verdict'] == verdict:
+                cur.close()
+                return None
+
+            native = convert_numpy_types(entry_price_native)
+            fx = convert_numpy_types(fx_native_to_eur)
+            # entry_price_eur = native × fx, NULL-safe (never fabricated).
+            entry_price_eur = native * fx if (native is not None and fx is not None) else None
+
+            cur.execute(
+                """
+                INSERT INTO mosee_verdict_outcomes (
+                    ticker, entry_analysis_date, analysis_id, run_id, verdict,
+                    quality_grade, quality_score, margin_of_safety, confidence_score,
+                    entry_price_native, entry_currency, fx_native_to_eur, entry_price_eur, entry_price_usd,
+                    barrier_up, barrier_down, horizon_days, expiry_date, benchmark_ticker
+                )
+                SELECT
+                    %s, CURRENT_DATE,
+                    (SELECT id FROM mosee_stock_analyses
+                     WHERE ticker = %s AND analysis_date = CURRENT_DATE
+                     ORDER BY updated_at DESC LIMIT 1),
+                    %s, %s,
+                    %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, CURRENT_DATE + %s, %s
+                ON CONFLICT (ticker, entry_analysis_date) DO NOTHING
+                RETURNING id
+                """,
+                (
+                    ticker, ticker, run_id, verdict,
+                    quality_grade, convert_numpy_types(quality_score),
+                    convert_numpy_types(margin_of_safety), convert_numpy_types(confidence_score),
+                    native, entry_currency, fx, convert_numpy_types(entry_price_eur),
+                    convert_numpy_types(entry_price_usd),
+                    convert_numpy_types(barrier_up), convert_numpy_types(barrier_down),
+                    int(horizon_days), int(horizon_days), benchmark_ticker,
+                ),
+            )
+            row = cur.fetchone()
+            conn.commit()
+            cur.close()
+            return str(row['id']) if row else None
+
+        except Exception as e:
+            print(f"  [warn] outcome enrollment failed for {ticker}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return None
+
+    def get_open_outcomes(self) -> List[Dict[str, Any]]:
+        """All status='OPEN' rows, ordered by ticker — input set for the marker."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT * FROM mosee_verdict_outcomes WHERE status = 'OPEN' ORDER BY ticker"
+            )
+            rows = cur.fetchall()
+            cur.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            print(f"Error fetching open outcomes: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return []
+
+    def mark_outcome_progress(
+        self,
+        outcome_id: str,
+        *,
+        last_mark_date: date,
+        last_return: float,
+        max_drawdown: Optional[float],
+        mark_source: str,
+    ) -> bool:
+        """An OPEN row survived another mark: refresh last_* fields, clear the
+        blocked state. Guarded WHERE status='OPEN' (never touches terminal rows)."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE mosee_verdict_outcomes
+                SET last_marked_at = now(),
+                    last_mark_date = %s,
+                    last_return = %s,
+                    max_drawdown = %s,
+                    mark_source = %s,
+                    consecutive_blocked_marks = 0,
+                    mark_blocked_reason = NULL,
+                    updated_at = now()
+                WHERE id = %s AND status = 'OPEN'
+                """,
+                (last_mark_date, convert_numpy_types(last_return),
+                 convert_numpy_types(max_drawdown), mark_source, outcome_id),
+            )
+            conn.commit()
+            ok = cur.rowcount > 0
+            cur.close()
+            return ok
+        except Exception as e:
+            print(f"Error marking progress for outcome {outcome_id}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
+
+    def mark_outcome_blocked(self, outcome_id: str, reason: str) -> bool:
+        """Record WHY a mark could not be completed. Increments the consecutive
+        counter, stamps last_marked_at, never touches return fields. Guarded to
+        OPEN rows."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE mosee_verdict_outcomes
+                SET mark_blocked_reason = %s,
+                    consecutive_blocked_marks = consecutive_blocked_marks + 1,
+                    last_marked_at = now(),
+                    updated_at = now()
+                WHERE id = %s AND status = 'OPEN'
+                """,
+                (reason, outcome_id),
+            )
+            conn.commit()
+            ok = cur.rowcount > 0
+            cur.close()
+            return ok
+        except Exception as e:
+            print(f"Error blocking outcome {outcome_id}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
+
+    def label_outcome(
+        self,
+        outcome_id: str,
+        *,
+        status: str,
+        label_date: date,
+        time_to_barrier_days: int,
+        terminal_return: float,
+        max_drawdown: Optional[float],
+        benchmark_return: Optional[float],
+        mark_source: str,
+    ) -> bool:
+        """Terminal transition (PT_HIT/STOP_HIT/EXPIRED/DELISTED/ACQUIRED).
+        Guarded WHERE status='OPEN' so a labeled row can never be re-labeled by a
+        re-run."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE mosee_verdict_outcomes
+                SET status = %s,
+                    label_date = %s,
+                    time_to_barrier_days = %s,
+                    terminal_return = %s,
+                    max_drawdown = %s,
+                    benchmark_return = %s,
+                    mark_source = %s,
+                    last_marked_at = now(),
+                    last_mark_date = %s,
+                    last_return = %s,
+                    consecutive_blocked_marks = 0,
+                    mark_blocked_reason = NULL,
+                    updated_at = now()
+                WHERE id = %s AND status = 'OPEN'
+                """,
+                (status, label_date, int(time_to_barrier_days),
+                 convert_numpy_types(terminal_return), convert_numpy_types(max_drawdown),
+                 convert_numpy_types(benchmark_return), mark_source,
+                 label_date, convert_numpy_types(terminal_return), outcome_id),
+            )
+            conn.commit()
+            ok = cur.rowcount > 0
+            cur.close()
+            return ok
+        except Exception as e:
+            print(f"Error labeling outcome {outcome_id}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
+
+    def backfill_entry_fx(self, outcome_id: str, *, fx_native_to_eur: float) -> bool:
+        """Fill entry FX (and derive entry_price_eur) on a row enrolled with NULL
+        FX, once historical FX for the entry date becomes resolvable. Guarded
+        WHERE fx_native_to_eur IS NULL — a historical lookup, never fabrication."""
+        try:
+            fx = convert_numpy_types(fx_native_to_eur)
+            if fx is None:
+                return False
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE mosee_verdict_outcomes
+                SET fx_native_to_eur = %s,
+                    entry_price_eur = CASE
+                        WHEN entry_price_native IS NOT NULL THEN entry_price_native * %s
+                        ELSE NULL END,
+                    updated_at = now()
+                WHERE id = %s AND fx_native_to_eur IS NULL
+                """,
+                (fx, fx, outcome_id),
+            )
+            conn.commit()
+            ok = cur.rowcount > 0
+            cur.close()
+            return ok
+        except Exception as e:
+            print(f"Error backfilling entry FX for outcome {outcome_id}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
 
 
 def get_client() -> MOSEEDatabaseClient:

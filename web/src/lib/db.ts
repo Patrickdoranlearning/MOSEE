@@ -6,7 +6,7 @@
  */
 
 import { sql } from '@vercel/postgres'
-import type { StockAnalysis, StockSummary, StockRawData, RawFinancialStatement, ScreenerRow } from '@/types/mosee'
+import type { StockAnalysis, StockSummary, StockRawData, RawFinancialStatement, ScreenerRow, Verdict } from '@/types/mosee'
 
 /**
  * Convert PostgreSQL NUMERIC fields (returned as strings) to JavaScript numbers.
@@ -252,6 +252,9 @@ export type AnalysisRun = {
   started_at: string | null
   finished_at: string | null
   created_at: string
+  // Additive JSONB written by the Python runner (batch flags + the universe
+  // snapshot: {file, sha256, rows_total, rows_after_filter}). Documents D7.
+  scope: Record<string, unknown> | null
 }
 
 /**
@@ -313,7 +316,7 @@ export async function getLatestRun(): Promise<AnalysisRun | null> {
   // web re-analyse (which would otherwise perpetually re-arm the cooldown).
   const { rows } = await sql`
     SELECT id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
-           stocks_analyzed, error_message, started_at, finished_at, created_at
+           stocks_analyzed, error_message, started_at, finished_at, created_at, scope
     FROM mosee_analysis_runs
     WHERE kind <> 'on_demand'
     ORDER BY created_at DESC
@@ -327,7 +330,7 @@ export async function getActiveRun(): Promise<AnalysisRun | null> {
   // as an in-flight deep dive in the status UI.
   const { rows } = await sql`
     SELECT id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
-           stocks_analyzed, error_message, started_at, finished_at, created_at
+           stocks_analyzed, error_message, started_at, finished_at, created_at, scope
     FROM mosee_analysis_runs
     WHERE status IN ('pending', 'running') AND kind <> 'on_demand'
     ORDER BY created_at DESC
@@ -344,7 +347,7 @@ export async function createPendingRun(args: {
     INSERT INTO mosee_analysis_runs (status, kind, triggered_by)
     VALUES ('pending', ${args.kind}, ${args.triggeredBy})
     RETURNING id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
-              stocks_analyzed, error_message, started_at, finished_at, created_at
+              stocks_analyzed, error_message, started_at, finished_at, created_at, scope
   `
   return rows[0] as AnalysisRun
 }
@@ -441,6 +444,150 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
     }
     return result as unknown as StockSummary
   })
+}
+
+// ─── Verdict outcomes (prospective validation ledger) ──────────────────────
+// Read-only consumer. The table + all writes are Python-only (enrollment in the
+// analysis runner, marking in scripts/mark_verdict_outcomes.py); the web never
+// writes here. Deploy-order safety comes from the 42P01 (undefined_table) guard
+// below, not an ensure*Schema() — the Python migration is the sole creator.
+
+export type VerdictOutcomeStatus =
+  | 'OPEN' | 'PT_HIT' | 'STOP_HIT' | 'EXPIRED' | 'DELISTED' | 'ACQUIRED'
+
+export type VerdictOutcome = {
+  id: string
+  ticker: string
+  entry_analysis_date: string
+  analysis_id: string | null
+  run_id: string | null
+  verdict: Exclude<Verdict, 'INSUFFICIENT DATA'>
+  quality_grade: string | null
+  quality_score: number | null
+  margin_of_safety: number | null
+  confidence_score: number | null
+  entry_price_native: number | null
+  entry_currency: string | null
+  fx_native_to_eur: number | null
+  entry_price_eur: number | null
+  entry_price_usd: number | null
+  entry_price_source: string
+  barrier_up: number
+  barrier_down: number
+  horizon_days: number
+  expiry_date: string
+  benchmark_ticker: string
+  status: VerdictOutcomeStatus
+  label_date: string | null
+  time_to_barrier_days: number | null
+  terminal_return: number | null
+  max_drawdown: number | null
+  benchmark_return: number | null
+  last_marked_at: string | null
+  last_mark_date: string | null
+  last_return: number | null
+  mark_source: string | null
+  mark_blocked_reason: string | null
+  consecutive_blocked_marks: number
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type OutcomeCohortSummary = {
+  verdict: string
+  total: number
+  open: number
+  pt_hit: number
+  stop_hit: number
+  expired: number
+  delisted: number
+  acquired: number
+  median_last_return: number | null   // OPEN rows' marked-to-date median
+}
+
+// NUMERIC columns come back as strings from @vercel/postgres; INTEGER columns
+// (horizon_days, time_to_barrier_days, consecutive_blocked_marks) already arrive
+// as numbers, so they are deliberately absent from this list.
+const OUTCOME_NUMERIC_FIELDS = [
+  'quality_score', 'margin_of_safety', 'confidence_score',
+  'entry_price_native', 'fx_native_to_eur', 'entry_price_eur', 'entry_price_usd',
+  'barrier_up', 'barrier_down',
+  'terminal_return', 'max_drawdown', 'benchmark_return', 'last_return',
+]
+
+function convertOutcomeNumericFields(row: Record<string, unknown>): VerdictOutcome {
+  const result = { ...row } as Record<string, unknown>
+  for (const field of OUTCOME_NUMERIC_FIELDS) {
+    if (result[field] !== null && result[field] !== undefined) {
+      const converted = Number(result[field])
+      result[field] = isNaN(converted) ? null : converted
+    }
+  }
+  return result as unknown as VerdictOutcome
+}
+
+// The table is created by the Python migration; a web deploy that lands first
+// (or a fresh DB) simply has no table yet. Treat 42P01 (undefined_table) as
+// "no data yet" rather than an error — mirrors getStockSummaries' fallback.
+function isUndefinedTable(e: unknown): boolean {
+  return (e as { code?: string })?.code === '42P01'
+}
+
+export async function getVerdictOutcomes(
+  status?: VerdictOutcomeStatus,
+): Promise<VerdictOutcome[]> {
+  try {
+    const { rows } = status
+      ? await sql`
+          SELECT * FROM mosee_verdict_outcomes
+          WHERE status = ${status}
+          ORDER BY ticker, entry_analysis_date DESC
+        `
+      : await sql`
+          SELECT * FROM mosee_verdict_outcomes
+          ORDER BY ticker, entry_analysis_date DESC
+        `
+    return rows.map(row => convertOutcomeNumericFields(row as Record<string, unknown>))
+  } catch (e) {
+    if (isUndefinedTable(e)) return []
+    throw e
+  }
+}
+
+export async function getOutcomeCohortSummary(): Promise<OutcomeCohortSummary[]> {
+  try {
+    const { rows } = await sql`
+      SELECT
+        verdict,
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status = 'OPEN')::int AS open,
+        COUNT(*) FILTER (WHERE status = 'PT_HIT')::int AS pt_hit,
+        COUNT(*) FILTER (WHERE status = 'STOP_HIT')::int AS stop_hit,
+        COUNT(*) FILTER (WHERE status = 'EXPIRED')::int AS expired,
+        COUNT(*) FILTER (WHERE status = 'DELISTED')::int AS delisted,
+        COUNT(*) FILTER (WHERE status = 'ACQUIRED')::int AS acquired,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_return)
+          FILTER (WHERE status = 'OPEN' AND last_return IS NOT NULL) AS median_last_return
+      FROM mosee_verdict_outcomes
+      GROUP BY verdict
+      ORDER BY verdict
+    `
+    return rows.map(row => {
+      const r = row as Record<string, unknown>
+      const median = r.median_last_return
+      return {
+        ...r,
+        median_last_return:
+          median !== null && median !== undefined && !isNaN(Number(median))
+            ? Number(median)
+            : null,
+      } as unknown as OutcomeCohortSummary
+    })
+  } catch (e) {
+    if (isUndefinedTable(e)) return []
+    throw e
+  }
 }
 
 /**

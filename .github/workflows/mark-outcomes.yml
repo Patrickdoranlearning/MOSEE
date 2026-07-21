@@ -1,0 +1,39 @@
+name: MOSEE Mark Verdict Outcomes
+
+on:
+  schedule:
+    # 8th of every month at 05:00 UTC — offset well clear of the deep-dive cron
+    # (1st @ 03:00 UTC, up to 18h) so the month's new enrollments exist first.
+    - cron: '0 5 8 * *'
+  workflow_dispatch: {}
+
+# One marker at a time; a new dispatch waits rather than cancelling.
+concurrency:
+  group: mosee-mark-outcomes
+  cancel-in-progress: false
+
+jobs:
+  mark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180  # steady-state marking is ~35-90 requests; hours of headroom.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Mark verdict outcomes
+        env:
+          POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
+        run: |
+          python scripts/mark_verdict_outcomes.py
