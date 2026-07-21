@@ -54,6 +54,29 @@ _ticker_cache_lock = threading.Lock()
 _empty_response_count = 0
 _empty_response_lock = threading.Lock()
 
+# Per-run fetch stats: network requests actually made vs served from the
+# in-memory cache. Surfaced in the run summary (scripts/run_weekly_analysis.py)
+# so the savings from warehouse/cache reuse are measurable. 'requests' counts
+# every real network round-trip (each retry counts, since each is a fetch);
+# 'cache_hits' counts responses served from the in-memory cache without a
+# network call. Warehouse (DB) hits are logged separately at the fundamental
+# layer and are not in-memory-cache hits.
+_fetch_stats = {'requests': 0, 'cache_hits': 0}
+_fetch_stats_lock = threading.Lock()
+
+
+def get_fetch_stats() -> Dict[str, int]:
+    """Return a snapshot of fetch stats (network requests vs in-memory cache hits)."""
+    with _fetch_stats_lock:
+        return dict(_fetch_stats)
+
+
+def reset_fetch_stats():
+    """Reset the per-run fetch stats counters. Call once at the start of a run."""
+    with _fetch_stats_lock:
+        _fetch_stats['requests'] = 0
+        _fetch_stats['cache_hits'] = 0
+
 
 def _refresh_ticker_cache():
     """
@@ -122,8 +145,13 @@ def _wait_for_rate_limit():
             # Add small random jitter to prevent synchronized requests
             jitter = random.uniform(0, _rate_limit_settings['jitter'] * min_interval)
             time.sleep(sleep_time + jitter)
-        
+
         _last_request_time = time.time()
+
+    # Every call to _wait_for_rate_limit precedes exactly one real network
+    # round-trip, so this is the single chokepoint for counting requests made.
+    with _fetch_stats_lock:
+        _fetch_stats['requests'] += 1
 
 
 def _get_cache_key(func_name: str, *args, **kwargs) -> str:
@@ -144,6 +172,8 @@ def _get_from_cache(cache_key: str) -> Optional[Any]:
             entry = _cache[cache_key]
             expiry = entry.get('expiry')
             if expiry and datetime.now() < expiry:
+                with _fetch_stats_lock:
+                    _fetch_stats['cache_hits'] += 1
                 return entry.get('value')
             else:
                 # Expired, remove from cache
@@ -394,6 +424,40 @@ def get_ticker_object(ticker: str) -> yf.Ticker:
 def download_stock_data(ticker: str, start: str, end: str, progress: bool = False) -> pd.DataFrame:
     """Download stock data with rate limiting. yfinance 1.0+ handles sessions internally."""
     return yf.download(ticker, start=start, end=end, progress=progress)
+
+
+def get_fast_info(ticker: str) -> dict:
+    """
+    Get yfinance fast_info fields with rate limiting and caching.
+
+    Lighter-weight than get_ticker_info (no full .info fetch) — returns only the
+    fast_info fields get_stock_data needs (shares, currency, market_cap,
+    last_price). Caches ONLY non-empty results, so a rate-limited/empty response
+    is never cached (matches the never-cache-failures semantics used elsewhere).
+    """
+    cache_key = f"fast_info|{ticker}"
+    cached = _get_from_cache(cache_key)
+    if cached is not None:
+        return cached
+
+    _wait_for_rate_limit()
+
+    # Reuse the cached Ticker object to minimize API calls.
+    tick = _get_cached_ticker(ticker)
+    fast = tick.fast_info
+    info = {
+        'shares': getattr(fast, 'shares', None),
+        'currency': getattr(fast, 'currency', None),
+        'market_cap': getattr(fast, 'market_cap', None),
+        'last_price': getattr(fast, 'last_price', None),
+    }
+
+    # Cache only when we actually got something back — never cache an empty
+    # (likely rate-limited) response.
+    if any(v is not None for v in info.values()):
+        _set_cache(cache_key, info)
+
+    return info
 
 
 def get_ticker_info(ticker: str) -> dict:

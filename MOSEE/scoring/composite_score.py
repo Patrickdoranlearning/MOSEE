@@ -675,7 +675,7 @@ def calculate_composite_score(
             weaknesses.append(f"{comp.name}: {comp.score:.0f}/100")
     
     # Generate recommendation
-    if grade == "A":
+    if grade in ("A+", "A"):
         recommendation = "STRONG BUY - Excellent across all criteria"
     elif grade == "B":
         recommendation = "BUY - Good overall with some standout qualities"

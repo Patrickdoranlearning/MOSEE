@@ -74,8 +74,20 @@ def run_on_demand(ticker: str) -> dict:
     except Exception as e:
         log(f"Warning: could not fetch ticker info: {e}")
 
+    # Construct the DB client up front and pass it into the engine so the
+    # warehouse-first read fires for on-demand runs too — otherwise a re-analyse
+    # skips the warehouse and re-fetches all of a ticker's stored history.
+    # Reused for the save block below (single connection). A DB failure here is
+    # non-fatal: fall back to db=None so the engine still runs (just without
+    # warehouse reads/writes), matching the prior best-effort behavior.
+    db = None
+    try:
+        db = MOSEEDatabaseClient()
+    except Exception as e:
+        log(f"Warning: could not connect to database (analysis will run without warehouse): {e}")
+
     # Run the analysis via the shared engine
-    result = run_single_analysis(ticker, start_date, end_date, ticker_info)
+    result = run_single_analysis(ticker, start_date, end_date, ticker_info, db_client=db)
 
     if result is None:
         return {
@@ -87,7 +99,8 @@ def run_on_demand(ticker: str) -> dict:
     # Save to database
     log("Saving to database...")
     try:
-        db = MOSEEDatabaseClient()
+        if db is None:
+            db = MOSEEDatabaseClient()
         # Tag this as an on-demand single-ticker run so it is excluded from the
         # deep-dive cooldown/active checks (getLatestRun/getActiveRun in db.ts).
         # Otherwise a routine web re-analyse re-arms the monthly cooldown and the

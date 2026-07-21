@@ -1,7 +1,11 @@
 import yfinance as yf
 import pandas as pd
 
-from MOSEE.data_retrieval.rate_limiter import get_fx_pair_rate as rl_get_fx_pair_rate
+from MOSEE.data_retrieval.rate_limiter import (
+    get_fx_pair_rate as rl_get_fx_pair_rate,
+    download_stock_data as rl_download_stock_data,
+    get_fast_info as rl_get_fast_info,
+)
 
 
 # Minor currency units that yfinance reports for some exchanges. Each maps to its
@@ -47,12 +51,12 @@ def get_stock_data(ticker, start_date, end_date):
     :param end_date:
 
     """
-    # download market data
+    # download market data (routed through the rate limiter — throttled, cached,
+    # empty/failed responses never cached, retries on silent rate limiting)
     print('getting stock data')
-    stock_data = yf.download(ticker, start=start_date, end=end_date)
-    # download shares outstanding
-    tick = yf.Ticker(ticker)
-    tick_info = tick.fast_info
+    stock_data = rl_download_stock_data(ticker, start=start_date, end=end_date)
+    # download shares outstanding via the rate-limited/cached fast_info wrapper
+    tick_info = rl_get_fast_info(ticker)
     shares_outstanding = tick_info['shares']
 
     # Get closing price as scalar (yfinance may return Series with ticker index)

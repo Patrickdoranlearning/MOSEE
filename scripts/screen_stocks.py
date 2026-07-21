@@ -40,7 +40,14 @@ DEFAULT_MIN_IMPLIED_RETURN = 0.1487
 DEFAULT_MIN_CONFIDENCE = 50.0      # vs confidence_score (0-100)
 DEFAULT_MAX_MOS = 1.0              # vs margin_of_safety (price/conservative, LOWER is better)
 DEFAULT_MAX_AGE_DAYS = 60         # vs analysis_date
+DEFAULT_MIN_QUALITY = 65.0         # vs quality_score (0-100) — quality floor
 DEFAULT_LIMIT = 50
+
+# Buy-side verdicts kept by default (the Doubler preset). A cheap implied return
+# on a SELL/AVOID/HOLD is usually a value trap, so the default screen also
+# requires MOSEE to actually like the business. These strings match the DB
+# verdict CHECK constraint in db_client.py. Overridable via --verdicts.
+DEFAULT_BUY_VERDICTS = {"STRONG BUY", "BUY", "ACCUMULATE", "WATCHLIST"}
 
 
 def parse_args(argv=None):
@@ -64,8 +71,19 @@ def parse_args(argv=None):
         help=f"Maximum age of the analysis in days (default {DEFAULT_MAX_AGE_DAYS}).",
     )
     parser.add_argument(
+        "--min-quality", type=float, default=DEFAULT_MIN_QUALITY,
+        help=f"Minimum quality_score, 0-100 (default {DEFAULT_MIN_QUALITY:.0f}). Ignored with --no-quality-gate.",
+    )
+    parser.add_argument(
+        "--no-quality-gate", action="store_true",
+        help="Disable the quality_score floor entirely (escape hatch).",
+    )
+    parser.add_argument(
         "--verdicts", type=str, default=None,
-        help="Optional CSV of verdicts to keep, e.g. \"BUY,STRONG BUY,ACCUMULATE\".",
+        help=(
+            "CSV of verdicts to keep, e.g. \"BUY,STRONG BUY,ACCUMULATE\". "
+            "Defaults to the buy-side set (STRONG BUY, BUY, ACCUMULATE, WATCHLIST)."
+        ),
     )
     parser.add_argument(
         "--limit", type=int, default=DEFAULT_LIMIT,
@@ -87,7 +105,7 @@ def fetch_latest_rows(client):
         SELECT DISTINCT ON (ticker)
             ticker, company_name, current_price, valuation_base,
             implied_annual_return, margin_of_safety, confidence_score,
-            verdict, analysis_date
+            quality_score, verdict, analysis_date
         FROM mosee_stock_analyses
         ORDER BY ticker, analysis_date DESC
         """
@@ -103,9 +121,15 @@ def _apply_filters(rows, args):
     if args.all:
         return rows, "Filters: NONE (--all: listing everything, including NULL implied return)"
 
-    verdict_set = None
+    # Verdict gate: an explicit --verdicts overrides; otherwise default to the
+    # buy-side set so a cheap implied return on a SELL/AVOID is not surfaced.
     if args.verdicts:
         verdict_set = {v.strip().upper() for v in args.verdicts.split(",") if v.strip()}
+    else:
+        verdict_set = set(DEFAULT_BUY_VERDICTS)
+
+    # Quality gate: on unless explicitly disabled.
+    quality_gate = None if args.no_quality_gate else args.min_quality
 
     today = datetime.now().date()
     kept = []
@@ -123,6 +147,12 @@ def _apply_filters(rows, args):
         mos = r.get("margin_of_safety")
         if mos is None or float(mos) > args.max_mos:
             continue
+
+        if quality_gate is not None:
+            qs = r.get("quality_score")
+            # Missing quality is not "good enough" — exclude when the gate is on.
+            if qs is None or float(qs) < quality_gate:
+                continue
 
         adate = r.get("analysis_date")
         if adate is not None:
@@ -144,6 +174,10 @@ def _apply_filters(rows, args):
         f"max_mos<={args.max_mos:.2f}, "
         f"max_age_days<={args.max_age_days}"
     )
+    if quality_gate is not None:
+        header += f", min_quality>={quality_gate:.0f}"
+    else:
+        header += ", quality_gate=OFF"
     if verdict_set is not None:
         header += f", verdicts={sorted(verdict_set)}"
     return kept, header

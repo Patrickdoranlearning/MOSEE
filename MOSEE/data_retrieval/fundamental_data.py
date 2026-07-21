@@ -630,10 +630,12 @@ def income_statement_data_dic(income_statement):
     ])
     
     # Interest Expense (Buffett - debt coverage)
+    # NOTE: 'Net Interest Income' is deliberately NOT a fallback here — it is a
+    # bank's REVENUE line, and .abs()'ing it into "interest expense" produces
+    # garbage coverage ratios for financials.
     interest_expense = _get_row_safe(income_statement, [
         'Interest Expense',
-        'Interest Expense Non Operating',
-        'Net Interest Income'
+        'Interest Expense Non Operating'
     ])
     # Interest expense is typically negative, make it positive for ratio calculation
     if isinstance(interest_expense, pd.Series):
@@ -673,8 +675,12 @@ def income_statement_data_dic(income_statement):
     
     # Calculate effective tax rate for NOPAT
     if isinstance(tax_expense, pd.Series) and isinstance(ebit, pd.Series):
+        # interest_expense may be None (no genuine expense row — e.g. banks after
+        # the Net Interest Income fallback removal); treat as 0 here so the
+        # ticker degrades to missing-coverage instead of a Series-minus-None crash
+        _ie = interest_expense if isinstance(interest_expense, pd.Series) else 0
         # Avoid division by zero - replace inf with NaN before operating
-        tax_rate = (tax_expense / (ebit - interest_expense))
+        tax_rate = (tax_expense / (ebit - _ie))
         tax_rate = tax_rate.replace([np.inf, -np.inf], np.nan).fillna(0.25)  # Default 25% if can't calculate
         tax_rate = tax_rate.clip(0, 0.5)  # Reasonable bounds
     else:
@@ -877,7 +883,18 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
             ss_tot = np.sum(weights * (y - net_income_average) ** 2)
             r_squared = float(1 - ss_res / ss_tot) if ss_tot != 0 else 0.0
 
-            net_income_average_growth = model.coef_[0] / net_income_average if net_income_average != 0 else 0
+            # Growth is only defined for a positive earnings base. When the
+            # weighted-average net income is <= 0 (loss-maker), slope / negative
+            # base SIGN-FLIPS a deepening loss (slope < 0) into a fabricated
+            # POSITIVE growth rate (then capped at +15%). A loss-maker has no
+            # meaningful earnings-growth rate — return 0.0 (no growth), never a
+            # positive rate. Downstream consumers treat 0 as "no growth" and
+            # degrade confidence honestly (Lynch awards 0 points, DCF uses a
+            # flat base). None is deliberately NOT used here: several callers do
+            # unguarded numeric comparisons on this value (e.g.
+            # mosee_intelligence.py `earnings_growth < 0`) that would raise on
+            # None, whereas 0.0 matches the function's other degenerate cases.
+            net_income_average_growth = model.coef_[0] / net_income_average if net_income_average > 0 else 0
 
             # Cap growth rate at sustainable levels
             MAX_SUSTAINABLE_GROWTH = 0.15  # 15% annual growth cap
