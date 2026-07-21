@@ -248,23 +248,34 @@ def get_graham_margin_of_safety(current_price: float, graham_number: float) -> f
 # BUFFETT/MUNGER METRICS (Warren Buffett's Letters, Poor Charlie's Almanack)
 # =============================================================================
 
-def calculate_roe(net_income: float, stockholders_equity: float) -> float:
+def calculate_roe(net_income: Optional[float], stockholders_equity: Optional[float]) -> Optional[float]:
     """
     Calculate Return on Equity.
-    
+
     ROE = Net Income / Stockholders' Equity
-    
+
     Buffett looks for companies with consistent ROE > 15%.
-    
+
     Args:
         net_income: Net income (annual)
         stockholders_equity: Total stockholders' equity
-        
+
     Returns:
-        ROE as decimal (0.15 = 15%)
+        ROE as decimal (0.15 = 15%), or None when equity is unknown or <= 0.
+        Negative/zero equity makes ROE mathematically meaningless (a buyback-
+        heavy compounder can earn strongly on negative book equity) — returning
+        None (unknown), not a fabricated 0.0, keeps the metric honest. Follows
+        the interest-coverage None-not-zero pattern (FIXED-REGISTRY #9).
     """
+    if net_income is None or stockholders_equity is None:
+        return None
+    # Non-finite inputs (NaN/Inf) slip the <= 0 guard (NaN <= 0 is False) and
+    # would ride a NaN downstream into the book-value roe_multiple. Treat as
+    # unknown (quant-reviewer condition).
+    if not math.isfinite(net_income) or not math.isfinite(stockholders_equity):
+        return None
     if stockholders_equity <= 0:
-        return 0.0
+        return None
     return net_income / stockholders_equity
 
 
@@ -354,21 +365,32 @@ def calculate_interest_coverage(ebit: float, interest_expense: Optional[float]) 
     return ebit / interest_expense
 
 
-def calculate_debt_to_equity(total_debt: float, stockholders_equity: float) -> float:
+def calculate_debt_to_equity(total_debt: Optional[float], stockholders_equity: Optional[float]) -> Optional[float]:
     """
     Calculate Debt to Equity ratio.
-    
+
     Lower is better. Buffett prefers companies with low debt.
-    
+
     Args:
         total_debt: Total debt (short + long term)
         stockholders_equity: Total stockholders' equity
-        
+
     Returns:
-        Debt to equity ratio
+        Debt to equity ratio, or None when debt/equity is unknown or equity <= 0.
+        A negative-equity company has no meaningful D/E — returning float('inf')
+        (as before) falsely reads as "infinite leverage / worst possible", which
+        then flowed through as a real number into scoring. None (unknown) is the
+        honest value; consumers must treat it as no-points, never as good or as
+        max-bad. Follows the interest-coverage None-not-zero pattern (registry #9).
     """
+    if total_debt is None or stockholders_equity is None:
+        return None
+    # Non-finite inputs (NaN/Inf) slip the <= 0 guard — treat as unknown
+    # (quant-reviewer condition).
+    if not math.isfinite(total_debt) or not math.isfinite(stockholders_equity):
+        return None
     if stockholders_equity <= 0:
-        return float('inf')
+        return None
     return total_debt / stockholders_equity
 
 

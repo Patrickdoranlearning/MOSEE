@@ -231,31 +231,39 @@ def calculate_buffett_score(
     roic: Optional[float],
     debt_to_equity: Optional[float],
     interest_coverage: Optional[float],
-    owner_earnings_yield: Optional[float]
+    owner_earnings_yield: Optional[float],
+    negative_equity_from_buybacks: bool = False
 ) -> ComponentScore:
     """
     Calculate Buffett/Munger quality component score.
-    
+
     Based on:
     - Return on Equity (ROE)
     - Return on Invested Capital (ROIC)
     - Debt levels
     - Interest coverage
     - Owner earnings yield
-    
+
     Args:
-        roe: Return on equity as decimal
+        roe: Return on equity as decimal (None when equity <= 0/unknown → no points)
         roic: Return on invested capital as decimal
-        debt_to_equity: Debt to equity ratio
+        debt_to_equity: Debt to equity ratio (None when equity <= 0/unknown → no points)
         interest_coverage: Interest coverage ratio
         owner_earnings_yield: Owner earnings / market cap
-        
+        negative_equity_from_buybacks: Phase 1.4 — when True, equity is negative
+            because of cumulative buybacks (AZO archetype), so the equity-based
+            ROE (25) and D/E (20) dimensions are skipped and the remaining
+            equity-free dimensions (ROIC 25 + IC 15 + owner-earnings 15 = 55) are
+            re-normalized to a 100-point scale, rather than reading the business
+            as junk for lacking a meaningful ROE/D-E.
+
     Returns:
         ComponentScore for Buffett metrics
     """
     score = 0
     details = {}
-    
+    equity_free_score = 0  # ROIC + IC + owner-earnings (Phase 1.4 re-normalization)
+
     # ROE (25 points max) - Buffett wants > 15%
     if roe is not None:
         if roe >= 0.20:
@@ -284,6 +292,7 @@ def calculate_buffett_score(
         else:
             roic_score = 0
         score += roic_score
+        equity_free_score += roic_score
         details["roic"] = f"{roic:.1%}"
     
     # Debt to Equity (20 points max) - lower is better
@@ -314,6 +323,7 @@ def calculate_buffett_score(
         else:
             ic_score = 0
         score += ic_score
+        equity_free_score += ic_score
         details["interest_coverage"] = f"{interest_coverage:.1f}x"
     
     # Owner Earnings Yield (15 points max)
@@ -329,8 +339,16 @@ def calculate_buffett_score(
         else:
             oey_score = 0
         score += oey_score
+        equity_free_score += oey_score
         details["owner_earnings_yield"] = f"{owner_earnings_yield:.1%}"
-    
+
+    # Phase 1.4: negative-equity-from-buybacks re-normalization. Skip the equity-
+    # based ROE (25) + D/E (20) dimensions and rescale the equity-free dimensions
+    # (ROIC 25 + IC 15 + owner-earnings 15 = 55 max) to a full 100-point scale.
+    if negative_equity_from_buybacks:
+        score = equity_free_score * (100.0 / 55.0)
+        details["equity_note"] = "negative equity from buybacks — scored on ROIC + interest coverage + owner-earnings"
+
     return ComponentScore(
         name="Buffett (Quality)",
         score=min(100, score),
@@ -588,7 +606,8 @@ def calculate_all_component_scores(metrics: Dict[str, Any]) -> Dict[str, Compone
         roic=metrics.get("roic"),
         debt_to_equity=metrics.get("debt_to_equity"),
         interest_coverage=metrics.get("interest_coverage"),
-        owner_earnings_yield=metrics.get("owner_earnings_yield")
+        owner_earnings_yield=metrics.get("owner_earnings_yield"),
+        negative_equity_from_buybacks=bool(metrics.get("negative_equity_from_buybacks", False))
     )
     
     # Lynch score

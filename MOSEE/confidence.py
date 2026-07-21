@@ -37,13 +37,22 @@ class ConfidenceScore:
         }
 
 
+# Per missing critical financial row, deducted from the data-quality score
+# (Phase 1.2). Critical rows (equity, assets, liabilities, debt, revenue, net
+# income, EBIT) that were absent from the filings are recorded upstream in
+# analysis_runner's missing_critical_rows list. Enough missing rows drop the
+# data-quality score toward LOW so the analysis reads "unknown", not "fine".
+MISSING_CRITICAL_ROW_PENALTY = 8
+
+
 def calculate_data_quality_score(
     cash_flow_df: Optional[pd.DataFrame],
     balance_sheet_df: Optional[pd.DataFrame],
     market_cap: Optional[float],
     current_price: Optional[float],
     min_years: int = 3,
-    income_statement_df: Optional[pd.DataFrame] = None
+    income_statement_df: Optional[pd.DataFrame] = None,
+    missing_critical_rows: Optional[list] = None
 ) -> Tuple[float, Dict[str, Any]]:
     """
     Calculate data quality score based on completeness of financial data.
@@ -58,6 +67,10 @@ def calculate_data_quality_score(
             provided, history-depth scoring uses the deepest of the three
             statements rather than cash flow alone — income/balance sheets
             often reach further back (e.g. SEC EDGAR income to ~20yr).
+        missing_critical_rows: Optional list of critical financial-statement
+            rows (Phase 1.1) that were absent. Each deducts
+            MISSING_CRITICAL_ROW_PENALTY points (additive detail keys only; the
+            existing string ``cash_flow_years`` key is never overwritten).
 
     Returns:
         Tuple of (score 0-100, details dict)
@@ -179,6 +192,17 @@ def calculate_data_quality_score(
         score += history_bonus
         details["history_depth_bonus"] = round(history_bonus, 1)
 
+    # Missing critical financial rows (Phase 1.2) — additive detail keys only.
+    # Deduct per absent critical row so a filings-with-holes ticker degrades
+    # toward LOW/SPECULATIVE (honest-unknown) instead of scoring as if complete.
+    if missing_critical_rows:
+        # De-duplicate defensively (the two dict builders may report distinct rows).
+        unique_missing = sorted(set(missing_critical_rows))
+        missing_penalty = len(unique_missing) * MISSING_CRITICAL_ROW_PENALTY
+        score -= missing_penalty
+        details["missing_critical_rows"] = unique_missing
+        details["missing_critical_row_penalty"] = round(missing_penalty, 1)
+
     return min(max(score, 0), max_score), details
 
 
@@ -275,7 +299,8 @@ def calculate_confidence(
     book_value: Optional[float] = None,
     data_weight: float = 0.5,
     consistency_weight: float = 0.5,
-    income_statement_df: Optional[pd.DataFrame] = None
+    income_statement_df: Optional[pd.DataFrame] = None,
+    missing_critical_rows: Optional[list] = None
 ) -> ConfidenceScore:
     """
     Calculate combined confidence score.
@@ -297,7 +322,8 @@ def calculate_confidence(
     # Calculate component scores
     data_score, data_details = calculate_data_quality_score(
         cash_flow_df, balance_sheet_df, market_cap, current_price,
-        income_statement_df=income_statement_df
+        income_statement_df=income_statement_df,
+        missing_critical_rows=missing_critical_rows
     )
     
     consistency_score, consistency_details = calculate_metric_consistency_score(

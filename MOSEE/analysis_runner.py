@@ -20,6 +20,39 @@ from typing import Dict, Any, Optional
 import pandas as pd
 
 
+# Financial-sector industries this engine does NOT model (Phase 1.6). Bank and
+# insurer economics (net interest income, float, loan-loss reserves, reserve
+# accounting) are not represented by MOSEE's industrial-company lenses, and the
+# fabricated-zero balance-sheet rows produce meaningless verdicts for them. The
+# *-suffixed families ('Banks - Regional', 'Insurance - Life', ...) match by
+# prefix; the rest match exactly. Exact list drawn from the 146 distinct CSV
+# `industry` values in data/ticker_data_enhanced.csv.
+_UNMODELED_FINANCIAL_EXACT = frozenset({
+    'Capital Markets',
+    'Financial Conglomerates',
+    'Financial Data & Stock Exchanges',
+    'Asset Management',
+    'Credit Services',
+    'Mortgage Finance',
+})
+
+
+def _is_unmodeled_financial(industry) -> bool:
+    """
+    True when the ticker's industry is a financial-sector industry MOSEE does not
+    model (banks, insurers, and the exact list above). Prefix match on 'Banks'
+    and 'Insurance' covers the dash-suffixed families regardless of the dash glyph
+    ('Banks - Regional', 'Banks—Diversified', ...). Unknown/missing industry →
+    False (fail open to today's behavior — the sector-gate risk mitigation).
+    """
+    if not industry or not isinstance(industry, str):
+        return False
+    name = industry.strip()
+    if name.startswith('Banks') or name.startswith('Insurance'):
+        return True
+    return name in _UNMODELED_FINANCIAL_EXACT
+
+
 def _derive_cap_size(market_cap_usd: float) -> str:
     """Derive a cap-size bucket from USD market cap (fallback when metadata omits it)."""
     try:
@@ -248,6 +281,16 @@ def run_single_analysis(
         # Invested capital
         invested_capital_dic = get_invested_capital(balance_sheet)
 
+        # Missing critical financial rows (Phase 1.1) — union of the two dict
+        # builders' findings. Feeds the confidence deduction (1.2) and is stored
+        # in all_metrics for transparency. Absent rows are already reflected as
+        # None (balance-sheet metric scalars) or zero-Series (income legs); this
+        # list is the honest audit trail of what was unknown.
+        missing_critical_rows = (
+            list(balance_sheet_dic.get('missing_critical_rows', []))
+            + list(income_dic.get('missing_critical_rows', []))
+        )
+
         # Basic Valuations (with detailed breakdowns)
         dcf_value, dcf_breakdown = dcf_valuation(net_income_dic, detailed=True)
         pad_value, pad_breakdown = pad_valuation(net_income_dic, detailed=True)
@@ -296,8 +339,13 @@ def run_single_analysis(
         graham_mos = current_price / graham_number if graham_number > 0 else float('inf')
 
         revenue = income_dic.get('revenue_latest', 0)
-        current_assets_latest = balance_sheet_dic['current_assets'].iloc[-1] if hasattr(balance_sheet_dic['current_assets'], 'iloc') else 0
-        current_liabilities_latest = balance_sheet_dic['current_liabilities'].iloc[-1] if hasattr(balance_sheet_dic['current_liabilities'], 'iloc') else 1
+        # Critical balance-sheet scalars propagate None when the row was absent
+        # (Phase 1.1) so roe / debt_to_equity / current_ratio read "unknown"
+        # rather than a fabricated 0/1/inf. Legacy cheapness functions
+        # (graham/magic/lynch) that require a number coalesce None -> 0 at their
+        # call sites (missing row → that criterion fails honestly, never inflates).
+        current_assets_latest = balance_sheet_dic['current_assets'].iloc[-1] if hasattr(balance_sheet_dic['current_assets'], 'iloc') else None
+        current_liabilities_latest = balance_sheet_dic['current_liabilities'].iloc[-1] if hasattr(balance_sheet_dic['current_liabilities'], 'iloc') else None
         long_term_debt_latest = balance_sheet_dic['long_term_debt'].iloc[-1] if hasattr(balance_sheet_dic['long_term_debt'], 'iloc') else 0
 
         net_income_series = pd.Series()
@@ -327,8 +375,9 @@ def run_single_analysis(
 
         graham_criteria = calculate_graham_defensive_criteria(
             revenue=revenue,
-            current_assets=current_assets_latest,
-            current_liabilities=current_liabilities_latest,
+            # None (missing critical row) → 0 so the criterion fails honestly.
+            current_assets=current_assets_latest if current_assets_latest is not None else 0,
+            current_liabilities=current_liabilities_latest if current_liabilities_latest is not None else 0,
             long_term_debt=long_term_debt_latest,
             net_income_history=net_income_per_share_series,
             dividends_history=dividends_series,
@@ -343,7 +392,10 @@ def run_single_analysis(
         pb_ratio = current_price / book_value_per_share if book_value_per_share > 0 else None
 
         # Buffett/Munger Metrics
-        stockholders_equity = balance_sheet_dic['stockholders_equity'].iloc[-1] if hasattr(balance_sheet_dic['stockholders_equity'], 'iloc') else 0
+        # None when the equity row was absent (Phase 1.1) — calculate_roe /
+        # calculate_debt_to_equity return None for None-or-<=0 equity (Phase 1.3),
+        # so a missing/negative-equity company reads "unknown", not ROE 0.0 / D-E inf.
+        stockholders_equity = balance_sheet_dic['stockholders_equity'].iloc[-1] if hasattr(balance_sheet_dic['stockholders_equity'], 'iloc') else None
         net_income_latest = income_dic.get('net_income_latest', net_income_dic['net_income_average'])
 
         roe = calculate_roe(net_income_latest, stockholders_equity)
@@ -354,13 +406,32 @@ def run_single_analysis(
         nopat = ebit * (1 - tax_rate)
         roic = calculate_roic(nopat, invested_capital) if invested_capital > 0 else 0
 
-        total_debt_latest = balance_sheet_dic['total_debt'].iloc[-1] if hasattr(balance_sheet_dic['total_debt'], 'iloc') else 0
+        # None when the total-debt row was absent (Phase 1.1). calculate_debt_to_equity
+        # returns None for a None debt input; legacy consumers (lynch/magic) coalesce to 0.
+        total_debt_latest = balance_sheet_dic['total_debt'].iloc[-1] if hasattr(balance_sheet_dic['total_debt'], 'iloc') else None
         # None (not 0) when absent: a missing interest expense is unknown, not
         # "no debt" — defaulting to 0 falsely awarded max interest-coverage points.
         interest_expense = income_dic.get('interest_expense_latest', None)
 
         debt_to_equity = calculate_debt_to_equity(total_debt_latest, stockholders_equity)
         interest_coverage = calculate_interest_coverage(ebit, interest_expense)
+
+        # Phase 1.4: negative-equity-from-buybacks detection. A buyback-heavy
+        # compounder (AZO archetype) can carry NEGATIVE book equity while earning
+        # strongly; ROE/D-E are None (Phase 1.3), so the Buffett read falls back
+        # to ROIC + owner-earnings with re-normalized weights. Only fire when the
+        # cause is unambiguous — equity KNOWN-negative (not merely missing),
+        # company profitable on average, and a real net-buyback history. An
+        # ambiguous negative equity (accumulated losses, not buybacks) gets NO
+        # alternative read — quality stays low, honestly.
+        _ni_avg = net_income_dic.get('net_income_average', 0)
+        _buyback_avg = stock_buybacks_dic.get('buyback_average', 0)
+        negative_equity_from_buybacks = bool(
+            stockholders_equity is not None and stockholders_equity < 0
+            and _ni_avg is not None and _ni_avg > 0
+            and _buyback_avg is not None and _buyback_avg > 0
+        )
+        equity_note = 'negative equity from buybacks' if negative_equity_from_buybacks else None
 
         owner_earnings_latest = owners_earnings_dic.get('owners_earnings_latest', 0)
         owner_earnings_per_share = owner_earnings_latest / shares_outstanding if shares_outstanding > 0 else 0
@@ -380,7 +451,7 @@ def run_single_analysis(
             eps=eps,
             earnings_growth_rate=earnings_growth,
             cash=cash_on_hand,
-            total_debt=total_debt_latest,
+            total_debt=total_debt_latest if total_debt_latest is not None else 0,
             shares_outstanding=shares_outstanding,
             inventory=balance_sheet_dic['inventory'].iloc[-1] if hasattr(balance_sheet_dic['inventory'], 'iloc') else 0,
             revenue=revenue,
@@ -397,10 +468,12 @@ def run_single_analysis(
             ticker=ticker,
             ebit=ebit,
             market_cap=stock_cap,
-            total_debt=total_debt_latest,
+            # None (missing critical row) → 0 so magic-formula capital/yield
+            # degrade honestly rather than crash on a None arithmetic operand.
+            total_debt=total_debt_latest if total_debt_latest is not None else 0,
             cash=cash_on_hand,
-            current_assets=current_assets_latest,
-            current_liabilities=current_liabilities_latest,
+            current_assets=current_assets_latest if current_assets_latest is not None else 0,
+            current_liabilities=current_liabilities_latest if current_liabilities_latest is not None else 0,
             net_ppe=net_ppe
         )
         earnings_yield = magic_formula.earnings_yield
@@ -457,7 +530,8 @@ def run_single_analysis(
             dcf_value=dcf_value,
             pad_value=pad_value,
             book_value=book_valuation,
-            income_statement_df=income_statement
+            income_statement_df=income_statement,
+            missing_critical_rows=missing_critical_rows
         )
 
         # ========== FISHER SCUTTLEBUTT (competitive advantage) ==========
@@ -521,11 +595,17 @@ def run_single_analysis(
             'graham_mos': graham_mos,
             'pe_ratio': pe_ratio,
             'pb_ratio': pb_ratio,
-            'current_ratio': current_assets_latest / current_liabilities_latest if current_liabilities_latest > 0 else 0,
+            # None when either current-assets/liabilities row was absent (Phase 1.1)
+            # — an unknown ratio, not a fabricated 0. Unused by scoring; display-only.
+            'current_ratio': (current_assets_latest / current_liabilities_latest) if (current_assets_latest is not None and current_liabilities_latest is not None and current_liabilities_latest > 0) else None,
             'roe': roe,
             'roic': roic,
             'debt_to_equity': debt_to_equity,
             'interest_coverage': interest_coverage,
+            # Phase 1.4 — negative-equity-from-buybacks alternative Buffett read.
+            'stockholders_equity': stockholders_equity,
+            'negative_equity_from_buybacks': negative_equity_from_buybacks,
+            'equity_note': equity_note,
             'owner_earnings_yield': owner_earnings_yield,
             'owner_earnings_per_share': owner_earnings_per_share,
             'peg_ratio': peg_ratio,
@@ -544,6 +624,10 @@ def run_single_analysis(
             'free_cash_flow': cf_dic.get('fcf_latest', 0),
             'shares_outstanding': shares_outstanding,
             'industry_pe': 15,
+            # Phase 1.6 — financial-sector gate. When the industry is an unmodeled
+            # financial (bank/insurer/etc.), the verdict is capped at WATCHLIST.
+            'industry': ticker_info.get('industry'),
+            'is_unmodeled_financial': _is_unmodeled_financial(ticker_info.get('industry')),
             # Critical metrics for earnings power check in verdict determination
             'earnings_equity': earnings_equity,
             'market_cap': stock_cap,
@@ -551,6 +635,8 @@ def run_single_analysis(
             # History metadata — how much data backs the analysis
             'years_of_history': max_years,
             'data_source': data_source,
+            # Missing critical financial rows (Phase 1.1) — honest audit trail.
+            'missing_critical_rows': missing_critical_rows,
             'income_years': income_years,
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
@@ -749,7 +835,7 @@ def run_single_analysis(
                 'stockholders_equity': series_to_yearly(balance_sheet_dic.get('stockholders_equity', pd.Series())),
                 'total_debt': series_to_yearly(balance_sheet_dic.get('total_debt', pd.Series())),
                 'cash_on_hand': float(balance_sheet_dic.get('cash_onhand', 0)) if not pd.isna(balance_sheet_dic.get('cash_onhand', 0)) else 0,
-                'current_ratio': float(current_assets_latest / current_liabilities_latest) if current_liabilities_latest > 0 else 0,
+                'current_ratio': float(current_assets_latest / current_liabilities_latest) if (current_assets_latest is not None and current_liabilities_latest is not None and current_liabilities_latest > 0) else None,
             },
             'income_statement': {
                 'revenue': series_to_yearly(income_dic.get('revenue', pd.Series())),

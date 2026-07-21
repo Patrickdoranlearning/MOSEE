@@ -10,6 +10,15 @@
 
 ---
 
+## FROZEN Before/After Sample — PLAN-bagger-methodology (recorded 2026-07-21, before Phase 1; reused verbatim by ALL phases)
+
+**Fixed members** (per plan): AAPL, MSFT (US mega compounders — direction controls), AZO (negative-equity buyback compounder, E7), JPM + **USB** (Banks-Regional pick, E1), 7203.T (JPY), AZN.L (GBp), SAP.DE (EUR).
+**Criteria-selected** (adaptation documented): **PRME** (loss-maker biotech — INSUFFICIENT DATA baseline), **FLO** (nearest-mos-boundary + LOW-confidence 49.2), **URBN** (nearest-boundary straddler, quality 44.4/mos 1.881), **UA** (sparse/thin-data proxy — INSUFFICIENT DATA at conf 52.1).
+**Adaptation note**: no DB credentials on this machine, so the plan's `mosee_stock_analyses` straddler query was replaced by empirical selection from a 17-ticker live candidate run (2026-07-21, engine at commit `d52936d`): NO candidate had quality within 2 of 65 (max 54.1) or mos within 0.05 of 0.70 (min 1.66) — itself evidence of the pre-overhaul score compression; nearest-boundary + LOW-confidence proxies chosen instead. Baseline JSON: scratchpad `before-frozen.json`, to be copied into `reports/before-after/` with the Phase 1 artifact.
+**Baseline headline** (engine at `d52936d`): ALL eight fixed quality/bank members are verdict SELL (AAPL mos 6.60 q35.99/F, MSFT 3.21 q50.06/D, AZO 2.39 q27.08/F, JPM 2.31 q26.58/F conf 94.8 HIGH, USB 1.66 q22.46/F conf 95.0 HIGH); biotechs honestly INSUFFICIENT DATA.
+
+---
+
 ## Session Handoffs
 
 *(Wrap-up Pillar 4 appends detailed session summaries here, newest on top. The RESUME POINT block above is rewritten each session — it is the 5-bullet TL;DR the next session reads first.)*

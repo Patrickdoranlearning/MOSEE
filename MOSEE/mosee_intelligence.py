@@ -33,6 +33,13 @@ from .scoring.composite_score import (
 )
 
 
+# Minimum number of independent valuation methods required to back a DIRECTIONAL
+# verdict (Phase 1.7). ONE definition, shared by _determine_verdict's method-
+# coverage cap and compute_implied_annual_return's screen guard — a single
+# valuation method is too thin to trust a BUY/SELL-side call.
+MIN_VALUATION_METHODS = 2
+
+
 class InvestmentVerdict(Enum):
     """Final investment verdict."""
     STRONG_BUY = "STRONG BUY"           # MoS + Quality
@@ -246,9 +253,11 @@ def _create_buffett_lens(metrics: Dict[str, Any], quality_score: float) -> Inves
     Note: Some great businesses like Berkshire itself may not fit standard
     metrics due to unique accounting or capital structure.
     """
-    roe = metrics.get('roe', 0)
+    # roe / debt_to_equity are None when equity <= 0/unknown (Phase 1.3) — score
+    # 0 points, never a fabricated good/bad value.
+    roe = metrics.get('roe')
     roic = metrics.get('roic', 0)
-    debt_to_equity = metrics.get('debt_to_equity', 1)
+    debt_to_equity = metrics.get('debt_to_equity')
     owner_earnings_yield = metrics.get('owner_earnings_yield', 0)
     # None = interest coverage unknown (no reported interest expense). Treat as
     # 0 points — never award max coverage points for missing data.
@@ -256,86 +265,120 @@ def _create_buffett_lens(metrics: Dict[str, Any], quality_score: float) -> Inves
     if interest_coverage is None:
         interest_coverage = 0
 
+    # Phase 1.4: negative-equity-from-buybacks alternative read. A buyback-heavy
+    # compounder (AZO archetype) can carry NEGATIVE book equity while earning
+    # strongly — ROE/D-E are None (1.3), so instead of reading it as junk, score
+    # Buffett-quality from the equity-free dimensions (ROIC + interest coverage +
+    # owner-earnings) with their weights re-normalized to 100. Detected upstream
+    # (analysis_runner) only when the cause is unambiguous; ambiguous negative
+    # equity (losses, not buybacks) gets no alternative read — quality stays low.
+    neg_equity_from_buybacks = bool(metrics.get('negative_equity_from_buybacks'))
+
     # Buffett cares about quality first
     buffett_score = quality_score
 
     # Calculate a Buffett-specific quality score based on his key metrics
     buffett_quality_points = 0
 
-    # ROE contribution (max 30 points)
-    if roe >= 0.20:
-        buffett_quality_points += 30
-    elif roe >= 0.15:
-        buffett_quality_points += 25
-    elif roe >= 0.12:
-        buffett_quality_points += 18
-    elif roe >= 0.10:
-        buffett_quality_points += 12
+    # ROE contribution (max 30 points) — None (negative/unknown equity) → 0.
+    if roe is not None:
+        if roe >= 0.20:
+            buffett_quality_points += 30
+        elif roe >= 0.15:
+            buffett_quality_points += 25
+        elif roe >= 0.12:
+            buffett_quality_points += 18
+        elif roe >= 0.10:
+            buffett_quality_points += 12
 
     # ROIC contribution (max 25 points)
+    roic_points = 0
     if roic >= 0.20:
-        buffett_quality_points += 25
+        roic_points = 25
     elif roic >= 0.15:
-        buffett_quality_points += 20
+        roic_points = 20
     elif roic >= 0.12:
-        buffett_quality_points += 15
+        roic_points = 15
     elif roic >= 0.10:
-        buffett_quality_points += 10
+        roic_points = 10
+    buffett_quality_points += roic_points
 
-    # Debt management contribution (max 20 points)
-    if debt_to_equity <= 0.3:
-        buffett_quality_points += 20
-    elif debt_to_equity <= 0.5:
-        buffett_quality_points += 15
-    elif debt_to_equity <= 1.0:
-        buffett_quality_points += 10
-    elif debt_to_equity <= 1.5:
-        buffett_quality_points += 5
+    # Debt management contribution (max 20 points) — None (negative/unknown
+    # equity) → 0.
+    if debt_to_equity is not None:
+        if debt_to_equity <= 0.3:
+            buffett_quality_points += 20
+        elif debt_to_equity <= 0.5:
+            buffett_quality_points += 15
+        elif debt_to_equity <= 1.0:
+            buffett_quality_points += 10
+        elif debt_to_equity <= 1.5:
+            buffett_quality_points += 5
 
     # Interest coverage contribution (max 15 points)
+    ic_points = 0
     if interest_coverage >= 10:
-        buffett_quality_points += 15
+        ic_points = 15
     elif interest_coverage >= 5:
-        buffett_quality_points += 12
+        ic_points = 12
     elif interest_coverage >= 3:
-        buffett_quality_points += 8
+        ic_points = 8
     elif interest_coverage >= 1.5:
-        buffett_quality_points += 4
+        ic_points = 4
+    buffett_quality_points += ic_points
 
     # Owner earnings yield contribution (max 10 points)
+    oey_points = 0
     if owner_earnings_yield >= 0.10:
-        buffett_quality_points += 10
+        oey_points = 10
     elif owner_earnings_yield >= 0.07:
-        buffett_quality_points += 8
+        oey_points = 8
     elif owner_earnings_yield >= 0.05:
-        buffett_quality_points += 5
+        oey_points = 5
+    buffett_quality_points += oey_points
+
+    # Phase 1.4: when equity is negative from buybacks, re-normalize the equity-
+    # free dimensions (ROIC 25 + IC 15 + owner-earnings 10 = 50 of 100) up to a
+    # full 100-point scale so the read reflects the business, not its capital
+    # structure. ROE/D-E dimensions (50 pts) are skipped, not scored 0.
+    equity_note = None
+    if neg_equity_from_buybacks:
+        equity_free_points = roic_points + ic_points + oey_points  # max 50
+        buffett_quality_points = min(100, equity_free_points * 2.0)
+        equity_note = 'negative equity from buybacks'
 
     # Use the higher of composite score or Buffett-specific score
     buffett_score = max(quality_score, buffett_quality_points)
+
+    # Honest ROE/ROIC display strings (ROE may be unknown).
+    roe_str = f"{roe:.1%}" if roe is not None else ("n/a (negative equity from buybacks)" if neg_equity_from_buybacks else "n/a (negative/unknown equity)")
+    roic_str = f"{roic:.1%}"
 
     # Determine verdict and grade based on Buffett quality points
     if buffett_quality_points >= 75:
         verdict = "Quality Business"
         grade = "A"
-        insight = f"Excellent economics: ROE {roe:.1%}, ROIC {roic:.1%}, manageable debt. Buffett's ideal."
+        insight = f"Excellent economics: ROIC {roic_str}, ROE {roe_str}. Buffett's ideal."
     elif buffett_quality_points >= 60:
         verdict = "Quality Business"
         grade = "B"
-        insight = f"Strong economics: ROE {roe:.1%}, ROIC {roic:.1%}. Good Buffett candidate."
+        insight = f"Strong economics: ROIC {roic_str}, ROE {roe_str}. Good Buffett candidate."
     elif buffett_quality_points >= 45:
         verdict = "Good Business"
         grade = "C"
-        insight = f"Solid economics: ROE {roe:.1%}, ROIC {roic:.1%}. Acceptable but not exceptional."
+        insight = f"Solid economics: ROIC {roic_str}, ROE {roe_str}. Acceptable but not exceptional."
     else:
         verdict = "Mediocre Business"
         grade = "D" if buffett_quality_points >= 25 else "F"
-        insight = f"Weak economics: ROE {roe:.1%}. Buffett would likely pass."
+        insight = f"Weak economics: ROIC {roic_str}, ROE {roe_str}. Buffett would likely pass."
+    if equity_note:
+        insight += " Scored on ROIC + owner-earnings (negative equity from buybacks — ROE/D-E not meaningful)."
 
     return InvestmentLens(
         philosopher="Buffett",
         score=buffett_score,
         grade=grade,
-        key_metric=f"ROE: {roe:.1%}, ROIC: {roic:.1%}",
+        key_metric=f"ROE: {roe_str}, ROIC: {roic_str}",
         verdict=verdict,
         insight=insight
     )
@@ -448,7 +491,10 @@ def _determine_verdict(
     mosee_score: float = None,
     years_to_payback: float = None,
     earnings_equity: float = None,
-    required_mos: float = 0.70
+    required_mos: float = 0.70,
+    is_unmodeled_financial: bool = False,
+    industry: str = None,
+    num_valuation_methods: int = None
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -487,7 +533,57 @@ def _determine_verdict(
         "quality_min": 65,
         "strong_buy_mos": 0.50,
         "buy_mos": 0.70,
+        # Phase 1.7: a directional verdict requires >= this many valuation methods.
+        "min_valuation_methods": MIN_VALUATION_METHODS,
     }
+
+    def _finalize(verdict, summary):
+        """
+        Phase 1.7 method-coverage cap: a directional verdict needs at least
+        MIN_VALUATION_METHODS independent valuation methods. With fewer, BUY-side
+        outcomes are capped to WATCHLIST and bearish outcomes to HOLD, with a
+        disclosed gate. Disclosure lives with the decision (registry #2).
+        """
+        nonlocal gates
+        v = verdict
+        capped = False
+        if num_valuation_methods is not None and num_valuation_methods < MIN_VALUATION_METHODS:
+            original = v
+            if v in (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY, InvestmentVerdict.ACCUMULATE):
+                v = InvestmentVerdict.WATCHLIST
+                capped = True
+            elif v in (InvestmentVerdict.SELL, InvestmentVerdict.REDUCE, InvestmentVerdict.AVOID):
+                v = InvestmentVerdict.HOLD
+                capped = True
+            if capped:
+                gates.append({
+                    "gate": "Valuation Method Coverage",
+                    "passed": False,
+                    "detail": f"Single valuation method ({num_valuation_methods} of {MIN_VALUATION_METHODS} required) — directional verdict {original.value} capped to {v.value}",
+                })
+                summary = (
+                    f"{v.value}: {original.value} capped — single valuation method; a "
+                    f"directional verdict requires >= {MIN_VALUATION_METHODS} independent "
+                    f"methods. " + summary
+                )
+            else:
+                gates.append({
+                    "gate": "Valuation Method Coverage",
+                    "passed": False,
+                    "detail": f"Only {num_valuation_methods} valuation method(s); >= {MIN_VALUATION_METHODS} required for a directional verdict",
+                })
+        else:
+            detail = (
+                f"{num_valuation_methods} valuation methods (>= {MIN_VALUATION_METHODS})"
+                if num_valuation_methods is not None else "valuation method count unavailable"
+            )
+            gates.append({"gate": "Valuation Method Coverage", "passed": True, "detail": detail})
+        rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
+        return v, rationale
+
+    if is_unmodeled_financial:
+        # Phase 1.6 disclosure: financial-sector verdicts are capped at WATCHLIST.
+        thresholds["unmodeled_financial_verdict_cap"] = InvestmentVerdict.WATCHLIST.value
 
     # Gate 1: Data Quality
     if confidence == "SPECULATIVE":
@@ -508,6 +604,35 @@ def _determine_verdict(
         "passed": True,
         "detail": f"Confidence: {confidence} (not SPECULATIVE)"
     })
+
+    # Gate 0b: Sector Model Fit (Phase 1.6)
+    # Bank/insurer economics (net interest income, float, loan-loss reserves) are
+    # NOT represented by this engine's industrial-company lenses, and Phase 1.1's
+    # fabricated-zero balance-sheet rows make their lens/valuation scores
+    # meaningless. Cap the verdict at WATCHLIST (keeps them visible for a future
+    # financials lens) rather than emit a confident industrial-model verdict.
+    # This is NOT INSUFFICIENT DATA — the data exists; the MODEL does not fit.
+    # Placed after the SPECULATIVE check so a genuinely data-starved financial
+    # still reads INSUFFICIENT DATA.
+    if is_unmodeled_financial:
+        _sector = industry or 'financial-sector'
+        gates.append({
+            "gate": "Sector Model Fit",
+            "passed": False,
+            "detail": f"Sector not modeled — {_sector} economics (NII, float, reserves) are not represented by this engine's industrial-company lenses"
+        })
+        rationale = {
+            "gates": gates,
+            "thresholds": thresholds,
+            "summary": (
+                f"WATCHLIST: Sector not modeled — {_sector} economics (net interest "
+                f"income, float, loan-loss reserves) are not represented by MOSEE's "
+                f"industrial-company lenses. Verdict capped at WATCHLIST pending a "
+                f"dedicated financials lens; the industrial-model lens scores are not "
+                f"meaningful for this business."
+            ),
+        }
+        return InvestmentVerdict.WATCHLIST, rationale
 
     # Gate 2: Earnings Power
     has_poor_earnings_power = False
@@ -595,8 +720,7 @@ def _determine_verdict(
             })
             summary = f"{verdict.value}: Poor earnings power and significantly overvalued (MoS {mos_ratio:.0%})."
 
-        rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
-        return verdict, rationale
+        return _finalize(verdict, summary)
 
     # Gate 3: Margin of Safety
     gates.append({
@@ -646,8 +770,7 @@ def _determine_verdict(
                 verdict = InvestmentVerdict.REDUCE
                 summary = f"REDUCE: Quality company (score {quality_score:.0f}) but significantly overvalued at {mos_ratio:.0%} of conservative value. Consider trimming."
 
-    rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
-    return verdict, rationale
+    return _finalize(verdict, summary)
 
 
 def _generate_action_items(
@@ -726,7 +849,13 @@ def generate_mosee_intelligence(
     valuation_metrics = {
         'eps': metrics.get('eps', 0),
         'book_value_per_share': metrics.get('book_value_per_share', 0),
-        'roe': metrics.get('roe', 0.10),
+        # roe is None when equity <= 0/unknown (Phase 1.3) — coalesce to 0.0, NOT
+        # 0.10. quant-reviewer condition: 0.10 lands on create_book_value_range's
+        # roe_multiple = 1.5 (+50% on the book leg from MISSING data), whereas
+        # 0.0 lands on max(0.5, 1.0 + 0*5) = 1.0. Unknown ROE must never inflate
+        # fair value above the roe=0.0 result — 0.0 is the conservative, non-
+        # fabricating default (identical to the pre-Phase-1 roe==0.0 behaviour).
+        'roe': metrics.get('roe') if metrics.get('roe') is not None else 0.0,
         'earnings_growth': metrics.get('earnings_growth', 0),
         'free_cash_flow': metrics.get('free_cash_flow', 0),
         'owner_earnings_per_share': metrics.get('owner_earnings_per_share', 0),
@@ -777,7 +906,10 @@ def generate_mosee_intelligence(
         mosee_score=mosee_score,
         years_to_payback=years_to_payback,
         earnings_equity=earnings_equity,
-        required_mos=required_mos
+        required_mos=required_mos,
+        is_unmodeled_financial=bool(metrics.get('is_unmodeled_financial')),
+        industry=metrics.get('industry'),
+        num_valuation_methods=len(valuation.individual_ranges),
     )
     
     # Generate recommendation text
@@ -806,8 +938,11 @@ def generate_mosee_intelligence(
     
     if quality_score >= 70:
         strengths.append(f"High quality business (score: {quality_score:.0f})")
-    if metrics.get('roe', 0) >= 0.15:
-        strengths.append(f"Strong ROE of {metrics['roe']:.1%}")
+    # roe is None when equity <= 0/unknown (Phase 1.3) — no ROE strength, and an
+    # honest concern (below) instead of a fabricated "Low ROE 0.0%".
+    _roe = metrics.get('roe')
+    if _roe is not None and _roe >= 0.15:
+        strengths.append(f"Strong ROE of {_roe:.1%}")
     if metrics.get('roic', 0) >= 0.12:
         strengths.append(f"Excellent ROIC of {metrics['roic']:.1%}")
     if has_mos:
@@ -822,10 +957,16 @@ def generate_mosee_intelligence(
         concerns.append(f"No margin of safety - trading at {mos_ratio:.0%} of conservative value")
     if quality_score < 50:
         concerns.append(f"Below average quality (score: {quality_score:.0f})")
-    if metrics.get('debt_to_equity', 0) > 1:
-        concerns.append(f"High debt to equity: {metrics['debt_to_equity']:.2f}")
-    if metrics.get('roe', 0) < 0.10:
-        concerns.append(f"Low ROE of {metrics.get('roe', 0):.1%}")
+    # debt_to_equity is None when equity <= 0/unknown (Phase 1.3) — a negative-
+    # equity company has no meaningful D/E; flag it honestly, never as inf/high.
+    _de = metrics.get('debt_to_equity')
+    if _de is not None and _de > 1:
+        concerns.append(f"High debt to equity: {_de:.2f}")
+    # roe None (negative/unknown equity) → honest concern, not "Low ROE 0.0%".
+    if _roe is None:
+        concerns.append("Negative equity — ROE not meaningful")
+    elif _roe < 0.10:
+        concerns.append(f"Low ROE of {_roe:.1%}")
     if metrics.get('earnings_growth', 0) < 0:
         concerns.append(f"Declining earnings ({metrics.get('earnings_growth', 0):.1%} growth)")
 
@@ -858,7 +999,19 @@ def generate_mosee_intelligence(
 
     if years_to_payback is not None and years_to_payback <= 15:
         strengths.append(f"Fast payback ({years_to_payback:.1f} years)")
-    
+
+    # Phase 1.6: for an unmodeled financial, the strengths/concerns above are
+    # built from fabricated-zero-driven industrial-lens metrics and are not
+    # meaningful — suppress them and state the honest reason.
+    if metrics.get('is_unmodeled_financial'):
+        _sector = metrics.get('industry') or 'financial-sector'
+        strengths = []
+        concerns = [
+            f"Sector not modeled — {_sector} economics (net interest income, float, "
+            f"loan-loss reserves) are not represented by this engine's industrial "
+            f"lenses; the lens scores are not meaningful for this business"
+        ]
+
     # Generate action items
     action_items = _generate_action_items(verdict, buy_below, current_price, ticker)
     
@@ -953,7 +1106,7 @@ def compute_implied_annual_return(
     # Confidence / coverage gates.
     if valuation.composite_confidence == ValueConfidence.SPECULATIVE:
         return None
-    if len(valuation.individual_ranges) < 2:
+    if len(valuation.individual_ranges) < MIN_VALUATION_METHODS:
         return None
 
     # Verdict / classification gates.

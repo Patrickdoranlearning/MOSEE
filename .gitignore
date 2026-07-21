@@ -57,3 +57,4 @@ PAT.txt
 web/.next/
 web/node_modules/
 web/.vercel
+.venv-analysis/

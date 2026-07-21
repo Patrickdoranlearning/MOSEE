@@ -56,6 +56,13 @@ MAX_CONSECUTIVE_FAILURES = 25
 # failures).
 MAX_FAILURE_RATE = 0.5
 
+# Methodology-version stamp (PLAN-bagger-methodology, task 1.8). Merged into
+# mosee_analysis_runs.scope at run start so PLAN-verdict-outcomes' enrollment can
+# segment cohorts pre/post overhaul (the Phase-2 verdict-flip burst and the
+# quality_score semantic change must not pollute LdP's outcome statistics). Each
+# later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
+METHODOLOGY_VERSION = "bagger-p1"
+
 
 def print_banner():
     """Print MOSEE banner."""
@@ -455,6 +462,8 @@ def main():
         "debug": debug_mode,
         "skip": skip_stocks,
         "limit": max_stocks,
+        # Methodology-version stamp (task 1.8) — additively merged into scope.
+        "methodology": METHODOLOGY_VERSION,
     }
     if universe_snapshot:
         run_scope["universe"] = universe_snapshot

@@ -231,18 +231,34 @@ def _score_capital_stewardship(metrics: Dict[str, Any]) -> ScuttlebuttDimension:
     """FCF conversion, debt management, dilution avoidance."""
     fcf = _safe_float(metrics.get('free_cash_flow'), 0)
     net_income = _safe_float(metrics.get('net_income_latest'), 0)
-    debt_to_equity = _safe_float(metrics.get('debt_to_equity'), 0)
-    interest_coverage = _safe_float(metrics.get('interest_coverage'), 0)
+    # Phase 1.5: default None (NOT 0). A None/non-finite D/E means negative
+    # equity (or unknown) — the debt burden is UNKNOWN, not "zero debt". The old
+    # 0-default sent it through the (1.5 - 0)/1.2 path → a full 35/35 "low debt"
+    # score for exactly the negative-equity companies whose leverage is
+    # unknowable. Same honest treatment for a None interest coverage.
+    debt_to_equity = _safe_float(metrics.get('debt_to_equity'))
+    interest_coverage = _safe_float(metrics.get('interest_coverage'))
 
     # FCF conversion: FCF / Net Income > 1.0 = excellent cash generation
     fcf_conversion = fcf / net_income if net_income > 0 else 0
     fcf_pts = _clamp(fcf_conversion * 30, 0, 35)
 
-    # Low debt: D/E <= 0.3 → 35pts, > 1.5 → 0pts
-    debt_pts = _clamp((1.5 - debt_to_equity) / 1.2 * 35, 0, 35)
+    # Low debt: D/E <= 0.3 → 35pts, > 1.5 → 0pts. None (negative equity /
+    # unknown) → 0 debt points, never the full-points path.
+    if debt_to_equity is None:
+        debt_pts = 0
+        debt_detail = "negative equity — debt burden unknown"
+    else:
+        debt_pts = _clamp((1.5 - debt_to_equity) / 1.2 * 35, 0, 35)
+        debt_detail = f"D/E {debt_to_equity:.2f}"
 
-    # Interest coverage: >10x → 30pts
-    ic_pts = _clamp(interest_coverage / 10 * 30, 0, 30)
+    # Interest coverage: >10x → 30pts. None (unknown) → explicit 0 points.
+    if interest_coverage is None:
+        ic_pts = 0
+        ic_detail = "IC n/a"
+    else:
+        ic_pts = _clamp(interest_coverage / 10 * 30, 0, 30)
+        ic_detail = f"IC {interest_coverage:.1f}x"
 
     score = fcf_pts + debt_pts + ic_pts
 
@@ -250,7 +266,7 @@ def _score_capital_stewardship(metrics: Dict[str, Any]) -> ScuttlebuttDimension:
         name="Capital Stewardship",
         score=score,
         weight=0.15,
-        detail=f"FCF conversion {fcf_conversion:.0%}, D/E {debt_to_equity:.2f}, IC {interest_coverage:.1f}x",
+        detail=f"FCF conversion {fcf_conversion:.0%}, {debt_detail}, {ic_detail}",
         raw_values={"fcf_conversion": fcf_conversion, "debt_to_equity": debt_to_equity, "interest_coverage": interest_coverage},
     )
 

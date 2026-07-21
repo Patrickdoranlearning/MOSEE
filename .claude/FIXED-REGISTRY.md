@@ -238,3 +238,53 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: (1) the enrollment hook runs AFTER `save_analysis_result` and BEFORE `result.pop('raw_data')` — entry price/currency/FX live only in `raw_data['market_data']`; (2) enrollment is double-walled (own try/except + never-raise client method) and must never break the analysis loop; (3) FX never fabricated — missing leg → NULL fx + blocked reason, never 1.0; (4) marking computes returns from ONE adjusted series (stored entry prices are audit anchors, never the denominator); (5) labeled rows are immutable (`WHERE status='OPEN'` guards); (6) DELISTED/ACQUIRED are manual/evidence-gated, never inferred from empty responses; (7) outcome FKs are SET NULL — outcome history must survive `clear_all_data()`
 - **Date**: 2026-07-21
 - **Protected until**: permanent
+
+### ROE and D/E are None (not 0.0/inf) for equity ≤ 0 or non-finite inputs
+- **File**: `MOSEE/fundamental_analysis/indicators.py`
+- **Lines**: `calculate_roe` ~251-276, `calculate_debt_to_equity` ~363-386
+- **What was fixed**: equity ≤ 0 returned ROE 0.0 ("bad company") and D/E inf; NaN inputs slipped the guards entirely (NaN <= 0 is False)
+- **What the fix looks like**: both return `Optional[float]` — None for None/≤0 equity AND for non-finite inputs (`math.isfinite` guards). Consumers treat None as not-meaningful (no points, honest concern strings), never as zero or infinity. Test-pinned in `tests/test_negative_equity_indicators.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Scuttlebutt capital stewardship: negative equity scores 0/35 debt points, never full marks
+- **File**: `MOSEE/scoring/scuttlebutt.py` (`_score_capital_stewardship` ~230-255)
+- **What was fixed**: None/inf D/E fell through `_safe_float(..., 0)` into the ≤0.3 "pristine balance sheet" branch → negative-equity firms got full 35/35 debt points (the inversion)
+- **What the fix looks like**: None/non-finite D/E → 0 debt points + detail "negative equity — debt burden unknown"; None interest coverage → explicit 0 IC points. Test-pinned in `tests/test_scuttlebutt_capital_stewardship.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Unknown ROE can never inflate the book-value leg
+- **File**: `MOSEE/mosee_intelligence.py` (~852-858), `MOSEE/valuation_range.py` (`create_book_value_range` roe_multiple)
+- **What was fixed**: a None-ROE coalesce of 0.10 fed roe_multiple = 1.5 → +50% book-leg fair value from MISSING equity data (caught at the Phase 1 quant gate before ship)
+- **What the fix looks like**: None ROE coalesces to 0.0 → roe_multiple 1.0 (the conservative pre-change path). Invariant: unknown roe must NEVER produce a roe_multiple above the roe=0.0 result. Test-pinned in `tests/test_book_value_no_inflation.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Financials sector gate: banks/insurers capped at WATCHLIST, "sector not modeled"
+- **File**: `MOSEE/analysis_runner.py` (`_is_unmodeled_financial` ~31-54), `MOSEE/mosee_intelligence.py` (`_determine_verdict` Gate 0b)
+- **What was fixed**: banks/insurers (~15-20% of the universe) got confident directional verdicts computed from fabricated-zero balance-sheet rows and NII-as-interest-expense garbage
+- **What the fix looks like**: unmodeled-financial industries (Banks*/Insurance* prefixes + exact set) cap the verdict at WATCHLIST with the "sector not modeled" rationale, disclosed in thresholds; SPECULATIVE (Gate 1) still wins for data-starved financials → INSUFFICIENT DATA. Fail-open for unknown industry strings. Not INSUFFICIENT_DATA by design — data exists, the model doesn't fit. Test-pinned in `tests/test_verdict_gates.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent (until a real financials lens ships)
+
+### Directional verdicts require ≥2 independent valuation methods
+- **File**: `MOSEE/mosee_intelligence.py` (`MIN_VALUATION_METHODS = 2`, `_finalize` cap, `compute_implied_annual_return` guard)
+- **What was fixed**: single-method (usually book-only) valuations emitted confident SELL/"MoS inf%" verdicts from a meaningless anchor
+- **What the fix looks like**: `MIN_VALUATION_METHODS = 2` defined ONCE and shared by the verdict cap and the doubler guard; <2 methods → BUY-side capped WATCHLIST, bearish capped HOLD, gate disclosed either way; INSUFFICIENT DATA is never upgraded by the cap. Test-pinned in `tests/test_verdict_gates.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Missing critical statement rows propagate as None + confidence penalty — never zero-fabrication
+- **File**: `MOSEE/data_retrieval/fundamental_data.py` (`_get_row_safe` default=None mode, dict builders), `MOSEE/analysis_runner.py` (missing_critical_rows aggregation), `MOSEE/confidence.py` (`MISSING_CRITICAL_ROW_PENALTY = 8`)
+- **What was fixed**: `_get_row_safe` fabricated zero-Series for ANY absent row — missing debt read as debt-free, missing equity as ROE 0, with zero confidence impact (the E1/Munger-#1 defect)
+- **What the fix looks like**: balance-sheet criticals (current assets/liabilities, total_debt, stockholders_equity) propagate None into metrics; every missing critical row is recorded in `missing_critical_rows` and deducts 8 confidence points (de-duped, floored at 0, additive detail keys; `cash_flow_years` string key untouched). Income criticals zero-coalesce (downward-only, quant-verified) but are still recorded+penalized. Test-pinned in `tests/test_missing_critical_rows.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent
+
+### Negative-equity buyback alt-read only when the cause is unambiguous
+- **File**: `MOSEE/analysis_runner.py` (~419-434 detection), `MOSEE/scoring/composite_score.py` (`calculate_buffett_score` re-normalization), `MOSEE/mosee_intelligence.py` (lens)
+- **What was fixed**: buyback-driven negative-equity compounders (AZO archetype) read as junk (ROE 0, D/E inf, quality collapse)
+- **What the fix looks like**: alt-read (equity-free dims re-normalized to 100: composite base 55, lens base 50 — each its own base, no cross-mixing) fires ONLY when equity is known-negative AND avg NI > 0 AND buyback history present; ambiguous cause (losses) → no alt-read, quality stays low honestly; `equity_note` disclosed. Test-pinned in `tests/test_buffett_buyback_altread.py`
+- **Date**: 2026-07-21
+- **Protected until**: permanent

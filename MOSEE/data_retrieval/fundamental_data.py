@@ -446,16 +446,27 @@ def _get_row_safe(df, possible_names, default=0):
     Args:
     - df: DataFrame to search
     - possible_names: list of possible row names to try
-    - default: default value if none found
+    - default: default value if none found. Pass ``default=None`` for CRITICAL
+      rows (equity, assets, liabilities, debt, revenue, net income, EBIT): an
+      absent critical row returns ``None`` (unknown) instead of a fabricated
+      zero Series, so downstream consumers can propagate "unknown" rather than
+      let a missing metric masquerade as a real 0 (registry: NaN/absent-as-
+      unknown, never as "fine"). Non-critical rows (inventory, R&D, SGA) keep a
+      benign zero-Series default.
 
     Returns:
-    - Series or default value
+    - Series when the row is found (or a zero-Series for a non-None default);
+      None when the row is absent and ``default is None``.
     """
     for name in possible_names:
         if name in df.index:
             return df.loc[name]
     # Log when falling back to default - helps diagnose missing data
     primary_name = possible_names[0] if possible_names else 'unknown'
+    if default is None:
+        # Critical row absent — propagate None (unknown), never a fabricated 0.
+        print(f"    Warning: '{primary_name}' not found in financial data (tried {len(possible_names)} variants), propagating None (critical row unknown)")
+        return None
     print(f"    Warning: '{primary_name}' not found in financial data (tried {len(possible_names)} variants), using default={default}")
     return pd.Series(default, index=df.columns)
 
@@ -472,6 +483,19 @@ def balance_sheet_data_dic(balance_sheet_statements):
     """
     balance_sheet = {}
 
+    # Missing-critical-row honesty (Phase 1.1): CRITICAL rows are fetched with
+    # default=None so a genuinely-absent row is recorded here rather than
+    # fabricated as a zero Series. missing_critical_rows feeds the confidence
+    # deduction (1.2) and lets the metric-driving latest scalars propagate None
+    # (roe/D-E/current-ratio become "unknown", not a fabricated good/bad value).
+    missing_critical_rows = []
+
+    def _crit(names, label):
+        row = _get_row_safe(balance_sheet_statements, names, default=None)
+        if row is None:
+            missing_critical_rows.append(label)
+        return row
+
     # yfinance field names (may vary, so we try alternatives)
     cash_df = _get_row_safe(balance_sheet_statements, [
         'Cash And Cash Equivalents',
@@ -481,15 +505,11 @@ def balance_sheet_data_dic(balance_sheet_statements):
     ])
     cash_onhand = cash_df.iloc[-1] if len(cash_df) > 0 else 0
 
-    current_assets = _get_row_safe(balance_sheet_statements, [
-        'Current Assets',
-        'Total Current Assets'
-    ])
-
-    current_liabilities = _get_row_safe(balance_sheet_statements, [
-        'Current Liabilities',
-        'Total Current Liabilities'
-    ])
+    # CRITICAL rows — None when absent (recorded above). current_assets /
+    # current_liabilities / total_debt / stockholders_equity stay None so the
+    # metric scalars extracted in analysis_runner propagate "unknown".
+    current_assets = _crit(['Current Assets', 'Total Current Assets'], 'current_assets')
+    current_liabilities = _crit(['Current Liabilities', 'Total Current Liabilities'], 'current_liabilities')
 
     intangible_assets = _get_row_safe(balance_sheet_statements, [
         'Goodwill And Other Intangible Assets',
@@ -498,47 +518,52 @@ def balance_sheet_data_dic(balance_sheet_statements):
         'Goodwill'
     ])
 
-    total_assets = _get_row_safe(balance_sheet_statements, [
-        'Total Assets'
-    ])
-
-    total_liabilities = _get_row_safe(balance_sheet_statements, [
+    # CRITICAL. total_assets / total_liabilities feed book_value (a valuation
+    # leg) which does an unconditional Series subtraction, so store a zero-Series
+    # for those two when absent (book value degrades to 0 → drops from the
+    # composite as invalid — the honest, never-inflating direction) while still
+    # recording the missing row for the confidence deduction.
+    total_assets = _crit(['Total Assets'], 'total_assets')
+    total_liabilities = _crit([
         'Total Liabilities Net Minority Interest',
         'Total Liabilities',
         'Total Liabilities And Stockholders Equity'
-    ])
+    ], 'total_liabilities')
+    _zero_index = balance_sheet_statements.columns
+    total_assets_series = total_assets if total_assets is not None else pd.Series(0, index=_zero_index)
+    total_liabilities_series = total_liabilities if total_liabilities is not None else pd.Series(0, index=_zero_index)
 
-    tangible_assets = total_assets - intangible_assets
-    net_assets = total_assets - total_liabilities
+    tangible_assets = total_assets_series - intangible_assets
+    net_assets = total_assets_series - total_liabilities_series
 
     # Additional fields for investment book metrics (Graham, Buffett, Lynch, Greenblatt)
-    
+
     # Debt metrics (Graham, Buffett)
-    total_debt = _get_row_safe(balance_sheet_statements, [
+    total_debt = _crit([
         'Total Debt',
         'Long Term Debt And Capital Lease Obligation',
         'Long Term Debt'
-    ])
-    
+    ], 'total_debt')
+
     long_term_debt = _get_row_safe(balance_sheet_statements, [
         'Long Term Debt',
         'Long Term Debt And Capital Lease Obligation'
     ])
-    
+
     short_term_debt = _get_row_safe(balance_sheet_statements, [
         'Current Debt',
         'Current Debt And Capital Lease Obligation',
         'Short Term Debt'
     ])
-    
-    # Stockholders equity (Graham, Buffett - for ROE)
-    stockholders_equity = _get_row_safe(balance_sheet_statements, [
+
+    # Stockholders equity (Graham, Buffett - for ROE) — CRITICAL
+    stockholders_equity = _crit([
         'Stockholders Equity',
         'Total Stockholders Equity',
         'Common Stock Equity',
         'Total Equity Gross Minority Interest'
-    ])
-    
+    ], 'stockholders_equity')
+
     # Inventory (Lynch)
     inventory = _get_row_safe(balance_sheet_statements, [
         'Inventory',
@@ -559,19 +584,27 @@ def balance_sheet_data_dic(balance_sheet_statements):
         'Property Plant Equipment Net'
     ])
     
-    # Working capital components
-    net_working_capital = current_assets - current_liabilities
+    # Working capital components — None when either critical input is absent.
+    net_working_capital = (
+        current_assets - current_liabilities
+        if current_assets is not None and current_liabilities is not None
+        else None
+    )
 
     balance_sheet['cash_df'] = cash_df
     balance_sheet['cash_onhand'] = cash_onhand
+    # current_assets / current_liabilities / total_debt / stockholders_equity
+    # are stored as None when absent so the metric scalars propagate "unknown".
     balance_sheet['current_assets'] = current_assets
     balance_sheet['current_liabilities'] = current_liabilities
     balance_sheet['intangible_assets'] = intangible_assets
-    balance_sheet['total_assets'] = total_assets
-    balance_sheet['total_liabilities'] = total_liabilities
+    # total_assets / total_liabilities stored as zero-coalesced Series so the
+    # book_value leg (unconditional Series subtraction) stays crash-safe.
+    balance_sheet['total_assets'] = total_assets_series
+    balance_sheet['total_liabilities'] = total_liabilities_series
     balance_sheet['tangible_assets'] = tangible_assets
     balance_sheet['net_assets'] = net_assets
-    
+
     # New fields for investment book metrics
     balance_sheet['total_debt'] = total_debt
     balance_sheet['long_term_debt'] = long_term_debt
@@ -581,6 +614,7 @@ def balance_sheet_data_dic(balance_sheet_statements):
     balance_sheet['accounts_receivable'] = accounts_receivable
     balance_sheet['net_ppe'] = net_ppe
     balance_sheet['net_working_capital'] = net_working_capital
+    balance_sheet['missing_critical_rows'] = missing_critical_rows
 
     return balance_sheet
 
@@ -602,32 +636,39 @@ def income_statement_data_dic(income_statement):
         Dictionary with income statement metrics
     """
     income_data = {}
-    
+
+    # Missing-critical-row honesty (Phase 1.1). revenue / ebit / net_income are
+    # CRITICAL: fetched with default=None to detect a genuinely-absent row, then
+    # coalesced to a zero-Series for the (wide) income/valuation machinery. A
+    # zero-Series degrades earnings/valuation DOWNWARD (the honest, never-
+    # inflating direction) while missing_critical_rows carries the honest signal
+    # into the confidence deduction (1.2).
+    missing_critical_rows = []
+
+    def _crit(names, label):
+        row = _get_row_safe(income_statement, names, default=None)
+        if row is None:
+            missing_critical_rows.append(label)
+            return pd.Series(0, index=income_statement.columns)
+        return row
+
     # Revenue / Sales (Fisher)
-    revenue = _get_row_safe(income_statement, [
-        'Total Revenue',
-        'Revenue',
-        'Operating Revenue'
-    ])
-    
+    revenue = _crit(['Total Revenue', 'Revenue', 'Operating Revenue'], 'revenue')
+
     # Gross Profit (Fisher - for margin analysis)
     gross_profit = _get_row_safe(income_statement, [
         'Gross Profit'
     ])
-    
+
     # Operating Income / EBIT (Greenblatt)
-    ebit = _get_row_safe(income_statement, [
-        'EBIT',
-        'Operating Income',
-        'Operating Profit'
-    ])
-    
+    ebit = _crit(['EBIT', 'Operating Income', 'Operating Profit'], 'ebit')
+
     # Net Income (Graham, Buffett)
-    net_income = _get_row_safe(income_statement, [
+    net_income = _crit([
         'Net Income',
         'Net Income Common Stockholders',
         'Net Income From Continuing Operations'
-    ])
+    ], 'net_income')
     
     # Interest Expense (Buffett - debt coverage)
     # NOTE: 'Net Interest Income' is deliberately NOT a fallback here — it is a
@@ -713,7 +754,8 @@ def income_statement_data_dic(income_statement):
     income_data['net_income_latest'] = net_income.iloc[-1] if isinstance(net_income, pd.Series) and len(net_income) > 0 else 0
     income_data['interest_expense_latest'] = interest_expense.iloc[-1] if isinstance(interest_expense, pd.Series) and len(interest_expense) > 0 else 0
     income_data['eps_latest'] = eps.iloc[-1] if isinstance(eps, pd.Series) and len(eps) > 0 else 0
-    
+    income_data['missing_critical_rows'] = missing_critical_rows
+
     return income_data
 
 

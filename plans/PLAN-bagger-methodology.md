@@ -169,6 +169,9 @@ The AI moat lens (structured per-moat-type taxonomy with quote-verified evidence
 | Deterioration detector on <3yr histories emits noise | Medium | UNKNOWN below data floor, disclosed; slopes need ≥3 points |
 
 ## Open Questions for Patrick
+
+**OQ9 (added at Phase 1 quant gate, 2026-07-21)**: `'REIT - Mortgage'` (spread-lending economics, present verbatim in the CSV) is NOT in the Phase 1 unmodeled-financials gate list — the plan's exact list was implemented faithfully, but quant-reviewer recommends considering it for the gate. Add it, or leave mortgage REITs to the industrial lenses?
+
 1. **Banks/insurers (Phase 1.6)**: accept WATCHLIST-capped "sector not modeled" for ~15-20% of the universe until a real financials lens exists? (Alternative — INSUFFICIENT DATA — hides them entirely; a financials lens is a future plan either way.)
 2. **Ownership source (Phase 3.2, BLOCKS Phase 3)**: engine-owned `mosee_holdings` table seeded from `wt_investments` (proposed), or drive directly off `wt_investments` (couples the engine to a per-user UI table)? And: will you enter purchase dates/prices for current holdings so thesis snapshots are honest?
 3. **Discount rate (Phase 4.1)**: 9%, 9.5% (proposed), or 10%? This single number moves every PAD/DCF value on the site.
