@@ -23,7 +23,7 @@ const GRADE_ORDER: Record<string, number> = { 'A+': 1, 'A': 2, 'B': 3, 'C': 4, '
 
 function formatCapSize(cap: string | null): string {
   if (!cap) return 'N/A'
-  const map: Record<string, string> = { mega: 'Mega', extra_large: 'XL', large: 'Large', medium: 'Mid', small: 'Small', extra_small: 'Micro' }
+  const map: Record<string, string> = { mega: 'Mega', extra_large: 'XL', large: 'Large', medium: 'Mid', small: 'Small', extra_small: 'Micro', mid: 'Mid', micro: 'Micro' }
   return map[cap] || cap
 }
 

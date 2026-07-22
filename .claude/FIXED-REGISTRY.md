@@ -288,3 +288,31 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: alt-read (equity-free dims re-normalized to 100: composite base 55, lens base 50 — each its own base, no cross-mixing) fires ONLY when equity is known-negative AND avg NI > 0 AND buyback history present; ambiguous cause (losses) → no alt-read, quality stays low honestly; `equity_note` disclosed. Test-pinned in `tests/test_buffett_buyback_altread.py`
 - **Date**: 2026-07-21
 - **Protected until**: permanent
+
+### Production universe pin — cron/default dispatches always carry explicit filters
+- **File**: `.github/workflows/weekly-analysis.yml` (env block, `MOSEE_COUNTRIES`/`MOSEE_CAPS` fallback expressions)
+- **What was fixed**: with real full-market semantics, the cron's existing `MOSEE_FULL=1` would have sent the next scheduled run at all 7,049 tickers cold (~29h vs the 6h hosted-runner cap) — months before the staged rollout authorized it
+- **What the fix looks like**: scheduled AND default-dispatch paths pin `MOSEE_COUNTRIES` (legacy 7 countries) and `MOSEE_CAPS` (mega,large) via `||` fallback expressions — empty dispatch inputs fall back to the pin. Only the PLAN-universe-coverage Stage D defaults-flip may un-pin. Explicit env beats implied semantics on every production path. Test-pinned: `tests/test_universe_filters.py::test_pinned_production_env_resolves_to_1035` (the exact hostile combination full_market=True + pinned env → 1,035)
+- **Date**: 2026-07-22
+- **Protected until**: Stage D rollout (then superseded deliberately, never silently)
+
+### resolve_filters precedence — explicit env > MOSEE_FULL > legacy defaults
+- **File**: `scripts/run_weekly_analysis.py` (`resolve_filters`, `_parse_filter_env`, `DEFAULT_COUNTRIES`/`DEFAULT_CAP_SIZES`)
+- **What was fixed**: `MOSEE_FULL=1` previously only lifted the batch LIMIT — country/cap defaults were hardcoded inside run_analysis, so "full market" analyzed 1,035 of 7,049 tickers (E5/I1)
+- **What the fix looks like**: pure function `resolve_filters(full_market, countries_env, caps_env)`; explicit env (list or 'all') always wins, else full → all/all, else legacy defaults (returned as copies — never the module constants by reference). `None` filter = lifted; `run_analysis` signature defaults are the legacy constants so a bare call stays safe
+- **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### Single universe-filter implementation shared by production and tests
+- **File**: `scripts/run_weekly_analysis.py` (`apply_universe_filters`), `tests/test_universe_filters.py`
+- **What was fixed**: the 1,035/7,049 exit-criteria proofs originally tested a hand-copied mirror of the filter block — mirror drift would make the proofs stop proving
+- **What the fix looks like**: `apply_universe_filters(df, countries, cap_sizes)` (Russia guard + allow-lists) is THE filter implementation; run_analysis calls it and the tests import it. Never duplicate the filter block
+- **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### Cap-size taxonomy — canonical CSV scheme only, mid/micro never return
+- **File**: `MOSEE/analysis_runner.py` (`_derive_cap_size`), `web/src/app/screener/ScreenerClient.tsx` + `web/src/app/stocks/StockLookup.tsx` (display maps), `scripts/migrate_cap_sizes.py`
+- **What was fixed**: three cap vocabularies existed — the CSV scheme, the filter defaults, and `_derive_cap_size`'s `mid`/`micro` outputs that matched neither, landing on-demand rows in phantom screener buckets (E10 taxonomy half)
+- **What the fix looks like**: `_derive_cap_size` emits only `mega/extra_large/large/medium/small/extra_small` (+`unknown`); web maps carry `mid`/`micro` ONLY as legacy display aliases until `scripts/migrate_cap_sizes.py --apply` is run against the DB (dry-run default, idempotent, rowcount-honest). The registry-protected `ticker_info.get('cap') or _derive_cap_size(...)` fallback pattern is unchanged
+- **Date**: 2026-07-22
+- **Protected until**: permanent

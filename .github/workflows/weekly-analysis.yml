@@ -31,6 +31,16 @@ on:
         required: false
         default: false
         type: boolean
+      countries:
+        description: 'Country allow-list (comma-separated) or "all". Empty = pinned legacy 7-country set.'
+        required: false
+        default: ''
+        type: string
+      caps:
+        description: 'Cap-size allow-list (comma-separated, CSV scheme) or "all". Empty = pinned mega,large.'
+        required: false
+        default: ''
+        type: string
 
 # Only one deep-dive at a time. A new dispatch waits; it does not cancel the running one.
 concurrency:
@@ -65,6 +75,16 @@ jobs:
           MOSEE_DEBUG: ${{ github.event.inputs.debug_mode == 'true' && '1' || '0' }}
           # Scheduled runs go full-market; dispatch can override via input.
           MOSEE_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.full_market == 'true') && '1' || '0' }}
+          # PRODUCTION PIN (PLAN-universe-coverage Phase 1 / Karen R1): with
+          # full-market semantics now real, a bare MOSEE_FULL=1 means all 7,049
+          # tickers — far beyond what one 6h hosted-runner job can survive. Both
+          # the cron and default dispatches therefore pin the legacy 1,035-ticker
+          # universe EXPLICITLY. Explicit env beats implied semantics on every
+          # production path until the Stage D rollout flips these defaults.
+          # The optional `countries`/`caps` dispatch inputs (or a future edit
+          # here) are the ONLY ways to widen a run.
+          MOSEE_COUNTRIES: ${{ github.event.inputs.countries || 'United States,United Kingdom,Canada,Germany,France,Japan,Australia' }}
+          MOSEE_CAPS: ${{ github.event.inputs.caps || 'mega,large' }}
           MOSEE_RUN_ID: ${{ github.event.inputs.run_id }}
           MOSEE_RUN_KIND: ${{ github.event_name == 'schedule' && 'scheduled' || github.event.inputs.run_kind }}
           MOSEE_TRIGGERED_BY: ${{ github.event_name == 'schedule' && 'cron' || github.event.inputs.triggered_by }}

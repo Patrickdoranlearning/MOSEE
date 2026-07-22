@@ -13,11 +13,11 @@ type SortField = 'ticker' | 'verdict' | 'quality' | 'price' | 'mosee' | 'mos' | 
 type SortDirection = 'asc' | 'desc'
 
 const GRADE_ORDER: Record<string, number> = { 'A+': 1, 'A': 2, 'B': 3, 'C': 4, 'D': 5, 'F': 6 }
-const CAP_ORDER: Record<string, number> = { 'mega': 1, 'Mega': 1, 'extra_large': 2, 'large': 3, 'Large': 3, 'medium': 4, 'Mid': 4, 'small': 5, 'Small': 5, 'extra_small': 6, 'Micro': 6, 'Nano': 7 }
+const CAP_ORDER: Record<string, number> = { 'mega': 1, 'Mega': 1, 'extra_large': 2, 'large': 3, 'Large': 3, 'medium': 4, 'Mid': 4, 'mid': 4, 'small': 5, 'Small': 5, 'extra_small': 6, 'micro': 6, 'Micro': 6, 'Nano': 7 }
 
 function formatCapSize(cap: string | null): string {
   if (!cap) return 'N/A'
-  const map: Record<string, string> = { mega: 'Mega', extra_large: 'XL', large: 'Large', medium: 'Mid', small: 'Small', extra_small: 'Micro' }
+  const map: Record<string, string> = { mega: 'Mega', extra_large: 'XL', large: 'Large', medium: 'Mid', small: 'Small', extra_small: 'Micro', mid: 'Mid', micro: 'Micro' }
   return map[cap] || cap
 }
 

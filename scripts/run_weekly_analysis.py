@@ -63,6 +63,112 @@ MAX_FAILURE_RATE = 0.5
 # later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
 METHODOLOGY_VERSION = "bagger-p1"
 
+# Legacy production defaults — the 7-country × mega/large universe (1,035 tickers)
+# that every run selected before full-market semantics existed. `run_analysis`
+# falls back to these when countries/cap_sizes are unset, so an unset + not-full
+# invocation keeps today's behavior byte-for-byte.
+DEFAULT_COUNTRIES = [
+    "United States", "United Kingdom", "Canada", "Germany", "France",
+    "Japan", "Australia",
+]
+DEFAULT_CAP_SIZES = ["mega", "large"]
+
+# Sentinel meaning "no country/cap filter" — every row (Russia still excluded
+# unconditionally as a guard). MOSEE_COUNTRIES=all / MOSEE_CAPS=all and a bare
+# MOSEE_FULL=1 all resolve to this.
+FILTER_ALL = "all"
+
+
+def _parse_filter_env(raw: Optional[str]) -> Optional[List[str]]:
+    """
+    Parse a MOSEE_COUNTRIES / MOSEE_CAPS env value into a filter argument.
+
+    Returns:
+        None          — env unset/blank: caller decides (full → all, else legacy).
+        FILTER_ALL    — the literal 'all' (case-insensitive): lift the filter.
+        list[str]     — a comma-separated allow-list (trimmed, blanks dropped).
+    """
+    if raw is None:
+        return None
+    raw = raw.strip()
+    if not raw:
+        return None
+    if raw.lower() == FILTER_ALL:
+        return FILTER_ALL
+    values = [part.strip() for part in raw.split(",")]
+    values = [v for v in values if v]
+    return values or None
+
+
+def resolve_filters(
+    full_market: bool,
+    countries_env: Optional[str],
+    caps_env: Optional[str],
+) -> Tuple[Optional[List[str]], Optional[List[str]], str, str]:
+    """
+    Resolve the effective country / cap-size filters from env + full-market flag.
+
+    Precedence (per PLAN-universe-coverage Phase 1):
+      1. An explicit MOSEE_COUNTRIES / MOSEE_CAPS value always wins (comma list
+         or 'all'), whether or not MOSEE_FULL is set.
+      2. Otherwise MOSEE_FULL=1 implies 'all' / 'all' (real full-market mode).
+      3. Otherwise (unset + not full) → today's legacy defaults, byte-for-byte.
+
+    Returns (countries, cap_sizes, countries_label, caps_label) where each filter
+    is None to mean "lift the filter" (all rows, Russia still excluded downstream)
+    and a list to mean an allow-list. The labels are human-readable for logging.
+    """
+    parsed_countries = _parse_filter_env(countries_env)
+    parsed_caps = _parse_filter_env(caps_env)
+
+    if parsed_countries == FILTER_ALL:
+        countries: Optional[List[str]] = None
+        countries_label = "ALL"
+    elif isinstance(parsed_countries, list):
+        countries = parsed_countries
+        countries_label = ", ".join(parsed_countries)
+    elif full_market:
+        countries = None
+        countries_label = "ALL (full-market)"
+    else:
+        countries = list(DEFAULT_COUNTRIES)  # copy: callers must never mutate the module constant
+        countries_label = ", ".join(DEFAULT_COUNTRIES) + " (legacy default)"
+
+    if parsed_caps == FILTER_ALL:
+        cap_sizes: Optional[List[str]] = None
+        caps_label = "ALL"
+    elif isinstance(parsed_caps, list):
+        cap_sizes = parsed_caps
+        caps_label = ", ".join(parsed_caps)
+    elif full_market:
+        cap_sizes = None
+        caps_label = "ALL (full-market)"
+    else:
+        cap_sizes = list(DEFAULT_CAP_SIZES)  # copy: callers must never mutate the module constant
+        caps_label = ", ".join(DEFAULT_CAP_SIZES) + " (legacy default)"
+
+    return countries, cap_sizes, countries_label, caps_label
+
+
+def apply_universe_filters(
+    df: pd.DataFrame,
+    countries: Optional[List[str]],
+    cap_sizes: Optional[List[str]],
+) -> pd.DataFrame:
+    """
+    Russia guard + optional country/cap allow-lists (None = filter lifted).
+
+    The single filter implementation shared by run_analysis and the
+    universe-filter tests — never duplicate this block (mirror drift makes the
+    1,035/7,049 proofs stop proving).
+    """
+    out = df[~df['country'].isin(['Russia'])]
+    if countries:
+        out = out[out['country'].isin(countries)]
+    if cap_sizes and 'cap' in out.columns:
+        out = out[out['cap'].isin(cap_sizes)]
+    return out
+
 
 def print_banner():
     """Print MOSEE banner."""
@@ -190,8 +296,8 @@ def _enroll_outcome(db_client, run_id: str, ticker: str, result: Dict[str, Any],
 
 def run_analysis(
     ticker_df: pd.DataFrame,
-    countries: Optional[List[str]] = None,
-    cap_sizes: Optional[List[str]] = None,
+    countries: Optional[List[str]] = DEFAULT_COUNTRIES,
+    cap_sizes: Optional[List[str]] = DEFAULT_CAP_SIZES,
     max_stocks: Optional[int] = None,
     skip_stocks: int = 0,
     debug: bool = False,
@@ -203,8 +309,10 @@ def run_analysis(
 
     Args:
         ticker_df: DataFrame with ticker data
-        countries: Filter to specific countries
-        cap_sizes: Filter to specific cap sizes
+        countries: Country allow-list, or None to LIFT the filter (full market).
+            Defaults to the legacy 7-country production set.
+        cap_sizes: Cap-size allow-list, or None to LIFT the filter.
+            Defaults to the legacy mega+large production set.
         max_stocks: Maximum number of stocks to analyze
         skip_stocks: Number of stocks to skip (for batch processing, e.g., skip=100 to start at 101)
         debug: If True, analyze fewer stocks for testing
@@ -214,26 +322,12 @@ def run_analysis(
         'attempted', 'failed_count', 'failure_reasons' (reason -> count) and
         'circuit_broken' (bool).
     """
-    # Apply filters
+    # Apply filters. None means "filter lifted" (full market) — legacy defaults
+    # live in the signature (DEFAULT_COUNTRIES/DEFAULT_CAP_SIZES), and main()
+    # resolves env/full-market semantics via resolve_filters().
     filtered_df = ticker_df.copy()
 
-    # Default filters for quality analysis
-    if countries is None:
-        countries = ["United States", "United Kingdom", "Canada", "Germany", "France", "Japan", "Australia"]
-
-    if cap_sizes is None:
-        cap_sizes = ["mega", "large"]
-
-    # Exclude Russia
-    filtered_df = filtered_df[~filtered_df['country'].isin(['Russia'])]
-
-    # Apply country filter
-    if countries:
-        filtered_df = filtered_df[filtered_df['country'].isin(countries)]
-
-    # Apply cap size filter
-    if cap_sizes and 'cap' in filtered_df.columns:
-        filtered_df = filtered_df[filtered_df['cap'].isin(cap_sizes)]
+    filtered_df = apply_universe_filters(filtered_df, countries, cap_sizes)
 
     # Analyzable-universe size AFTER country/cap filters but BEFORE debug/skip/
     # limit windowing — this is the D7 "which universe produced this cohort"
@@ -405,6 +499,16 @@ def main():
     # Full-market deep-dive: MOSEE_FULL=1 disables the per-batch cap.
     full_market = os.environ.get("MOSEE_FULL", "0") == "1"
 
+    # Universe filters (PLAN-universe-coverage Phase 1): explicit env wins,
+    # else MOSEE_FULL=1 implies all/all, else legacy 7-country mega+large.
+    # Production workflow paths pin MOSEE_COUNTRIES/MOSEE_CAPS explicitly until
+    # the Stage D rollout flips the defaults.
+    countries, cap_sizes, countries_label, caps_label = resolve_filters(
+        full_market,
+        os.environ.get("MOSEE_COUNTRIES"),
+        os.environ.get("MOSEE_CAPS"),
+    )
+
     # Batch processing: MOSEE_SKIP=100 MOSEE_LIMIT=100 runs stocks 101-200
     skip_stocks = int(os.environ.get("MOSEE_SKIP", "0"))
     max_stocks: Optional[int] = None if full_market else int(os.environ.get("MOSEE_LIMIT", "100"))
@@ -417,6 +521,8 @@ def main():
     print(f"Starting MOSEE Weekly Analysis - {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     print(f"  Debug mode: {'ON' if debug_mode else 'OFF'}")
     print(f"  Full market: {'ON' if full_market else 'OFF'}")
+    print(f"  Countries: {countries_label}")
+    print(f"  Cap sizes: {caps_label}")
     print(f"  Clear data: {'YES' if clear_data else 'NO'}")
     if full_market:
         print(f"  Skip: {skip_stocks}, Limit: ALL (full-market deep-dive)")
@@ -462,6 +568,9 @@ def main():
         "debug": debug_mode,
         "skip": skip_stocks,
         "limit": max_stocks,
+        # Effective universe filters this run resolved to (Phase 1 semantics).
+        "countries": countries_label,
+        "cap_sizes": caps_label,
         # Methodology-version stamp (task 1.8) — additively merged into scope.
         "methodology": METHODOLOGY_VERSION,
     }
@@ -493,6 +602,8 @@ def main():
         print("Running analysis...")
         results, saved_count, run_stats = run_analysis(
             ticker_df,
+            countries=countries,
+            cap_sizes=cap_sizes,
             debug=debug_mode,
             max_stocks=max_stocks if not debug_mode else None,
             skip_stocks=skip_stocks if not debug_mode else 0,

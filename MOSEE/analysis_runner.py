@@ -60,15 +60,21 @@ def _derive_cap_size(market_cap_usd: float) -> str:
             return 'unknown'
     except (TypeError, ValueError):
         return 'unknown'
+    # Buckets use the canonical CSV taxonomy (data/ticker_data_enhanced.csv):
+    # mega / extra_large / large / medium / small / extra_small. The old
+    # 'mid'/'micro' outputs matched neither the CSV nor the web display maps
+    # (rows landed in phantom screener buckets) — never reintroduce them.
     if market_cap_usd >= 200e9:
         return 'mega'
+    if market_cap_usd >= 50e9:
+        return 'extra_large'
     if market_cap_usd >= 10e9:
         return 'large'
     if market_cap_usd >= 2e9:
-        return 'mid'
+        return 'medium'
     if market_cap_usd >= 300e6:
         return 'small'
-    return 'micro'
+    return 'extra_small'
 
 
 def run_single_analysis(
