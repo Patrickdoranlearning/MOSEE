@@ -6,6 +6,12 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-07-22 — Paranoid execution: methodology Phase 1 + universe Phase 1
+
+- `ef7ae7f` fix(methodology): Phase 1 missing-data honesty — None-propagation + confidence penalty for missing critical rows, ROE/D-E None for equity≤0/non-finite, scuttlebutt 35/35 inversion killed, financials sector gate (WATCHLIST cap), ≥2-method rule for directional verdicts, buyback alt-read, `bagger-p1` run stamp, 34-test suite. Before/after on the frozen 12: JPM/USB SELL→WATCHLIST (predicted), 5 controls clean, zero unexplained flips. Quant APPROVED (book-leg inflation catch fixed+pinned), validator VALIDATED. Registry +7
+- `31fa08e` feat(scripts): universe Phase 1 — real full-market semantics (bare MOSEE_FULL=1 → 7,049), production cron/dispatch pinned to 1,035 (all 4 routes verified, test-pinned vs real CSV), unified cap taxonomy + migration script. Reviewer APPROVED (3 hardening items applied). Registry +4
+- Plans: `PLAN-bagger-methodology.md` Phase 1 ✅ (Phase 2 unblocked via OQ5 amendment); `PLAN-universe-coverage.md` Phase 1 ✅. Not pushed
+
 ## 2026-07-21 — Bagger program launch: review, Phase 0 fixes, validation schema, 2 Ready plans
 
 - `aab7eb8` fix(engine): Phase 0 robustness batch — A+→STRONG BUY recommendation, NII removed from interest-expense fallbacks + tax-rate guard, loss-maker growth never positive, get_stock_data through rate limiter (F7 closed), doubler screen quality≥65 + buy-side verdict floor, on-demand warehouse-first db_client. Gates: verifier GREEN, quant APPROVED (condition applied)
