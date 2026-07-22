@@ -23,6 +23,15 @@ from typing import Dict, Any, Optional, List, Tuple
 from enum import Enum
 
 
+# Minimum number of independent valuation methods required to (a) back a
+# DIRECTIONAL verdict, (b) lift confidence off SPECULATIVE, and (c) let business
+# quality contribute to the confidence score. ONE definition, imported by
+# mosee_intelligence (its verdict cap + implied-return guard) and used here by
+# _calculate_confidence. Defined in this module (not mosee_intelligence) because
+# mosee_intelligence imports valuation_range, not vice versa — no import cycle.
+MIN_VALUATION_METHODS = 2
+
+
 class ValueConfidence(Enum):
     """Confidence in valuation range."""
     HIGH = "HIGH"          # Narrow range, predictable business
@@ -249,17 +258,22 @@ class CompositeValuationRange:
         elif cv < 0.6:
             confidence_score += 10
         
-        # Quality bonus
-        confidence_score += self.quality_score * 0.4
-        
+        # Quality bonus — business quality legitimately narrows uncertainty, but it
+        # is NOT data-sufficiency evidence. With < 2 methods the SPECULATIVE/Gate-1
+        # decision must rest on data alone (data sufficiency != business quality) —
+        # otherwise a high business-quality single-method ticker (e.g. book-only)
+        # could be lifted off SPECULATIVE and escape INSUFFICIENT DATA.
+        if len(self.individual_ranges) >= MIN_VALUATION_METHODS:
+            confidence_score += self.quality_score * 0.4
+
         # Number of methods bonus
         confidence_score += min(20, len(self.individual_ranges) * 5)
-        
+
         # Map to confidence level
         # If we have at least 2 valid valuation methods, never go below LOW
         # This prevents showing "INSUFFICIENT DATA" when we actually have valuations
         min_confidence = ValueConfidence.SPECULATIVE
-        if len(self.individual_ranges) >= 2:
+        if len(self.individual_ranges) >= MIN_VALUATION_METHODS:
             min_confidence = ValueConfidence.LOW
 
         if confidence_score >= 70:

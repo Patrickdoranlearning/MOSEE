@@ -24,20 +24,22 @@ from enum import Enum
 from .valuation_range import (
     CompositeValuationRange,
     build_composite_valuation,
-    ValueConfidence
+    ValueConfidence,
+    MIN_VALUATION_METHODS
 )
 from .scoring.composite_score import (
     calculate_composite_score,
     InvestmentStyle,
     CompositeScore
 )
+from .scoring.business_quality import calculate_business_quality_score
 
 
-# Minimum number of independent valuation methods required to back a DIRECTIONAL
-# verdict (Phase 1.7). ONE definition, shared by _determine_verdict's method-
-# coverage cap and compute_implied_annual_return's screen guard — a single
-# valuation method is too thin to trust a BUY/SELL-side call.
-MIN_VALUATION_METHODS = 2
+# MIN_VALUATION_METHODS is defined ONCE in valuation_range.py and imported here
+# (Phase 1.7 one-definition invariant, extended at the Phase 2 quant gate to also
+# gate the confidence quality bonus). Used by _determine_verdict's method-coverage
+# cap and compute_implied_annual_return's screen guard — a single valuation method
+# is too thin to trust a BUY/SELL-side call.
 
 
 class InvestmentVerdict(Enum):
@@ -112,17 +114,27 @@ class MOSEEIntelligenceReport:
 
     # Transparency data
     verdict_rationale: Dict[str, Any] = field(default_factory=dict)
+    # quality_breakdown = the COMPOSITE (cheapness+quality attractiveness blend),
+    # retained for display/ranking. Phase 2: quality_score/quality_grade are the
+    # price-free BUSINESS quality; the composite no longer masquerades as quality.
     quality_breakdown: Dict[str, Any] = field(default_factory=dict)
-    
+    # composite_score/business_quality_breakdown: the two are now DISTINCT signals.
+    composite_score: float = 0.0
+    business_quality_breakdown: Dict[str, Any] = field(default_factory=dict)
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "ticker": self.ticker,
             "current_price": self.current_price,
             "valuation": self.valuation.to_dict(),
+            # "quality" is now the price-free BUSINESS quality (Phase 2). The DB
+            # quality_score/quality_grade columns read from here → they now store
+            # business quality (semantic change, no DDL).
             "quality": {
                 "score": self.quality_score,
                 "grade": self.quality_grade
             },
+            "composite_score": self.composite_score,
             "margin_of_safety": {
                 "ratio": round(self.margin_of_safety, 3),
                 "has_mos": self.has_margin_of_safety,
@@ -136,7 +148,8 @@ class MOSEEIntelligenceReport:
             "concerns": self.concerns,
             "action_items": self.action_items,
             "verdict_rationale": self.verdict_rationale,
-            "quality_breakdown": self.quality_breakdown
+            "quality_breakdown": self.quality_breakdown,
+            "business_quality_breakdown": self.business_quality_breakdown
         }
     
     def summary(self) -> str:
@@ -833,9 +846,19 @@ def generate_mosee_intelligence(
     Returns:
         MOSEEIntelligenceReport with full analysis
     """
-    # Calculate quality score using composite scoring
+    # Phase 2: compute BOTH the composite (attractiveness = cheapness+quality
+    # blend, retained for display/ranking) AND the price-free BUSINESS quality.
+    # quality_score/quality_grade — and every quality-driven gate, valuation
+    # multiplier, range width, and confidence bonus — now key off business
+    # quality, NOT the composite. This is what severs the price→"quality"→fair-
+    # value circularity: price can no longer inflate the quality that inflates
+    # the fair value that drives the verdict.
     composite = calculate_composite_score(ticker, metrics, InvestmentStyle.BALANCED)
-    quality_score = composite.total_score
+    composite_score = composite.total_score
+
+    business_quality = calculate_business_quality_score(metrics)
+    quality_score = business_quality.total_score  # price-free business quality
+    # ONE canonical grade scale (FIXED-REGISTRY #4) applied to the business score.
     quality_grade = _calculate_quality_grade(quality_score)
 
     # Risk-adjusted MoS: cyclical/distressed companies need MORE margin of safety
@@ -890,9 +913,13 @@ def generate_mosee_intelligence(
         years_to_payback = min(1 / earnings_equity, 999)  # Cap at 999 years to prevent extreme values
 
     # Create multi-lens perspectives
+    # The Buffett display lens keeps reading the COMPOSITE (its historical input);
+    # it is a display-only perspective, not a verdict/valuation input, and is not
+    # in Phase 2's switch list — passing business quality here would flip lens
+    # grades with no attribution value.
     lenses = [
         _create_graham_lens(metrics, mos_ratio),
-        _create_buffett_lens(metrics, quality_score),
+        _create_buffett_lens(metrics, composite_score),
         _create_lynch_lens(metrics),
         _create_fisher_lens(metrics)
     ]
@@ -1014,7 +1041,12 @@ def generate_mosee_intelligence(
 
     # Generate action items
     action_items = _generate_action_items(verdict, buy_below, current_price, ticker)
-    
+
+    # Business-quality breakdown payload; stamp the ONE canonical grade (registry
+    # #4) onto it so the web/PDF surfaces have a grade without inventing a scale.
+    business_quality_breakdown = business_quality.to_dict()
+    business_quality_breakdown['grade'] = quality_grade
+
     return MOSEEIntelligenceReport(
         ticker=ticker,
         current_price=current_price,
@@ -1032,7 +1064,9 @@ def generate_mosee_intelligence(
         concerns=concerns,
         action_items=action_items,
         verdict_rationale=verdict_rationale,
-        quality_breakdown=composite.to_dict()
+        quality_breakdown=composite.to_dict(),
+        composite_score=composite_score,
+        business_quality_breakdown=business_quality_breakdown
     )
 
 

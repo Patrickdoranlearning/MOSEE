@@ -61,7 +61,7 @@ MAX_FAILURE_RATE = 0.5
 # segment cohorts pre/post overhaul (the Phase-2 verdict-flip burst and the
 # quality_score semantic change must not pollute LdP's outcome statistics). Each
 # later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
-METHODOLOGY_VERSION = "bagger-p1"
+METHODOLOGY_VERSION = "bagger-p2"
 
 # Legacy production defaults — the 7-country × mega/large universe (1,035 tickers)
 # that every run selected before full-market semantics existed. `run_analysis`

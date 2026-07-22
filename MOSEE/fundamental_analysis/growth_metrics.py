@@ -12,6 +12,7 @@ Fisher focused on:
 This module provides quantitative metrics inspired by Fisher's approach.
 """
 
+import math
 import pandas as pd
 import numpy as np
 from typing import Dict, Any, List, Optional, Tuple
@@ -55,8 +56,93 @@ def calculate_cagr(start_value: float, end_value: float, years: int) -> float:
     """
     if start_value <= 0 or end_value <= 0 or years <= 0:
         return 0.0
-    
+
     return (end_value / start_value) ** (1 / years) - 1
+
+
+def calculate_regression_cagr(values) -> float:
+    """
+    Regression-slope CAGR (Phase 2.5b).
+
+    Endpoint CAGR ((end/start)^(1/n) - 1) is hostage to noise in the first and
+    last observation: a single depressed base year or spiky final year distorts
+    the whole growth read. A log-linear regression fits ALL points, so the
+    annualized rate reflects the durable trend rather than two endpoints.
+
+        log(value) ≈ intercept + slope · year   →   CAGR = exp(slope) - 1
+
+    Args:
+        values: iterable of level values (revenue, per-share earnings, ...),
+            oldest → newest.
+
+    Returns:
+        Annualized growth rate as a decimal. 0.0 when fewer than 2 strictly-
+        positive finite values (log-space needs positives; degrades honestly,
+        never fabricates a rate). NaN/Inf/None inputs are dropped.
+    """
+    vals = []
+    for v in values:
+        if v is None:
+            continue
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(fv) and fv > 0:
+            vals.append(fv)
+
+    if len(vals) < 2:
+        return 0.0
+
+    y = np.log(np.array(vals, dtype=float))
+    x = np.arange(len(vals), dtype=float)
+    slope = np.polyfit(x, y, 1)[0]
+    cagr = float(np.exp(slope) - 1)
+    if not math.isfinite(cagr):
+        return 0.0
+    return cagr
+
+
+def _asymmetric_growth_consistency(yoy_growth: pd.Series) -> float:
+    """
+    Asymmetric growth consistency (Phase 2.5a).
+
+    The old symmetric CV (std/|mean|) punishes ANY variance — so a company whose
+    growth ACCELERATES (5% → 10% → 15%) scores as "inconsistent" exactly like one
+    that DECELERATES (15% → 10% → 5%), even though acceleration is the good kind
+    of variance. This measure penalizes ONLY deceleration: the sum of year-over-
+    year *decreases* in the growth rate, normalized by the average growth level.
+
+    A stable series (constant growth) and an accelerating series both score ~1.0;
+    a decelerating series scores lower in proportion to how much the growth rate
+    is fading.
+
+    Args:
+        yoy_growth: Series of year-over-year growth rates (decimals).
+
+    Returns:
+        Consistency in [0, 1]. 0.0 when fewer than 2 growth observations (a
+        single YoY point cannot reveal a trend — unknown, not rewarded).
+    """
+    if not isinstance(yoy_growth, pd.Series):
+        return 0.0
+    y = yoy_growth.replace([np.inf, -np.inf], np.nan).dropna()
+    if len(y) < 2:
+        return 0.0
+
+    diffs = y.diff().dropna()  # change in the growth rate year over year
+    if len(diffs) == 0:
+        return 1.0
+
+    # Deceleration = the magnitude of negative changes in the growth rate.
+    decel = float(-diffs[diffs < 0].sum())
+    mean_growth = abs(float(y.mean()))
+    if mean_growth < 1e-9:
+        # Growth centered on ~0: fall back to whether it is fading at all.
+        return 0.0 if decel > 0 else 1.0
+
+    penalty = decel / (mean_growth * len(diffs))
+    return max(0.0, min(1.0, 1.0 - penalty))
 
 
 def calculate_sales_cagr(revenue_series: pd.Series) -> Tuple[float, Dict[str, Any]]:
@@ -84,28 +170,73 @@ def calculate_sales_cagr(revenue_series: pd.Series) -> Tuple[float, Dict[str, An
     start_value = clean_revenue.iloc[0]
     end_value = clean_revenue.iloc[-1]
     years = len(clean_revenue) - 1
-    
-    cagr = calculate_cagr(start_value, end_value, years)
-    
+
+    # Phase 2.5b: regression-slope CAGR over the endpoint CAGR — the fitted trend
+    # is not held hostage by a noisy first/last year. Endpoint CAGR retained in
+    # details for transparency.
+    cagr = calculate_regression_cagr(clean_revenue.values)
+
     # Also calculate year-over-year growth rates for consistency check
     yoy_growth = clean_revenue.pct_change().dropna()
-    
+
     details["start_revenue"] = start_value
     details["end_revenue"] = end_value
     details["years"] = years
+    details["endpoint_cagr"] = calculate_cagr(start_value, end_value, years)
+    details["regression_cagr"] = cagr
     details["yoy_growth_avg"] = yoy_growth.mean() if len(yoy_growth) > 0 else 0
     details["yoy_growth_std"] = yoy_growth.std() if len(yoy_growth) > 0 else 0
     details["positive_growth_years"] = (yoy_growth > 0).sum() if len(yoy_growth) > 0 else 0
     details["total_growth_years"] = len(yoy_growth)
-    
-    # Growth consistency score (less volatility = more consistent)
-    if details["yoy_growth_avg"] != 0:
-        cv = details["yoy_growth_std"] / abs(details["yoy_growth_avg"])
-        details["growth_consistency"] = max(0, 1 - cv)
-    else:
-        details["growth_consistency"] = 0
-    
+
+    # Phase 2.5a: asymmetric consistency — deceleration is penalized, acceleration
+    # is not. The old symmetric CV punished a company for growing FASTER.
+    details["growth_consistency"] = _asymmetric_growth_consistency(yoy_growth)
+
     return cagr, details
+
+
+def calculate_per_share_growth(
+    value_series: pd.Series,
+    shares_series: pd.Series,
+) -> Tuple[float, Dict[str, Any]]:
+    """
+    Per-share / dilution-adjusted growth (Phase 2.5c).
+
+    Total-revenue or total-earnings growth flatters a serial diluter: issuing
+    shares can grow the whole while the per-share claim stagnates or shrinks. A
+    durable-doubler screen cares about growth PER SHARE OWNED. This aligns a level
+    series (revenue or net income) with the share-count series by year and returns
+    the regression CAGR of the per-share series.
+
+    Args:
+        value_series: level series (revenue or net income), datetime/year indexed.
+        shares_series: shares-outstanding series, same index basis.
+
+    Returns:
+        (per_share_cagr, details). 0.0 CAGR when fewer than 2 aligned years with
+        positive shares — degrades honestly, never fabricates. All values are
+        price-free (share COUNT, not share price).
+    """
+    details: Dict[str, Any] = {}
+    if not isinstance(value_series, pd.Series) or not isinstance(shares_series, pd.Series):
+        return 0.0, {"error": "insufficient data"}
+
+    aligned = pd.concat(
+        [value_series.rename("value"), shares_series.rename("shares")], axis=1
+    ).dropna()
+    aligned = aligned[aligned["shares"] > 0]
+    if len(aligned) < 2:
+        return 0.0, {"error": "insufficient aligned data"}
+
+    per_share = aligned["value"] / aligned["shares"]
+    per_share_cagr = calculate_regression_cagr(per_share.values)
+
+    details["per_share_start"] = float(per_share.iloc[0])
+    details["per_share_end"] = float(per_share.iloc[-1])
+    details["years"] = len(per_share) - 1
+    details["per_share_cagr"] = per_share_cagr
+    return per_share_cagr, details
 
 
 def calculate_margin_trend(margin_series: pd.Series) -> Tuple[str, float, Dict[str, Any]]:

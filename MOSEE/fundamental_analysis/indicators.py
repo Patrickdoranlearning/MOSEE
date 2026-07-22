@@ -321,6 +321,74 @@ def calculate_roe_history(net_income_series: pd.Series, equity_series: pd.Series
     }
 
 
+def calculate_roic_history(
+    ebit_series: pd.Series,
+    invested_capital_series: pd.Series,
+    tax_rate: float = 0.25,
+    min_return: float = 0.10,
+) -> Dict[str, Any]:
+    """
+    ROIC history and persistence metrics (Phase 2.1 — durable-returns evidence).
+
+    Companion to ``calculate_roe_history``. Buffett/Greenblatt look for ROIC that
+    stays above ~10% year after year — the fingerprint of a durable competitive
+    advantage, and price-free by construction.
+
+        NOPAT = EBIT × (1 - tax_rate)
+        ROIC  = NOPAT / Invested Capital
+
+    Args:
+        ebit_series: EBIT per year (datetime/year indexed).
+        invested_capital_series: invested capital per year, same index basis.
+        tax_rate: assumed tax rate for NOPAT (matches the point-in-time ROIC).
+        min_return: persistence threshold (default 10%).
+
+    Returns:
+        Dict with roic_latest, roic_avg, roic_consistency (0-1), years_above
+        (count ≥ min_return), total_years, min_return. Empty/degenerate history →
+        zeros with total_years 0 (consumers read that as "no evidence", never as
+        good). Non-finite and non-positive invested-capital years are dropped
+        (ROIC is undefined on ≤ 0 invested capital).
+    """
+    empty = {
+        "roic_latest": 0.0,
+        "roic_avg": 0.0,
+        "roic_consistency": 0.0,
+        "years_above": 0,
+        "total_years": 0,
+        "min_return": min_return,
+    }
+    if not isinstance(ebit_series, pd.Series) or not isinstance(invested_capital_series, pd.Series):
+        return dict(empty)
+
+    aligned = pd.concat(
+        [ebit_series.rename("ebit"), invested_capital_series.rename("ic")], axis=1
+    ).replace([float("inf"), float("-inf")], float("nan")).dropna()
+    # ROIC is meaningless on non-positive invested capital — drop those years.
+    aligned = aligned[aligned["ic"] > 0]
+    if len(aligned) == 0:
+        return dict(empty)
+
+    nopat = aligned["ebit"] * (1 - tax_rate)
+    roic_series = (nopat / aligned["ic"]).dropna()
+    if len(roic_series) == 0:
+        return dict(empty)
+
+    roic_avg = float(roic_series.mean())
+    roic_std = float(roic_series.std()) if len(roic_series) > 1 else 0.0
+    consistency = 1 - (roic_std / abs(roic_avg)) if roic_avg != 0 else 0.0
+    consistency = max(0.0, min(1.0, consistency))
+
+    return {
+        "roic_latest": round(float(roic_series.iloc[-1]), 4),
+        "roic_avg": round(roic_avg, 4),
+        "roic_consistency": round(consistency, 2),
+        "years_above": int((roic_series >= min_return).sum()),
+        "total_years": int(len(roic_series)),
+        "min_return": min_return,
+    }
+
+
 def calculate_roic(nopat: float, invested_capital: float) -> float:
     """
     Calculate Return on Invested Capital.

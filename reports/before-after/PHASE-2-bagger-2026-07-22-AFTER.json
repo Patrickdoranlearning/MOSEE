@@ -1,0 +1,1162 @@
+{
+  "run_date": "2026-07-22",
+  "results": {
+    "AAPL": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 58.492527376731225,
+      "quality_grade": "D",
+      "mos_ratio": 5.438,
+      "buy_below": 36.16146193480984,
+      "confidence_score": 80.9,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 60.27,
+        "base": 97.74,
+        "optimistic": 131.95
+      },
+      "n_valuation_methods": 3,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": -0.21193526749510472,
+      "current_price": 327.739990234375,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 80.9,
+        "data_quality_score": 100.0,
+        "metric_consistency_score": 61.8,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "19 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 20,
+            "income_years": 19,
+            "balance_sheet_years": 20,
+            "cash_flow_statement_years": 19,
+            "history_depth_bonus": 5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.637,
+            "agreement_level": "moderate",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.214,
+              "book": 0.087
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.08627183318522068,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: LOW (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.003 < 0.05 threshold; Years to payback 60 > 50 year threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 5.44 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "3 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Poor earnings power and significantly overvalued (MoS 544%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 544% of conservative value",
+        "High debt to equity: 1.34",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "Extremely high years to payback (60 years) - poor earnings power relative to price",
+        "Low MOSEE score (0.003) - poor combination of value and earnings"
+      ]
+    },
+    "MSFT": {
+      "status": "OK",
+      "verdict": "REDUCE",
+      "recommendation": "Reduce - Overvalued, consider trimming",
+      "quality_score": 78.60506709255529,
+      "quality_grade": "B",
+      "mos_ratio": 2.959,
+      "buy_below": 80.66549114775972,
+      "confidence_score": 90.8,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 134.44,
+        "base": 220.97,
+        "optimistic": 276.21
+      },
+      "n_valuation_methods": 3,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": -0.10483476849543648,
+      "current_price": 397.75,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 90.8,
+        "data_quality_score": 99.5,
+        "metric_consistency_score": 82.1,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "18 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 19,
+            "income_years": 18,
+            "balance_sheet_years": 19,
+            "cash_flow_statement_years": 18,
+            "history_depth_bonus": 4.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.379,
+            "agreement_level": "good",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.378,
+              "book": 0.493
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.10964188656703831,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.008 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 2.96 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "3 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "REDUCE: Poor earnings power and significantly overvalued (MoS 296%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 296% of conservative value",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "High years to payback (45 years)",
+        "Low MOSEE score (0.008) - poor combination of value and earnings"
+      ]
+    },
+    "AZO": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 55.40806009741572,
+      "quality_grade": "D",
+      "mos_ratio": 2.028,
+      "buy_below": 891.3700701731087,
+      "confidence_score": 73.4,
+      "confidence_level": "MEDIUM",
+      "valuation_range": {
+        "conservative": 1485.62,
+        "base": 2342.18,
+        "optimistic": 3161.94
+      },
+      "n_valuation_methods": 2,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E"
+      ],
+      "implied_annual_return": -0.04912528250617354,
+      "current_price": 3013.030029296875,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "MEDIUM",
+        "score": 73.4,
+        "data_quality_score": 99.5,
+        "metric_consistency_score": 47.3,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "18 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 19,
+            "income_years": 18,
+            "balance_sheet_years": 19,
+            "cash_flow_statement_years": 18,
+            "history_depth_bonus": 4.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.879,
+            "agreement_level": "moderate",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.154,
+              "book": -0.157
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.0768118610992191,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.021 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 2.03 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "2 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Poor earnings power and significantly overvalued (MoS 203%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 203% of conservative value",
+        "Negative equity \u2014 ROE not meaningful",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "Low MOSEE score (0.021) - poor combination of value and earnings"
+      ]
+    },
+    "JPM": {
+      "status": "OK",
+      "verdict": "WATCHLIST",
+      "recommendation": "Watchlist - Quality company, wait for price below $89.73",
+      "quality_score": 31.230758672211895,
+      "quality_grade": "F",
+      "mos_ratio": 2.308,
+      "buy_below": 89.73046672019849,
+      "confidence_score": 82.8,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 149.55,
+        "base": 236.69,
+        "optimistic": 323.83
+      },
+      "n_valuation_methods": 2,
+      "individual_methods": [
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": -0.058824728045140176,
+      "current_price": 345.2300109863281,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 82.8,
+        "data_quality_score": 65.5,
+        "metric_consistency_score": 100,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "19 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "3/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 19,
+            "income_years": 19,
+            "balance_sheet_years": 19,
+            "cash_flow_statement_years": 19,
+            "history_depth_bonus": 4.5,
+            "missing_critical_rows": [
+              "current_assets",
+              "current_liabilities",
+              "ebit"
+            ],
+            "missing_critical_row_penalty": 24
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.151,
+            "agreement_level": "excellent",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.137,
+              "book": 0.781
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.07398631177821548,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: MEDIUM (not SPECULATIVE)"
+          },
+          {
+            "gate": "Sector Model Fit",
+            "passed": false,
+            "detail": "Sector not modeled \u2014 Banks - Diversified economics (NII, float, reserves) are not represented by this engine's industrial-company lenses"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2,
+          "unmodeled_financial_verdict_cap": "WATCHLIST"
+        },
+        "summary": "WATCHLIST: Sector not modeled \u2014 Banks - Diversified economics (net interest income, float, loan-loss reserves) are not represented by MOSEE's industrial-company lenses. Verdict capped at WATCHLIST pending a dedicated financials lens; the industrial-model lens scores are not meaningful for this business."
+      },
+      "concerns": [
+        "Sector not modeled \u2014 Banks - Diversified economics (net interest income, float, loan-loss reserves) are not represented by this engine's industrial lenses; the lens scores are not meaningful for this business"
+      ]
+    },
+    "USB": {
+      "status": "OK",
+      "verdict": "WATCHLIST",
+      "recommendation": "Watchlist - Quality company, wait for price below $27.65",
+      "quality_score": 39.07205206575223,
+      "quality_grade": "F",
+      "mos_ratio": 1.613,
+      "buy_below": 27.646102194194626,
+      "confidence_score": 83.0,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 39.49,
+        "base": 61.55,
+        "optimistic": 84.09
+      },
+      "n_valuation_methods": 3,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": 0.021770612138708796,
+      "current_price": 63.709999084472656,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 83.0,
+        "data_quality_score": 66.0,
+        "metric_consistency_score": 100,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "19 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "3/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 20,
+            "income_years": 19,
+            "balance_sheet_years": 20,
+            "cash_flow_statement_years": 19,
+            "history_depth_bonus": 5,
+            "missing_critical_rows": [
+              "current_assets",
+              "current_liabilities",
+              "ebit"
+            ],
+            "missing_critical_row_penalty": 24
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.063,
+            "agreement_level": "excellent",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.0,
+              "book": 1.141
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.020213714824198096,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Sector Model Fit",
+            "passed": false,
+            "detail": "Sector not modeled \u2014 Banks - Regional economics (NII, float, reserves) are not represented by this engine's industrial-company lenses"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.7,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2,
+          "unmodeled_financial_verdict_cap": "WATCHLIST"
+        },
+        "summary": "WATCHLIST: Sector not modeled \u2014 Banks - Regional economics (net interest income, float, loan-loss reserves) are not represented by MOSEE's industrial-company lenses. Verdict capped at WATCHLIST pending a dedicated financials lens; the industrial-model lens scores are not meaningful for this business."
+      },
+      "concerns": [
+        "Sector not modeled \u2014 Banks - Regional economics (net interest income, float, loan-loss reserves) are not represented by this engine's industrial lenses; the lens scores are not meaningful for this business"
+      ]
+    },
+    "7203.T": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 51.24704603794587,
+      "quality_grade": "D",
+      "mos_ratio": 1.521,
+      "buy_below": 8.31445547842618,
+      "confidence_score": 93.8,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 11.88,
+        "base": 20.6,
+        "optimistic": 27.81
+      },
+      "n_valuation_methods": 4,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value",
+        "Owner Earnings (Buffett)"
+      ],
+      "implied_annual_return": 0.05655579592600052,
+      "current_price": 18.06297706067562,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 93.8,
+        "data_quality_score": 87.5,
+        "metric_consistency_score": 100,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "4 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 5,
+            "income_years": 5,
+            "balance_sheet_years": 5,
+            "cash_flow_statement_years": 4,
+            "history_depth_penalty": 7.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.046,
+            "agreement_level": "excellent",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.063,
+              "book": 0.951
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.061487130425991736,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: MEDIUM (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": true,
+            "detail": "MOSEE 0.077 >= 0.05, payback 8.5 yrs <= 50"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": "False",
+            "detail": "MoS ratio 1.52 > 0.70 threshold \u2014 trading above conservative intrinsic value"
+          },
+          {
+            "gate": "Quality Check",
+            "passed": false,
+            "detail": "Quality score 51/100 < 65 threshold"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "4 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.7,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Significantly overvalued (MoS 152%) with poor quality (score 51). Exit position."
+      },
+      "concerns": [
+        "No margin of safety - trading at 152% of conservative value",
+        "High debt to equity: 1.08",
+        "Low ROE of 9.6%",
+        "Low projection reliability (R\u00b2=0.10) \u2014 earnings too volatile to forecast"
+      ]
+    },
+    "AZN.L": {
+      "status": "OK",
+      "verdict": "REDUCE",
+      "recommendation": "Reduce - Overvalued, consider trimming",
+      "quality_score": 68.33691772530116,
+      "quality_grade": "C",
+      "mos_ratio": 2.071,
+      "buy_below": 48.42772273578803,
+      "confidence_score": 83.7,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 80.71,
+        "base": 158.75,
+        "optimistic": 198.43
+      },
+      "n_valuation_methods": 4,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value",
+        "Owner Earnings (Buffett)"
+      ],
+      "implied_annual_return": 0.007735599935143864,
+      "current_price": 167.1528256416321,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 83.7,
+        "data_quality_score": 87.5,
+        "metric_consistency_score": 79.9,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "5 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 5,
+            "income_years": 5,
+            "balance_sheet_years": 5,
+            "cash_flow_statement_years": 5,
+            "history_depth_penalty": 7.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.401,
+            "agreement_level": "good",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.718,
+              "book": 0.639
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.15,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.013 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 2.07 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "4 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "REDUCE: Poor earnings power and significantly overvalued (MoS 207%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 207% of conservative value",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "High years to payback (36 years)",
+        "Low MOSEE score (0.013) - poor combination of value and earnings"
+      ]
+    },
+    "SAP.DE": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 64.4807933025393,
+      "quality_grade": "C",
+      "mos_ratio": 1.924,
+      "buy_below": 48.55463663302353,
+      "confidence_score": 87.9,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 80.92,
+        "base": 151.29,
+        "optimistic": 189.11
+      },
+      "n_valuation_methods": 4,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value",
+        "Owner Earnings (Buffett)"
+      ],
+      "implied_annual_return": 0.01082548666271873,
+      "current_price": 155.71280795666644,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 87.9,
+        "data_quality_score": 87.5,
+        "metric_consistency_score": 88.3,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "5 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 5,
+            "income_years": 4,
+            "balance_sheet_years": 5,
+            "cash_flow_statement_years": 5,
+            "history_depth_penalty": 7.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.317,
+            "agreement_level": "good",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.718,
+              "book": 0.855
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.15,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.016 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 1.92 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "4 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Poor earnings power and significantly overvalued (MoS 192%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 192% of conservative value",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "High years to payback (32 years)",
+        "Low MOSEE score (0.016) - poor combination of value and earnings"
+      ]
+    },
+    "PRME": {
+      "status": "OK",
+      "verdict": "INSUFFICIENT DATA",
+      "recommendation": "Insufficient data for recommendation",
+      "quality_score": 23.099652877571867,
+      "quality_grade": "F",
+      "mos_ratio": 18.532,
+      "buy_below": 0.08417762445117068,
+      "confidence_score": 63.2,
+      "confidence_level": "MEDIUM",
+      "valuation_range": {
+        "conservative": 0.17,
+        "base": 0.28,
+        "optimistic": 0.39
+      },
+      "n_valuation_methods": 1,
+      "individual_methods": [
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": null,
+      "current_price": 3.119999885559082,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "MEDIUM",
+        "score": 63.2,
+        "data_quality_score": 90.5,
+        "metric_consistency_score": 36.0,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "6 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 7,
+            "income_years": 6,
+            "balance_sheet_years": 7,
+            "cash_flow_statement_years": 6,
+            "history_depth_penalty": 4.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 1.201,
+            "agreement_level": "poor",
+            "methods_compared": [
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "pad": 2.201,
+              "book": -0.201
+            }
+          }
+        }
+      },
+      "earnings_growth": 0,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": false,
+            "detail": "Confidence is SPECULATIVE \u2014 insufficient data for analysis"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.5,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "INSUFFICIENT DATA: Confidence level is SPECULATIVE. Not enough reliable data to make a recommendation."
+      },
+      "concerns": [
+        "No margin of safety - trading at 1853% of conservative value",
+        "Below average quality (score: 23)",
+        "Low ROE of -166.4%",
+        "Distressed earnings \u2014 persistent losses or extreme volatility"
+      ]
+    },
+    "FLO": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 47.1534991728293,
+      "quality_grade": "F",
+      "mos_ratio": 1.756,
+      "buy_below": 2.904920936370977,
+      "confidence_score": 49.2,
+      "confidence_level": "LOW",
+      "valuation_range": {
+        "conservative": 4.84,
+        "base": 6.55,
+        "optimistic": 8.23
+      },
+      "n_valuation_methods": 2,
+      "individual_methods": [
+        "Quality-Adjusted P/E",
+        "Owner Earnings (Buffett)"
+      ],
+      "implied_annual_return": 0.04919010200036526,
+      "current_price": 8.5,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "LOW",
+        "score": 49.2,
+        "data_quality_score": 98.5,
+        "metric_consistency_score": 0,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "16 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 17,
+            "income_years": 16,
+            "balance_sheet_years": 17,
+            "cash_flow_statement_years": 16,
+            "history_depth_bonus": 3.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": NaN,
+            "agreement_level": "poor",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": NaN,
+              "pad": NaN,
+              "book": NaN
+            }
+          }
+        }
+      },
+      "earnings_growth": -0.042216095352540305,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: MEDIUM (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.046 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 1.76 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "2 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Poor earnings power and significantly overvalued (MoS 176%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 176% of conservative value",
+        "Below average quality (score: 47)",
+        "Low ROE of 6.4%",
+        "Declining earnings (-4.2% growth)",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings"
+      ]
+    },
+    "URBN": {
+      "status": "OK",
+      "verdict": "SELL",
+      "recommendation": "Sell - Significantly overvalued",
+      "quality_score": 61.62727172742462,
+      "quality_grade": "C",
+      "mos_ratio": 1.703,
+      "buy_below": 25.98665526915794,
+      "confidence_score": 99.8,
+      "confidence_level": "HIGH",
+      "valuation_range": {
+        "conservative": 43.31,
+        "base": 69.97,
+        "optimistic": 87.46
+      },
+      "n_valuation_methods": 3,
+      "individual_methods": [
+        "DCF",
+        "Quality-Adjusted P/E",
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": -0.010448576516357111,
+      "current_price": 73.73999786376953,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "HIGH",
+        "score": 99.8,
+        "data_quality_score": 99.5,
+        "metric_consistency_score": 100,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "18 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 19,
+            "income_years": 18,
+            "balance_sheet_years": 19,
+            "cash_flow_statement_years": 18,
+            "history_depth_bonus": 4.5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 0.085,
+            "agreement_level": "excellent",
+            "methods_compared": [
+              "dcf",
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "dcf": 1.0,
+              "pad": 1.12,
+              "book": 0.911
+            }
+          }
+        }
+      },
+      "earnings_growth": 0.0711560556786137,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": true,
+            "detail": "Confidence: HIGH (not SPECULATIVE)"
+          },
+          {
+            "gate": "Earnings Power",
+            "passed": false,
+            "detail": "MOSEE score 0.027 < 0.05 threshold \u2014 poor earnings power blocks any BUY rating"
+          },
+          {
+            "gate": "Margin of Safety",
+            "passed": false,
+            "detail": "MoS ratio 1.70 \u2014 significantly overvalued"
+          },
+          {
+            "gate": "Valuation Method Coverage",
+            "passed": true,
+            "detail": "3 valuation methods (>= 2)"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "SELL: Poor earnings power and significantly overvalued (MoS 170%)."
+      },
+      "concerns": [
+        "No margin of safety - trading at 170% of conservative value",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings",
+        "Low MOSEE score (0.027) - poor combination of value and earnings"
+      ]
+    },
+    "UA": {
+      "status": "OK",
+      "verdict": "INSUFFICIENT DATA",
+      "recommendation": "Insufficient data for recommendation",
+      "quality_score": 33.63381600237648,
+      "quality_grade": "F",
+      "mos_ratio": 8.033,
+      "buy_below": 0.5385219447172483,
+      "confidence_score": 52.1,
+      "confidence_level": "MEDIUM",
+      "valuation_range": {
+        "conservative": 0.9,
+        "base": 1.5,
+        "optimistic": 2.09
+      },
+      "n_valuation_methods": 1,
+      "individual_methods": [
+        "Quality-Adjusted Book Value"
+      ],
+      "implied_annual_return": null,
+      "current_price": 7.210000038146973,
+      "years_of_data": null,
+      "confidence_full": {
+        "level": "MEDIUM",
+        "score": 52.1,
+        "data_quality_score": 100.0,
+        "metric_consistency_score": 4.1,
+        "details": {
+          "data_quality": {
+            "cash_flow_years": "18 years (sufficient)",
+            "has_net_income": true,
+            "balance_sheet_fields": "5/6 key fields",
+            "has_market_cap": true,
+            "has_current_price": true,
+            "years_of_data": 20,
+            "income_years": 18,
+            "balance_sheet_years": 20,
+            "cash_flow_statement_years": 18,
+            "history_depth_bonus": 5
+          },
+          "metric_consistency": {
+            "coefficient_of_variation": 2.793,
+            "agreement_level": "poor",
+            "methods_compared": [
+              "pad",
+              "book"
+            ],
+            "normalized_values": {
+              "pad": -1.793,
+              "book": 3.793
+            }
+          }
+        }
+      },
+      "earnings_growth": 0,
+      "verdict_rationale": {
+        "gates": [
+          {
+            "gate": "Data Quality",
+            "passed": false,
+            "detail": "Confidence is SPECULATIVE \u2014 insufficient data for analysis"
+          }
+        ],
+        "thresholds": {
+          "mosee_min": 0.05,
+          "payback_max": 50,
+          "mos_required": 0.6,
+          "quality_min": 65,
+          "strong_buy_mos": 0.5,
+          "buy_mos": 0.7,
+          "min_valuation_methods": 2
+        },
+        "summary": "INSUFFICIENT DATA: Confidence level is SPECULATIVE. Not enough reliable data to make a recommendation."
+      },
+      "concerns": [
+        "No margin of safety - trading at 803% of conservative value",
+        "Below average quality (score: 34)",
+        "High debt to equity: 1.37",
+        "Low ROE of -35.0%",
+        "Cyclical earnings pattern \u2014 projections use normalized (average) earnings"
+      ]
+    }
+  }
+}

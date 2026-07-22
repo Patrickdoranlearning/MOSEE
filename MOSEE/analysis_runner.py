@@ -914,7 +914,13 @@ def run_single_analysis(
 
         # Transparency data: verdict rationale, quality breakdown, recommendation, confidence
         all_metrics['verdict_rationale'] = intel_report.verdict_rationale
+        # Phase 2: quality_breakdown remains the COMPOSITE (attractiveness blend),
+        # retained for display/ranking; business_quality_breakdown is the NEW
+        # price-free business-quality signal. Legacy rows lack the latter key —
+        # that absence is the web legacy-label discriminator (2.4).
         all_metrics['quality_breakdown'] = intel_report.quality_breakdown
+        all_metrics['composite_score'] = intel_report.composite_score
+        all_metrics['business_quality_breakdown'] = intel_report.business_quality_breakdown
         all_metrics['recommendation_text'] = intel_report.recommendation
         all_metrics['confidence_breakdown'] = confidence.to_dict()
 

@@ -316,3 +316,38 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: `_derive_cap_size` emits only `mega/extra_large/large/medium/small/extra_small` (+`unknown`); web maps carry `mid`/`micro` ONLY as legacy display aliases until `scripts/migrate_cap_sizes.py --apply` is run against the DB (dry-run default, idempotent, rowcount-honest). The registry-protected `ticker_info.get('cap') or _derive_cap_size(...)` fallback pattern is unchanged
 - **Date**: 2026-07-22
 - **Protected until**: permanent
+
+### Business quality is price-free — no price-derived input may enter business_quality.py
+- **File**: `MOSEE/scoring/business_quality.py`
+- **What was fixed**: the old "quality" (BALANCED composite) was ~half price terms — price fell → "quality" rose → fair value rose (the falling-knife/winner-ejector circularity)
+- **What the fix looks like**: `calculate_business_quality_score` reads ONLY statement/ownership data (persistence, margins, growth durability, stewardship, earnings quality, dilution, R&D/leverage, insider/employee). NO price-derived field (current_price, P/E, PEG, earnings yield, graham_mos, market cap, mos_ratio) may enter, directly or transitively. Proof pinned: `tests/test_business_quality.py::test_price_perturbation_moves_business_quality_by_exactly_zero` (±30% + extreme perturbation → delta EXACTLY 0). Weights sum 1.0 (import-time assert)
+- **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### Valuation-confidence quality bonus requires ≥ MIN_VALUATION_METHODS
+- **File**: `MOSEE/valuation_range.py` (`_calculate_confidence` ~266)
+- **What was fixed**: the quality bonus let single-method tickers cross the SPECULATIVE threshold — with the empty-input business-quality floor (38.65), INSUFFICIENT DATA became structurally unreachable for ANY single-method ticker (data-void biotechs read "HOLD")
+- **What the fix looks like**: `quality_score * 0.4` applies only when `len(individual_ranges) >= MIN_VALUATION_METHODS`. Data sufficiency ≠ business quality — a great business with one valuation method is still unvaluable. Pinned: `test_single_method_high_quality_stays_speculative` (quality 90, 1 method → SPECULATIVE) + `test_two_method_ticker_can_exceed_speculative`
+- **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### MIN_VALUATION_METHODS has exactly one definition
+- **File**: `MOSEE/valuation_range.py:32` (imported by `mosee_intelligence.py`)
+- **What was fixed**: the constant lived in mosee_intelligence while valuation_range hardcoded `>= 2` — a change to one would silently desync the gates
+- **What the fix looks like**: single definition in valuation_range (no import cycle: intelligence imports valuation_range); all method-count checks reference it. Grep must find zero bare method-count literals
+- **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### Legacy DB rows render as "Composite", never "Business Quality"
+- **File**: `web/src/app/stock/[ticker]/BusinessQualityBreakdown.tsx` (null-guard), `QualityScoreBreakdown.tsx` + `plots/PlotsClient.tsx` + `api/report/[ticker]/route.ts` (labels)
+- **What was fixed**: DB `quality_score`/`quality_grade` changed MEANING (composite → business quality) with no DDL; pre-overhaul rows must not masquerade under the new label
+- **What the fix looks like**: `business_quality_breakdown` in all_metrics is the discriminator — absent → only the Composite card renders, labeled "Composite Score (value + quality blend)". Never present a legacy score as "Business Quality"
+- **Date**: 2026-07-22
+- **Protected until**: permanent (until a full-universe re-run retires all legacy rows)
+
+### Growth consistency is asymmetric — deceleration penalized, acceleration never
+- **File**: `MOSEE/fundamental_analysis/growth_metrics.py` (`_asymmetric_growth_consistency`, `calculate_regression_cagr`, `calculate_per_share_growth`)
+- **What was fixed**: CV-based consistency punished accelerating growth (the classic multi-bagger inflection) identically to decay; endpoint CAGR was noise-hostage; dilution was invisible to growth
+- **What the fix looks like**: only deceleration reduces the consistency score (accelerator == stable == 1.0, fixture-pinned); CAGR via log-linear regression over all points (non-positive/non-finite dropped); per-share growth divides by share COUNT only (price-free). Valuation-side growth caps (15% DCF / 6% perpetuity) unchanged
+- **Date**: 2026-07-22
+- **Protected until**: permanent

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers } from '@/lib/db'
-import { formatCurrency, formatMoS, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, ConfidenceBreakdownData } from '@/types/mosee'
+import { formatCurrency, formatMoS, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
@@ -10,6 +10,7 @@ import { ValuationBasisSection } from './ValuationBasisSection'
 import { ValuationMethodsCard } from './ValuationMethodsCard'
 import { VerdictExplanation } from './VerdictExplanation'
 import { QualityScoreBreakdown } from './QualityScoreBreakdown'
+import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
 import { ConfidenceBreakdown } from './ConfidenceBreakdown'
 import { RunAnalysisPage } from './RunAnalysisPage'
 import { AnnualReportAnalysis } from './AnnualReportAnalysis'
@@ -68,6 +69,9 @@ export default async function StockDetailPage({ params }: PageProps) {
   const allMetrics = (stock.all_metrics || {}) as Record<string, unknown>
   const verdictRationale = allMetrics.verdict_rationale as VerdictRationale | undefined
   const qualityBreakdown = allMetrics.quality_breakdown as QualityBreakdown | undefined
+  // Present only on post-overhaul rows; undefined on legacy rows → the Business
+  // Quality card renders nothing and the Composite card carries the legacy signal.
+  const businessQualityBreakdown = allMetrics.business_quality_breakdown as BusinessQualityBreakdownData | undefined
   const confidenceBreakdown = allMetrics.confidence_breakdown as ConfidenceBreakdownData | undefined
   const recommendationText = allMetrics.recommendation_text as string | undefined
 
@@ -140,7 +144,7 @@ export default async function StockDetailPage({ params }: PageProps) {
           {
             id: 'valuation',
             label: 'Valuation',
-            content: <ValuationTab stock={stock} qualityBreakdown={qualityBreakdown} />,
+            content: <ValuationTab stock={stock} qualityBreakdown={qualityBreakdown} businessQualityBreakdown={businessQualityBreakdown} />,
           },
           {
             id: 'competitors',
@@ -315,7 +319,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
 // Valuation Tab
 // =============================================================================
 
-function ValuationTab({ stock, qualityBreakdown }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>>; qualityBreakdown?: QualityBreakdown }) {
+function ValuationTab({ stock, qualityBreakdown, businessQualityBreakdown }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>>; qualityBreakdown?: QualityBreakdown; businessQualityBreakdown?: BusinessQualityBreakdownData }) {
   return (
     <div className="space-y-6">
       <ValuationRangeCard stock={stock} />
@@ -324,6 +328,9 @@ function ValuationTab({ stock, qualityBreakdown }: { stock: NonNullable<Awaited<
       <ValuationBasisSection stock={stock} />
       <FinancialHealthCard stock={stock} />
       <GrowthValueCard stock={stock} />
+      {/* Business Quality (price-free) — renders only on post-overhaul rows.
+          Composite (value+quality blend) is always shown, labeled distinctly. */}
+      <BusinessQualityBreakdown breakdown={businessQualityBreakdown} />
       <QualityScoreBreakdown breakdown={qualityBreakdown} />
     </div>
   )

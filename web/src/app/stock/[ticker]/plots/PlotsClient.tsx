@@ -475,8 +475,8 @@ export function PlotsClient({ stock }: PlotsClientProps) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {qualityBreakdown && (
           <ChartCard
-            title="Quality Score Breakdown"
-            description="Multi-lens scoring: Graham, Buffett, Lynch, Fisher, Greenblatt."
+            title="Composite Score (value + quality blend)"
+            description="Multi-lens attractiveness: Graham, Buffett, Lynch, Fisher, Greenblatt."
           >
             <QualityRadarChart breakdown={qualityBreakdown} />
           </ChartCard>

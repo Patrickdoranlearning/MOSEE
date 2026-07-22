@@ -93,9 +93,9 @@ export function QualityScoreBreakdown({ breakdown }: QualityScoreBreakdownProps)
         className="w-full flex items-center justify-between text-left"
       >
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Quality Score Breakdown</h2>
+          <h2 className="text-xl font-bold text-gray-900">Composite Score (value + quality blend)</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Score: {breakdown.total_score.toFixed(0)}/100 ({breakdown.grade}) — {breakdown.investment_style.replace(/_/g, ' ')} weighting
+            Score: {breakdown.total_score.toFixed(0)}/100 ({breakdown.grade}) — {breakdown.investment_style.replace(/_/g, ' ')} weighting · attractiveness (cheapness + quality)
           </p>
         </div>
         <span className="text-gray-400 text-lg">{open ? '−' : '+'}</span>

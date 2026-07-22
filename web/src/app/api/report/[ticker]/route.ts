@@ -1602,14 +1602,16 @@ export async function GET(
         yPos = (pdf as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12
       }
 
-      // Quality Score Breakdown (from composite scoring)
+      // Composite Score Breakdown (value + quality blend). Phase 2: this is the
+      // attractiveness composite, NOT the price-free business quality — label it
+      // as such so it is never mistaken for Business Quality.
       const qualBreakdown = reportAllMetrics.quality_breakdown as { total_score?: number; grade?: string; investment_style?: string; components?: Array<{ name: string; score: number; weight: number; weighted_score: number }> } | undefined
       if (qualBreakdown?.components && qualBreakdown.components.length > 0) {
         checkPageBreak(50)
         pdf.setFontSize(12)
         pdf.setTextColor(...COLORS.dark)
         pdf.setFont('helvetica', 'bold')
-        pdf.text('Quality Score Composition', margin, yPos)
+        pdf.text('Composite Score Composition (value + quality blend)', margin, yPos)
         yPos += 6
 
         autoTable(pdf, {

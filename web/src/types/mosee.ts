@@ -281,6 +281,35 @@ export interface QualityBreakdown {
   weaknesses: string[]
 }
 
+// Phase 2: the price-free BUSINESS quality breakdown (distinct from the composite
+// attractiveness blend above). Present only on rows analysed post-overhaul —
+// legacy rows lack all_metrics.business_quality_breakdown, which is exactly the
+// discriminator the stock page uses to fall back to "Composite" labeling.
+export interface BusinessQualityDimension {
+  name: string
+  score: number
+  weight: number
+  weighted_score: number
+  detail: string
+  has_data: boolean
+}
+
+export interface BusinessQualityBreakdown {
+  total_score: number
+  grade: string
+  price_free: boolean
+  dimensions: BusinessQualityDimension[]
+  dimensions_with_data: number
+  persistence: {
+    roe_years_above_15pct?: number
+    roe_total_years?: number
+    roic_years_above_10pct?: number
+    roic_total_years?: number
+  }
+  strengths: string[]
+  weaknesses: string[]
+}
+
 export interface ConfidenceBreakdownData {
   level: string
   score: number
