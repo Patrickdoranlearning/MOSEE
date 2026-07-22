@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-07-22 — Methodology Phase 2: the quality/cheapness split
+
+- `d81235b` fix(methodology): price-free `business_quality.py` (8 dimensions, persistence-based) drives every quality consumer; composite retained as labeled second score; growth measurement fixed (regression CAGR, asymmetric consistency, per-share); quant blocker fixed (quality bonus requires ≥ MIN_VALUATION_METHODS — INSUFFICIENT DATA reachable again for single-method tickers). Circularity severance proof pinned (±30% price → quality delta exactly 0)
+- Frozen-12: MSFT 50→79, AAPL 36→59, AZO 29→55; MSFT/AZN.L SELL→REDUCE (quality band, intended); banks gated; PRME/UA honest. All flips attributed. 55 tests green
+- `cbecc12` fix(analysis): trailing-NaN close no longer silently skips European tickers
+- ⚠️ Phase 2 NOT CLOSED: mixed-semantics window open until a full universe re-run on a DB-connected machine (STATUS.md). Registry +5. Not pushed
+
 ## 2026-07-22 — Paranoid execution: methodology Phase 1 + universe Phase 1
 
 - `ef7ae7f` fix(methodology): Phase 1 missing-data honesty — None-propagation + confidence penalty for missing critical rows, ROE/D-E None for equity≤0/non-finite, scuttlebutt 35/35 inversion killed, financials sector gate (WATCHLIST cap), ≥2-method rule for directional verdicts, buyback alt-read, `bagger-p1` run stamp, 34-test suite. Before/after on the frozen 12: JPM/USB SELL→WATCHLIST (predicted), 5 controls clean, zero unexplained flips. Quant APPROVED (book-leg inflation catch fixed+pinned), validator VALIDATED. Registry +7
