@@ -136,15 +136,24 @@ def run_single_analysis(
         stock_data, stock_cap, stock_currency = get_stock_data(ticker, start_date, end_date)
 
         if stock_data is None or stock_data.empty:
+            print(f"✗ No price data", end=" ")
             return None
 
-        current_price = stock_data['Close'].iloc[-1]
+        # yfinance may append a trailing placeholder row with a NaN close
+        # (pre-open / holiday padding on non-US exchanges) — use the last VALID
+        # close, never blindly iloc[-1], or the ticker silently skips.
+        valid_close = stock_data['Close'].dropna()
+        if valid_close.empty:
+            print(f"✗ No valid close prices", end=" ")
+            return None
+        current_price = valid_close.iloc[-1]
         # Ensure current_price is a scalar (yfinance may return Series with ticker index)
         if hasattr(current_price, 'item'):
             current_price = current_price.item()
         elif hasattr(current_price, 'iloc'):
             current_price = current_price.iloc[0]
         if pd.isnull(current_price):
+            print(f"✗ No valid close prices", end=" ")
             return None
 
         # Get fundamental data (warehouse-first, then external APIs)
