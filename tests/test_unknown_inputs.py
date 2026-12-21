@@ -309,10 +309,55 @@ def test_normal_roe_matches_equity_to_observed_income_years(inputs):
     inputs['balance_sheet_statements'].loc['Stockholders Equity'] = [10., 20., 30., 40.]
     metrics = analyze()['all_metrics']
     assert metrics['mean_equity'] == 25
-    assert metrics['normal_roe'] == metrics['roe'] == 12 / 25
+    assert metrics['normal_roe'] == 12 / 25
+    assert metrics['roe'] == 12 / 40
     assert metrics['return_screen'] == dict(short_history=True, research_capped=False, survival_capped=True)
     inputs['income_sheet_statements'].loc['Net Income'] = [np.nan, 12., 12., 12.]
     assert analyze()['all_metrics']['normal_roe'] == 12 / 30
+
+
+@pytest.mark.parametrize('equity,expected', [
+    ([10., 20., 30., 40.], 8 / 40),
+    ([40., 30., 20., 10.], 8 / 25),
+])
+def test_score_and_book_use_lower_roe_after_gains(inputs, equity, expected):
+    inputs['balance_sheet_statements'].loc['Stockholders Equity'] = equity
+    inputs['income_sheet_statements'].loc['Net Income Discontinuous Operations'] = [0., 0., 0., 4.]
+    metrics = analyze()['all_metrics']
+    assert 'guard' not in metrics['earnings_audit']
+    assert metrics['latest_roe'] == 12 / equity[-1]
+    assert metrics['normal_roe'] == 8 / 25
+    assert metrics['roe'] == expected
+    book = next(v for v in metrics['valuation_range_details']['individual_valuations']
+                if v['method'] == 'Quality-Adjusted Book Value')
+    assert book['assumptions']['roe'] == expected
+
+
+def test_discontinued_profit_is_separate_and_already_after_tax():
+    income = frame(Tax_Rate_For_Calcs=.25)
+    income.loc['Net Income Discontinuous Operations'] = [40., -40., 40., 40.]
+    income.loc['Total Unusual Items'] = [np.nan, np.nan, 100., np.nan]
+    income.loc['Gain On Sale Of Business'] = [np.nan, np.nan, 100., np.nan]
+    income.loc['Extraordinary Item Net Of Tax'] = [np.nan, np.nan, np.nan, 10.]
+    assert fd._one_off_gains(income).tolist() == [40., 0., 40. + 75., 40. + 10.]
+
+
+def test_discontinued_edgar_matches_yahoo_and_prefers_parent_per_year(monkeypatch):
+    from MOSEE.data_retrieval import sec_edgar as sec
+
+    def facts(*values):
+        return {'units': {'USD': [
+            dict(form='10-K', start=f'{year}-01-01', end=f'{year}-12-31', val=value)
+            for year, value in enumerate(values, 2021)]}}
+
+    concept = 'IncomeLossFromDiscontinuedOperationsNetOfTax'
+    gaap = {'NetIncomeLoss': facts(100, 100, 100, 100), concept: facts(60, 30, -10, 0),
+            concept + 'AttributableToReportingEntity': facts(40)}
+    monkeypatch.setattr(sec, 'get_company_facts', lambda _: {'facts': {'us-gaap': gaap}})
+    edgar = sec.get_extended_financials('X')['financials']
+    yahoo = frame(Net_Income=100.)
+    yahoo.loc['Net Income Discontinuous Operations'] = [40., 30., -10., 0.]
+    assert fd._one_off_gains(edgar).tolist() == fd._one_off_gains(yahoo).tolist() == [40., 30., 0., 0.]
 
 
 def test_litigation_needs_same_year_sign_confirmation():

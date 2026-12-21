@@ -484,6 +484,8 @@ def _one_off_gains(statement, litigation_skips=None):
             amount = column.get(name)
             return float(amount) if pd.notna(amount) and np.isfinite(amount) else None
 
+        # Yahoo's unusual-items total excludes discontinued operations, already net of tax.
+        gains[date] = max(0., value('Net Income Discontinuous Operations') or 0.)
         total = value('Total Unusual Items')
         if total is None:
             total = value('Total Unusual Items Excluding Goodwill')
@@ -497,7 +499,7 @@ def _one_off_gains(statement, litigation_skips=None):
         if total is not None and total > 0:
             gross = total
         elif (value('Extraordinary Item Net Of Tax') or 0) > 0:
-            gains[date] = value('Extraordinary Item Net Of Tax')
+            gains[date] += value('Extraordinary Item Net Of Tax')
             continue
         else:
             # Sale subtotals can describe the same disposal in different feeds.
@@ -514,7 +516,7 @@ def _one_off_gains(statement, litigation_skips=None):
             pretax, provision = value('Pretax Income'), value('Tax Provision')
             rate = provision / pretax if pretax and provision is not None else value('Tax Rate For Calcs')
             tax = gross * (rate or 0.)
-        gains[date] = gross - min(gross * MAX_GAIN_TAX_RELIEF, max(0., tax))
+        gains[date] += gross - min(gross * MAX_GAIN_TAX_RELIEF, max(0., tax))
     return gains
 
 

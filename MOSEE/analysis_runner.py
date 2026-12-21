@@ -501,9 +501,9 @@ def run_single_analysis(
             if not matched.empty:
                 mean_equity = float(matched.mean())
         normal_roe = calculate_roe(normal, mean_equity)
-        roe = normal_roe
-        if earnings_audit.get('guard') and roe is not None:
-            roe = min(roe, calculate_roe(earnings_audit['latest_after_gains'], stockholders_equity))
+        latest_after_gains_roe = calculate_roe(earnings_audit.get('latest_after_gains'), stockholders_equity)
+        roe = (min(normal_roe, latest_after_gains_roe)
+               if normal_roe is not None and latest_after_gains_roe is not None else None)
         invested_capital = invested_capital_dic['invested_capital_latest']
         ebit = income_dic['ebit_latest']
         roic = (calculate_roic(ebit * 0.75, invested_capital)

@@ -151,6 +151,10 @@ def get_company_facts(ticker: str) -> Optional[dict]:
 
 # Income statement fields
 _GAIN_FIELDS = {
+    "Net Income Discontinuous Operations": [
+        "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+        "IncomeLossFromDiscontinuedOperationsNetOfTax",
+    ],
     "Extraordinary Item Net Of Tax": ["ExtraordinaryItemNetOfTax"],
     "Gain On Sale Of Business": ["GainLossOnSaleOfBusiness"],
     "Gain On Sale Of Ppe": ["GainLossOnSaleOfPropertyPlantEquipment", "GainLossOnDispositionOfProperty"],

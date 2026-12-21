@@ -923,7 +923,7 @@ def generate_mosee_intelligence(
     # Build range-based valuation
     survival = metrics.get('survival_checks') or survival_checks(
         interest_coverage=metrics.get('interest_coverage'), fcf_latest=metrics.get('free_cash_flow'))
-    book_roe = metrics.get('normal_roe', metrics.get('roe'))
+    book_roe = metrics.get('roe')
     valuation_metrics = {
         'survival_checks': survival,
         'eps': metrics.get('eps', 0),
