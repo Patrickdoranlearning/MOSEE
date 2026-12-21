@@ -444,14 +444,33 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
     depreciation = _yearly_to_pairs(cf.get("depreciation"))
     reported_ebitda = _yearly_to_pairs(inc.get("ebitda"))
     total_debt = _yearly_to_pairs(bs.get("total_debt"))
-    cash_series = _yearly_to_pairs(bs.get("cash_and_equivalents"))
+    cash_series = _yearly_to_pairs(bs.get("cash_and_investments", bs.get("cash_and_equivalents")))
 
+    def current(statement, key, pairs):
+        # The runner omits null observations from its historical lists.
+        # Direct callers can also pass a final dated but empty cell.
+        if not pairs:
+            return None
+        year, value = pairs[-1]
+        if statement.get("latest_year", year) != year:
+            return None
+        rows = statement.get(key)
+        if isinstance(rows, pd.Series):
+            if not rows.empty and not _finite(rows.sort_index().iloc[-1]):
+                return None
+        elif isinstance(rows, (list, tuple)):
+            for row in rows:
+                if isinstance(row, dict) and str(row.get("year", "")).isdigit() and int(row["year"]) > year:
+                    return None
+        return value
+
+    if current(inc, "revenue", revenue) is None:
+        revenue = []
     result.years_used = len(ebit)
 
     # --- current-year comparators (needed even when normalisation fails) ---
-    if ebit:
-        result.current_ebit = ebit[-1][1]
-    if reported_ebitda:
+    result.current_ebit = current(inc, "ebit", ebit)
+    if current(inc, "ebitda", reported_ebitda) is not None:
         # A reported EBITDA line beats EBIT + D&A: the proxy is at its noisiest
         # exactly here, because yfinance's D&A inconsistently includes impairment
         # while EBIT is always after it — and taking a write-down is precisely what
@@ -459,7 +478,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
         result.current_ebitda = reported_ebitda[-1][1]
         result.ebitda_is_proxy = False
     else:
-        current_dep = depreciation[-1][1] if depreciation else None
+        current_dep = current(cf, "depreciation", depreciation)
         if result.current_ebit is not None and _finite(current_dep):
             result.current_ebitda = result.current_ebit + float(current_dep)
 
@@ -467,18 +486,22 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
     # A missing debt row is UNKNOWN, not zero. Cash defaults to 0 only when debt
     # is known, because "no cash line" is a far weaker claim than "no debt line"
     # and treating absent cash as zero is the conservative direction for leverage.
-    if total_debt:
-        latest_debt = total_debt[-1][1]
-        latest_cash = cash_series[-1][1] if cash_series else 0.0
-        if not cash_series:
-            result.notes.append("cash series absent — net debt computed as gross debt (conservative)")
-        result.net_debt = float(latest_debt - latest_cash)
+    latest_debt = current(bs, "total_debt", total_debt)
+    if latest_debt is not None:
+        latest_cash = dict(cash_series).get(total_debt[-1][0])
+        if latest_cash is None:
+            result.notes.append("cash absent — net debt computed as gross debt (conservative)")
+        result.net_debt = float(latest_debt - (latest_cash or 0))
     else:
         result.debt_unknown = True
-        result.notes.append("total debt row absent — leverage unknown, not zero")
+        result.notes.append("current total debt unavailable — leverage unknown, not zero")
 
     if result.net_debt is not None and _finite(result.current_ebitda) and result.current_ebitda > 0:
         result.net_debt_to_ebitda = float(result.net_debt / result.current_ebitda)
+
+    if result.current_ebit is None:
+        result.notes.append("current EBIT unavailable")
+        return result
 
     # --- history gate ---
     # Year counts are PER INPUT SERIES, never max(income, balance, cash_flow).

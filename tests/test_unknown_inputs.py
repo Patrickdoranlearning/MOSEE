@@ -1,0 +1,140 @@
+"""Missing current financial inputs cannot create a cheap valuation."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from MOSEE.analysis_runner import run_single_analysis
+from MOSEE.data_retrieval import fundamental_data as fd, market_data as market
+from MOSEE.fundamental_analysis.valuation import book_value
+from MOSEE.mosee_intelligence import _determine_verdict, InvestmentVerdict
+
+
+def frame(**rows):
+    return pd.DataFrame.from_dict(
+        {name.replace('_', ' '): [value] * 4 for name, value in rows.items()},
+        orient='index', columns=pd.date_range('2021-12-31', periods=4, freq='YE'))
+
+
+def test_book_requires_real_liabilities():
+    bs = frame(Total_Assets=100, Total_Liabilities_And_Stockholders_Equity=100)
+    assert book_value(fd.balance_sheet_data_dic(bs)) is None
+    bs.loc['Total Liabilities'] = 70
+    assert book_value(fd.balance_sheet_data_dic(bs)) == 30
+    bs.iloc[-1, -1] = np.nan
+    value, detail = book_value(fd.balance_sheet_data_dic(bs), detailed=True)
+    assert value is None and detail['latest']['book_value'] is None
+    assert detail['historical'][-2]['book_value'] == 30
+
+
+def test_capex_must_be_reported_even_if_zero():
+    cf = frame(Operating_Cash_Flow=20, Net_Income=12, Depreciation=2)
+    assert fd.cash_flow_data_dic(cf)['fcf_latest'] is None
+    assert fd.get_owners_earnings(None, cf)['owners_earnings_latest'] is None
+    cf.loc['Capital Expenditure'] = 0
+    assert fd.cash_flow_data_dic(cf)['fcf_latest'] == 20
+    assert fd.get_owners_earnings(None, cf)['owners_earnings_latest'] == 14
+
+
+def test_long_term_alone_is_not_total_debt():
+    assert fd.balance_sheet_data_dic(frame(Long_Term_Debt=40))['total_debt'] is None
+
+
+@pytest.fixture
+def inputs(monkeypatch):
+    data = dict(
+        income_sheet_statements=frame(Net_Income=12., Total_Revenue=100., EBIT=20.,
+                                      Gross_Profit=50., Interest_Expense=1.),
+        balance_sheet_statements=frame(Total_Assets=100., Total_Liabilities=70.,
+                                       Current_Assets=50., Current_Liabilities=20.,
+                                       Stockholders_Equity=30., Long_Term_Debt=40.,
+                                       Current_Debt=10., Cash_And_Cash_Equivalents=15.,
+                                       Short_Term_Investments=5.),
+        cash_flow_statements=frame(Operating_Cash_Flow=20., Net_Income=12.,
+                                   Depreciation=2., Capital_Expenditure=-4.))
+    prices = pd.DataFrame(dict(Close=[1., 1.], Low=[1., 1.], High=[1., 1.]),
+                          index=pd.to_datetime(['2024-01-01', '2024-12-31']))
+    monkeypatch.setattr(market, 'get_stock_data', lambda *_: (prices, 10, 'USD'))
+    monkeypatch.setattr(market, 'get_reporting_currency', lambda _: 'USD')
+    monkeypatch.setattr(market, 'get_scuttlebutt_info', lambda _: {'employee_count': 100})
+    monkeypatch.setattr(fd, 'get_shares_outstanding', lambda _: 10)
+    monkeypatch.setattr(fd, 'fundamental_downloads', lambda _, db_client: data)
+    return data
+
+
+def analyze():
+    return run_single_analysis('TEST', '2024-01-01', '2024-12-31', {}, db_client=None)
+
+
+def test_same_year_debt_components_and_investments(inputs):
+    metrics = analyze()['all_metrics']
+    assert metrics['quality_capitulation']['normalisation']['net_debt'] == 30
+    assert metrics['net_cash_per_share'] == -3
+    assert metrics['earnings_yield'] == 20 / (10 + 30)
+
+
+@pytest.mark.parametrize('statement,row,label', [
+    ('balance_sheet', 'Total Liabilities', 'total_liabilities'),
+    ('balance_sheet', 'Total Debt', 'total_debt'),
+    ('balance_sheet', 'Current Assets', 'current_assets'),
+    ('balance_sheet', 'Stockholders Equity', 'stockholders_equity'),
+    ('income_sheet', 'Total Revenue', 'revenue'),
+    ('income_sheet', 'Net Income', 'net_income'),
+    ('income_sheet', 'EBIT', 'ebit'),
+    ('cash_flow', 'Capital Expenditure', 'capex'),
+    ('cash_flow', 'Operating Cash Flow', 'operating_cash_flow'),
+    ('cash_flow', 'Depreciation', 'depreciation'),
+    ('cash_flow', 'Net Income', 'cash_flow_net_income'),
+])
+def test_blank_latest_is_unknown_and_penalized(inputs, statement, row, label):
+    df = inputs[statement + '_statements']
+    if row == 'Total Debt':
+        df.loc[row] = 50.
+    df.loc[row, df.columns[-1]] = np.nan
+    result = analyze()
+    metrics = result['all_metrics']
+    assert metrics['missing_critical_rows'] == [label]
+    assert result['confidence']['details']['data_quality']['missing_critical_row_penalty'] == 8
+    if label == 'total_liabilities':
+        assert result['Book Value'] is None and result['Book MoS'] is None
+    if label == 'capex':
+        assert metrics['free_cash_flow'] is None and metrics['owner_earnings_yield'] is None
+    if label == 'total_debt':
+        assert metrics['debt_to_equity'] is None and metrics['earnings_yield'] is None
+        assert metrics['quality_capitulation']['normalisation']['debt_unknown']
+    if label in {'total_liabilities', 'capex', 'total_debt', 'operating_cash_flow',
+                 'cash_flow_net_income', 'depreciation', 'net_income'}:
+        gates = metrics['verdict_rationale']['gates']
+        assert any(g['gate'] == 'Missing valuation inputs' and not g['passed'] for g in gates)
+        assert result['intelligence_report']['verdict'] == 'WATCHLIST'
+        methods = {v['method'] for v in metrics['valuation_range_details']['individual_valuations']}
+        assert metrics['dropped_methods'] and not methods.intersection(metrics['dropped_methods'])
+
+
+@pytest.mark.parametrize('ratio,expected', [(0.4, InvestmentVerdict.WATCHLIST),
+                                            (3, InvestmentVerdict.SELL)])
+def test_missing_method_caps_only_buy_side(ratio, expected):
+    verdict, rationale = _determine_verdict(
+        ratio < 0.7, 60, ratio, 'HIGH', mosee_score=.2, years_to_payback=5,
+        earnings_equity=.2, num_valuation_methods=2, dropped_methods={'DCF': ['capex']})
+    assert verdict == expected
+    assert 'capex' in next(g['detail'] for g in rationale['gates']
+                           if g['gate'] == 'Missing valuation inputs')
+
+
+def test_blank_debt_in_dated_history_never_reuses_previous_year():
+    from MOSEE.fundamental_analysis.normalized_earnings import calculate_normalized_earnings
+    debt = [{'year': 2024, 'value': 9}, {'year': 2025, 'value': None}]
+    norm = calculate_normalized_earnings({'balance_sheet': {'total_debt': debt}})
+    assert norm.debt_unknown and norm.net_debt is None
+
+
+def test_no_methods_is_insufficient_and_each_loss_is_disclosed(inputs):
+    inputs['balance_sheet_statements'].drop(index='Total Liabilities', inplace=True)
+    inputs['cash_flow_statements'].drop(index='Capital Expenditure', inplace=True)
+    inputs['income_sheet_statements'].loc['Net Income'] = np.nan
+    result = analyze()
+    intel = result['intelligence_report']
+    assert intel['verdict'] == 'INSUFFICIENT DATA'
+    assert intel['valuation']['individual_valuations'] == []
+    assert result['all_metrics']['pad_projections'] == []
+    assert 'Quality-Adjusted P/E' in result['all_metrics']['dropped_methods']

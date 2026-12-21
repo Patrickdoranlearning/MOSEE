@@ -242,6 +242,16 @@ def _ramp(value: float, zero_at: float, full_at: float) -> float:
     return _clamp((value - zero_at) / (full_at - zero_at))
 
 
+def _current_history(statement, field):
+    """Do not label the last observed year as current after a gap."""
+    rows = statement.get(field)
+    year = statement.get("latest_year")
+    if year is not None and not any(isinstance(r, dict) and r.get("year") == year
+                                    and _finite(r.get("value")) for r in (rows or [])):
+        return []
+    return _yearly_values(rows)
+
+
 def _yearly_values(rows) -> List[float]:
     """
     Ascending-by-year values. The sort is defensive, not decorative: every caller
@@ -529,8 +539,8 @@ def _leg_resilience(norm, cap, fs) -> QCLeg:
             scores["recovery_gap"] = _ramp(gap, 0.0, 0.50)
 
     # Capex / D&A — management's revealed belief.
-    capex = _yearly_values(cf.get("capex"))
-    dep = _yearly_values(cf.get("depreciation"))
+    capex = _current_history(cf, "capex")
+    dep = _current_history(cf, "depreciation")
     if capex and dep:
         recent_capex = sum(capex[-2:]) / len(capex[-2:])
         recent_dep = sum(dep[-2:]) / len(dep[-2:])
@@ -543,7 +553,7 @@ def _leg_resilience(norm, cap, fs) -> QCLeg:
                     "capex below depreciation — the board is harvesting, not investing")
 
     # Gross-margin retention: pricing power, which does not come back.
-    gm = _yearly_values(inc.get("gross_margin"))
+    gm = _current_history(inc, "gross_margin")
     if len(gm) >= 4:
         recent = sum(gm[-2:]) / 2
         earlier = sum(gm[:-2]) / len(gm[:-2])
@@ -623,7 +633,7 @@ def _collect_red_flags(norm, cap, fs, metrics, flags, evidence) -> None:
 
     # Dividend trap: paying out more than the business generates.
     divs = _yearly_values(metrics.get("historical_dividends"))
-    fcfs = _yearly_values(cf.get("free_cash_flow"))
+    fcfs = _current_history(cf, "free_cash_flow")
     if len(divs) >= 3 and len(fcfs) >= 3:
         d3, f3 = sum(divs[-3:]), sum(fcfs[-3:])
         if d3 > 0 and d3 > max(f3, 0.0):
@@ -633,10 +643,10 @@ def _collect_red_flags(norm, cap, fs, metrics, flags, evidence) -> None:
 
     # Structural decline: graded evidence, not a three-way conjunction that only
     # fires once the answer is obvious.
-    rev = _yearly_values(inc.get("revenue"))
+    rev = _current_history(inc, "revenue")
     if len(rev) >= 4 and rev[0] > 0 and rev[-1] < rev[0]:
         evidence.append(f"revenue below its window start ({rev[-1]:,.0f} vs {rev[0]:,.0f})")
-    gm = _yearly_values(inc.get("gross_margin"))
+    gm = _current_history(inc, "gross_margin")
     if len(gm) >= 4:
         if sum(gm[-2:]) / 2 < sum(gm[:2]) / 2 - 0.03:
             evidence.append("gross margin durably below its window start — pricing power eroding")
@@ -724,7 +734,7 @@ def calculate_quality_capitulation(
     interest_coverage = m.get("interest_coverage")
     fcf_latest = m.get("free_cash_flow")
     bs = fs.get("balance_sheet") if isinstance(fs.get("balance_sheet"), dict) else {}
-    cash_series = _yearly_values(bs.get("cash_and_equivalents"))
+    cash_series = _current_history(bs, "cash_and_equivalents")
     cash_latest = cash_series[-1] if cash_series else bs.get("cash_on_hand")
 
     result.survival_factor = _survival_factor(

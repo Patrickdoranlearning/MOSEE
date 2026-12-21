@@ -79,12 +79,18 @@ def calculate_data_quality_score(
     max_score = 100
     details = {}
     
+    def present(frame, name):
+        if name not in frame.index:
+            return False
+        value = frame.loc[name].iloc[-1]
+        return pd.notna(value) and np.isfinite(value)
+
     # Cash flow data completeness (40 points)
     if cash_flow_df is not None and not cash_flow_df.empty:
         years_of_data = len(cash_flow_df.columns) if hasattr(cash_flow_df, 'columns') else 0
         
         # Check for key metrics
-        has_net_income = any(name in cash_flow_df.index for name in [
+        has_net_income = any(present(cash_flow_df, name) for name in [
             'Net Income', 'Net Income From Continuing Operations',
             'Net Income From Continuing Operation Net Minority Interest'
         ]) if hasattr(cash_flow_df, 'index') else False
@@ -118,7 +124,7 @@ def calculate_data_quality_score(
         found_fields = 0
         if hasattr(balance_sheet_df, 'index'):
             for field in key_fields:
-                if field in balance_sheet_df.index:
+                if present(balance_sheet_df, field):
                     found_fields += 1
         
         field_score = (found_fields / len(key_fields)) * 30

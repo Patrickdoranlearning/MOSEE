@@ -82,7 +82,7 @@ def _current_eps(income, shares):
     if pd.notna(eps):
         return eps
     latest = income.get('net_income_latest')
-    return latest / shares if pd.notna(latest) and shares > 0 else 0
+    return latest / shares if pd.notna(latest) and shares > 0 else None
 
 
 def run_single_analysis(
@@ -115,7 +115,7 @@ def run_single_analysis(
         fundamental_downloads, net_income_expected,
         balance_sheet_data_dic, dividends_expected_dic, stock_buybacks_expected,
         income_statement_data_dic, cash_flow_data_dic,
-        get_owners_earnings, get_invested_capital, get_shares_outstanding,
+        get_owners_earnings, get_invested_capital, get_shares_outstanding, latest_value,
         dataframe_to_json
     )
     from MOSEE.data_retrieval.market_data import (
@@ -304,24 +304,26 @@ def run_single_analysis(
         cf_dic = cash_flow_data_dic(cash_flow)
 
         # Owner earnings (Buffett)
-        owners_earnings_dic = get_owners_earnings(income_statement, cash_flow)
+        owners_earnings_dic = get_owners_earnings(income_statement, cash_flow, cf_dic)
 
         # Invested capital
         invested_capital_dic = get_invested_capital(balance_sheet)
 
-        # Missing critical financial rows (Phase 1.1) — union of the two dict
-        # builders' findings. Feeds the confidence deduction (1.2) and is stored
-        # in all_metrics for transparency. Absent rows are already reflected as
-        # None (balance-sheet metric scalars) or zero-Series (income legs); this
-        # list is the honest audit trail of what was unknown.
         missing_critical_rows = (
-            list(balance_sheet_dic.get('missing_critical_rows', []))
-            + list(income_dic.get('missing_critical_rows', []))
+            balance_sheet_dic['missing_critical_rows'] + income_dic['missing_critical_rows']
+            + cf_dic['missing_critical_rows']
         )
+        if latest_value(owners_earnings_dic['net_income']) is None:
+            missing_critical_rows.append('cash_flow_net_income')
 
-        # Basic Valuations (with detailed breakdowns)
-        dcf_value, dcf_breakdown = dcf_valuation(net_income_dic, detailed=True)
-        pad_value, pad_breakdown = pad_valuation(net_income_dic, detailed=True)
+        # The legacy DCF and PAD totals use income. The composite DCF uses FCF.
+        income_known = 'net_income' not in missing_critical_rows
+        if income_known:
+            dcf_value, dcf_breakdown = dcf_valuation(net_income_dic, detailed=True)
+            pad_value, pad_breakdown = pad_valuation(net_income_dic, detailed=True)
+        else:
+            dcf_value = pad_value = None
+            dcf_breakdown = pad_breakdown = {'unavailable': 'missing current net income'}
         market_average_value = calculate_average_price(stock_data)
         # Market MoS compares current_price (converted to USD above) against the
         # historical average close. stock_data['Close'] is NEVER FX-converted by
@@ -335,7 +337,10 @@ def run_single_analysis(
         book_valuation, book_breakdown = book_value(balance_sheet_dic, detailed=True)
 
         # Calculate per-share values
-        book_value_per_share = book_valuation / shares_outstanding if shares_outstanding > 0 else 0
+        def per_share(value):
+            return value / shares_outstanding if value is not None and shares_outstanding > 0 else None
+
+        book_value_per_share = per_share(book_valuation)
         eps = _current_eps(income_dic, shares_outstanding)
 
         # Normalize EPS when latest year is an outlier (e.g. EXOR 2024 spike).
@@ -343,7 +348,7 @@ def run_single_analysis(
         # but the raw eps_latest was still flowing into PAD valuation unchanged.
         # Use median-based normalized earnings for cyclical/outlier companies.
         earnings_cls_data = net_income_dic.get('earnings_classification', {})
-        if earnings_cls_data.get('latest_is_outlier') and shares_outstanding > 0:
+        if income_known and eps is not None and earnings_cls_data.get('latest_is_outlier') and shares_outstanding > 0:
             normalized_ni = earnings_cls_data.get('normalized_earnings', 0)
             if normalized_ni > 0:
                 normalized_eps = normalized_ni / shares_outstanding
@@ -352,23 +357,18 @@ def run_single_analysis(
                 eps = normalized_eps
 
         # Earnings/Equity
-        earnings_equity = get_earnings_equity(net_income_dic, stock_cap)
+        earnings_equity = get_earnings_equity(net_income_dic, stock_cap) if income_known else None
 
         # ========== BOOK INTELLIGENCE METRICS ==========
 
         # Graham Metrics
         graham_number = calculate_graham_number(eps, book_value_per_share)
-        graham_mos = current_price / graham_number if graham_number > 0 else float('inf')
+        graham_mos = mos_dollar(current_price, graham_number)
 
-        revenue = income_dic.get('revenue_latest', 0)
-        # Critical balance-sheet scalars propagate None when the row was absent
-        # (Phase 1.1) so roe / debt_to_equity / current_ratio read "unknown"
-        # rather than a fabricated 0/1/inf. Legacy cheapness functions
-        # (graham/magic/lynch) that require a number coalesce None -> 0 at their
-        # call sites (missing row → that criterion fails honestly, never inflates).
-        current_assets_latest = balance_sheet_dic['current_assets'].iloc[-1] if hasattr(balance_sheet_dic['current_assets'], 'iloc') else None
-        current_liabilities_latest = balance_sheet_dic['current_liabilities'].iloc[-1] if hasattr(balance_sheet_dic['current_liabilities'], 'iloc') else None
-        long_term_debt_latest = balance_sheet_dic['long_term_debt'].iloc[-1] if hasattr(balance_sheet_dic['long_term_debt'], 'iloc') else 0
+        revenue = income_dic['revenue_latest']
+        current_assets_latest = latest_value(balance_sheet_dic['current_assets'])
+        current_liabilities_latest = latest_value(balance_sheet_dic['current_liabilities'])
+        long_term_debt_latest = latest_value(balance_sheet_dic['long_term_debt'])
 
         net_income_series = pd.Series()
         if 'net_income_df' in net_income_dic and isinstance(net_income_dic['net_income_df'], pd.Series):
@@ -410,27 +410,21 @@ def run_single_analysis(
         )
         graham_score = graham_criteria.score
 
-        pe_ratio = current_price / eps if eps > 0 else None
-        pb_ratio = current_price / book_value_per_share if book_value_per_share > 0 else None
+        pe_ratio = mos_dollar(current_price, eps)
+        pb_ratio = mos_dollar(current_price, book_value_per_share)
 
         # Buffett/Munger Metrics
         # None when the equity row was absent (Phase 1.1) — calculate_roe /
         # calculate_debt_to_equity return None for None-or-<=0 equity (Phase 1.3),
         # so a missing/negative-equity company reads "unknown", not ROE 0.0 / D-E inf.
-        stockholders_equity = balance_sheet_dic['stockholders_equity'].iloc[-1] if hasattr(balance_sheet_dic['stockholders_equity'], 'iloc') else None
-        net_income_latest = income_dic.get('net_income_latest', net_income_dic['net_income_average'])
-
+        stockholders_equity = latest_value(balance_sheet_dic['stockholders_equity'])
+        net_income_latest = income_dic['net_income_latest']
         roe = calculate_roe(net_income_latest, stockholders_equity)
-
-        invested_capital = invested_capital_dic.get('invested_capital_latest', 0)
-        ebit = income_dic.get('ebit_latest', 0)
-        tax_rate = 0.25
-        nopat = ebit * (1 - tax_rate)
-        roic = calculate_roic(nopat, invested_capital) if invested_capital > 0 else 0
-
-        # None when the total-debt row was absent (Phase 1.1). calculate_debt_to_equity
-        # returns None for a None debt input; legacy consumers (lynch/magic) coalesce to 0.
-        total_debt_latest = balance_sheet_dic['total_debt'].iloc[-1] if hasattr(balance_sheet_dic['total_debt'], 'iloc') else None
+        invested_capital = invested_capital_dic['invested_capital_latest']
+        ebit = income_dic['ebit_latest']
+        roic = (calculate_roic(ebit * 0.75, invested_capital)
+                if ebit is not None and invested_capital is not None else None)
+        total_debt_latest = latest_value(balance_sheet_dic['total_debt'])
         # None (not 0) when absent: a missing interest expense is unknown, not
         # "no debt" — defaulting to 0 falsely awarded max interest-coverage points.
         interest_expense = income_dic.get('interest_expense_latest', None)
@@ -449,33 +443,52 @@ def run_single_analysis(
         _ni_avg = net_income_dic.get('net_income_average', 0)
         _buyback_avg = stock_buybacks_dic.get('buyback_average', 0)
         negative_equity_from_buybacks = bool(
-            stockholders_equity is not None and stockholders_equity < 0
+            income_known and stockholders_equity is not None and stockholders_equity < 0
             and _ni_avg is not None and _ni_avg > 0
             and _buyback_avg is not None and _buyback_avg > 0
         )
         equity_note = 'negative equity from buybacks' if negative_equity_from_buybacks else None
 
-        owner_earnings_latest = owners_earnings_dic.get('owners_earnings_latest', 0)
-        owner_earnings_per_share = owner_earnings_latest / shares_outstanding if shares_outstanding > 0 else 0
-        owner_earnings_yield = owner_earnings_latest / stock_cap if stock_cap > 0 else 0
+        owner_earnings_latest = owners_earnings_dic['owners_earnings_latest']
+        owner_earnings_per_share = per_share(owner_earnings_latest)
+        owner_earnings_yield = (owner_earnings_latest / stock_cap
+                                if owner_earnings_latest is not None and stock_cap > 0 else None)
+
+        # Store missing inputs separately from genuine zero or negative valuations.
+        dropped_methods = {}
+        for method, fields in {
+            'Quality-Adjusted Book Value': ('total_assets', 'total_liabilities'),
+            'DCF': ('operating_cash_flow', 'capex'),
+            # Debt also affects ROIC persistence. Losing a weak year can
+            # otherwise raise the value of the remaining methods.
+            'Magic Formula earnings yield': ('total_debt', 'ebit'),
+            'Owner Earnings (Buffett)': ('cash_flow_net_income', 'depreciation', 'capex'),
+        }.items():
+            missing = [field for field in fields if field in missing_critical_rows]
+            if missing:
+                dropped_methods[method] = missing
+        if not income_known:
+            dropped_methods['Income DCF and PAD'] = ['net_income']
+        if eps is None:
+            dropped_methods['Quality-Adjusted P/E'] = ['eps', 'net_income']
 
         # Lynch Metrics
         # Keep earnings_growth as-is (0 stays 0). Imputing a phantom 5% growth
         # for data-poor stocks doubles fair value in the owner-earnings perpetuity.
         # Use the SIGNED growth rate (not abs()) so a declining-earnings company
         # reaches the declining-earnings path instead of reading as "growing".
-        earnings_growth = net_income_dic.get('net_income_average_growth', 0)
+        earnings_growth = net_income_dic.get('net_income_average_growth', 0) if income_known else 0
 
-        cash_on_hand = balance_sheet_dic.get('cash_onhand', 0)
+        liquid_assets = latest_value(balance_sheet_dic['cash_and_investments'])
 
         lynch_metrics = get_lynch_metrics(
             current_price=current_price,
             eps=eps,
             earnings_growth_rate=earnings_growth,
-            cash=cash_on_hand,
-            total_debt=total_debt_latest if total_debt_latest is not None else 0,
+            cash=liquid_assets,
+            total_debt=total_debt_latest,
             shares_outstanding=shares_outstanding,
-            inventory=balance_sheet_dic['inventory'].iloc[-1] if hasattr(balance_sheet_dic['inventory'], 'iloc') else 0,
+            inventory=latest_value(balance_sheet_dic['inventory']),
             revenue=revenue,
             dividend_yield=0
         )
@@ -484,18 +497,16 @@ def run_single_analysis(
         net_cash_per_share = lynch_metrics.get('net_cash_per_share', 0)
 
         # Greenblatt Magic Formula
-        net_ppe = balance_sheet_dic['net_ppe'].iloc[-1] if hasattr(balance_sheet_dic['net_ppe'], 'iloc') else 0
+        net_ppe = latest_value(balance_sheet_dic['net_ppe'])
 
         magic_formula = calculate_magic_formula_metrics(
             ticker=ticker,
             ebit=ebit,
             market_cap=stock_cap,
-            # None (missing critical row) → 0 so magic-formula capital/yield
-            # degrade honestly rather than crash on a None arithmetic operand.
-            total_debt=total_debt_latest if total_debt_latest is not None else 0,
-            cash=cash_on_hand,
-            current_assets=current_assets_latest if current_assets_latest is not None else 0,
-            current_liabilities=current_liabilities_latest if current_liabilities_latest is not None else 0,
+            total_debt=total_debt_latest,
+            cash=liquid_assets,
+            current_assets=current_assets_latest,
+            current_liabilities=current_liabilities_latest,
             net_ppe=net_ppe
         )
         earnings_yield = magic_formula.earnings_yield
@@ -514,7 +525,7 @@ def run_single_analysis(
             dividends_series=dividends_series,
             roe=roe
         )
-        sales_cagr = fisher_metrics.sales_cagr
+        sales_cagr = fisher_metrics.sales_cagr if revenue is not None else None
         margin_trend = fisher_metrics.margin_trend
         margin_trend_score = fisher_metrics.margin_trend_score
         growth_quality_score = fisher_metrics.growth_quality_score
@@ -653,12 +664,13 @@ def run_single_analysis(
             # Critical metrics for earnings power check in verdict determination
             'earnings_equity': earnings_equity,
             'market_cap': stock_cap,
-            'net_income': net_income_dic.get('net_income_average', 0),
+            'net_income': net_income_dic.get('net_income_average', 0) if income_known else None,
             # History metadata — how much data backs the analysis
             'years_of_history': max_years,
             'data_source': data_source,
             # Missing critical financial rows (Phase 1.1) — honest audit trail.
             'missing_critical_rows': missing_critical_rows,
+            'dropped_methods': dropped_methods,
             'income_years': income_years,
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
@@ -741,8 +753,8 @@ def run_single_analysis(
             })
 
         all_metrics['historical_earnings'] = historical_earnings
-        all_metrics['pad_projections'] = pad_projections
-        all_metrics['dcf_projections'] = dcf_projections
+        all_metrics['pad_projections'] = pad_projections if income_known else []
+        all_metrics['dcf_projections'] = dcf_projections if income_known else []
 
         # ===== SHAREHOLDER RETURNS: Dividends & Share Capital =====
         # Historical dividends paid (positive = cash returned to shareholders)
@@ -804,7 +816,7 @@ def run_single_analysis(
                     break
         all_metrics['historical_shares_outstanding'] = historical_shares
         all_metrics['net_income_average'] = float(net_income_avg) if not pd.isna(net_income_avg) else 0
-        all_metrics['net_income_growth_rate'] = float(growth_rate) if not pd.isna(growth_rate) else 0
+        all_metrics['net_income_growth_rate'] = float(growth_rate) if income_known and pd.notna(growth_rate) else None
 
         # Earnings classification and projection quality
         earnings_cls = net_income_dic.get('earnings_classification', {})
@@ -813,7 +825,7 @@ def run_single_analysis(
         all_metrics['earnings_has_negative_years'] = earnings_cls.get('has_negative_years', False)
         all_metrics['earnings_negative_year_count'] = earnings_cls.get('negative_year_count', 0)
         all_metrics['projection_r_squared'] = net_income_dic.get('r_squared')
-        all_metrics['projection_method'] = net_income_dic.get('projection_method', 'flat')
+        all_metrics['projection_method'] = net_income_dic.get('projection_method', 'flat') if income_known else None
 
         # ===== SCUTTLEBUTT / COMPETITIVE ADVANTAGE (when computed) =====
         if scuttlebutt is not None:
@@ -826,8 +838,8 @@ def run_single_analysis(
             all_metrics['insider_held'] = scuttlebutt_info.get('insider_held')
             all_metrics['institutional_held'] = scuttlebutt_info.get('institutional_held')
             all_metrics['revenue_per_employee'] = (
-                income_dic.get('revenue_latest', 0) / scuttlebutt_info['employee_count']
-                if scuttlebutt_info.get('employee_count') and scuttlebutt_info['employee_count'] > 0
+                revenue / scuttlebutt_info['employee_count']
+                if revenue is not None and scuttlebutt_info.get('employee_count') and scuttlebutt_info['employee_count'] > 0
                 else None
             )
 
@@ -856,7 +868,9 @@ def run_single_analysis(
                 'total_liabilities': series_to_yearly(balance_sheet_dic.get('total_liabilities', pd.Series())),
                 'stockholders_equity': series_to_yearly(balance_sheet_dic.get('stockholders_equity', pd.Series())),
                 'total_debt': series_to_yearly(balance_sheet_dic.get('total_debt', pd.Series())),
-                'cash_on_hand': float(balance_sheet_dic.get('cash_onhand', 0)) if not pd.isna(balance_sheet_dic.get('cash_onhand', 0)) else 0,
+                'latest_year': int(str(balance_sheet.columns[-1])[:4]),
+                'cash_on_hand': balance_sheet_dic['cash_onhand'],
+                'cash_and_investments': series_to_yearly(balance_sheet_dic['cash_and_investments']),
                 # QC 1.7: per-year cash. The historic enterprise-value band needs cash
                 # as a SERIES — EV is a sum, and reusing today's cash for every past
                 # year is silently wrong precisely when cash is moving (the capitulation
@@ -870,6 +884,7 @@ def run_single_analysis(
                 'current_ratio': float(current_assets_latest / current_liabilities_latest) if (current_assets_latest is not None and current_liabilities_latest is not None and current_liabilities_latest > 0) else None,
             },
             'income_statement': {
+                'latest_year': int(str(income_statement.columns[-1])[:4]),
                 'revenue': series_to_yearly(income_dic.get('revenue', pd.Series())),
                 'gross_profit': series_to_yearly(income_dic.get('gross_profit', pd.Series())),
                 'ebit': series_to_yearly(income_dic.get('ebit', pd.Series())),
@@ -883,6 +898,7 @@ def run_single_analysis(
                 'ebitda': series_to_yearly(income_dic.get('ebitda', pd.Series())),
             },
             'cash_flow': {
+                'latest_year': int(str(cash_flow.columns[-1])[:4]),
                 'operating_cash_flow': series_to_yearly(cf_dic.get('operating_cash_flow', pd.Series())),
                 'capex': series_to_yearly(cf_dic.get('capex', pd.Series())),
                 'free_cash_flow': series_to_yearly(cf_dic.get('free_cash_flow', pd.Series())),
@@ -892,7 +908,7 @@ def run_single_analysis(
                 'net_income': series_to_yearly(owners_earnings_dic.get('net_income', pd.Series())),
                 'depreciation': series_to_yearly(owners_earnings_dic.get('depreciation', pd.Series())),
                 'capex': series_to_yearly(owners_earnings_dic.get('capex', pd.Series())),
-                'avg_capex': float(owners_earnings_dic.get('avg_capex', 0)),
+                'avg_capex': owners_earnings_dic['avg_capex'],
                 'owners_earnings': series_to_yearly(owners_earnings_dic.get('owners_earnings', pd.Series())),
                 'formula': 'Net Income + Depreciation - Average CapEx',
             },
@@ -1018,8 +1034,8 @@ def run_single_analysis(
         # are retained under *_Total. NOTE: save_analysis_result() does NOT read
         # these value keys, so this is display/profile-only — weekly DB rows are
         # unaffected either way.
-        pad_per_share = pad_value / shares_outstanding if shares_outstanding > 0 else 0
-        dcf_per_share = dcf_value / shares_outstanding if shares_outstanding > 0 else 0
+        pad_per_share = per_share(pad_value)
+        dcf_per_share = per_share(dcf_value)
         pad_dividend_per_share = pad_dividend_valuation / shares_outstanding if shares_outstanding > 0 else 0
 
         # Cap size: prefer supplied metadata, otherwise derive from USD market cap.

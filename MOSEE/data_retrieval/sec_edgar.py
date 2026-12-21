@@ -214,18 +214,10 @@ _BALANCE_SHEET_FIELDS = {
         "StockholdersEquity",
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
     ],
-    "Total Debt": [
-        "LongTermDebtAndCapitalLeaseObligations",
-        "LongTermDebt",
-    ],
-    "Long Term Debt": [
-        "LongTermDebtNoncurrent",
-        "LongTermDebt",
-    ],
-    "Current Debt": [
-        "ShortTermBorrowings",
-        "LongTermDebtCurrent",
-    ],
+    # Neither long-term debt (including its current portion) nor one
+    # short-term borrowing category establishes total debt.
+    "Long Term Debt": ["LongTermDebtNoncurrent"],
+    "Current Debt": ["DebtCurrent"],
     "Inventory": [
         "InventoryNet",
         "InventoryFinishedGoodsAndWorkInProcess",

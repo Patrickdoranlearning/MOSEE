@@ -21,8 +21,8 @@ from dataclasses import dataclass
 class MagicFormulaResult:
     """Results of Magic Formula calculation for a single stock."""
     ticker: str
-    earnings_yield: float
-    return_on_capital: float
+    earnings_yield: Optional[float]
+    return_on_capital: Optional[float]
     earnings_yield_rank: Optional[int] = None
     return_on_capital_rank: Optional[int] = None
     combined_rank: Optional[int] = None
@@ -30,8 +30,8 @@ class MagicFormulaResult:
     def to_dict(self) -> Dict[str, Any]:
         return {
             "ticker": self.ticker,
-            "earnings_yield": round(self.earnings_yield, 4) if self.earnings_yield else None,
-            "return_on_capital": round(self.return_on_capital, 4) if self.return_on_capital else None,
+            "earnings_yield": round(self.earnings_yield, 4) if self.earnings_yield is not None else None,
+            "return_on_capital": round(self.return_on_capital, 4) if self.return_on_capital is not None else None,
             "earnings_yield_rank": self.earnings_yield_rank,
             "return_on_capital_rank": self.return_on_capital_rank,
             "combined_rank": self.combined_rank
@@ -40,11 +40,11 @@ class MagicFormulaResult:
 
 def calculate_enterprise_value(
     market_cap: float,
-    total_debt: float,
-    cash: float,
+    total_debt: Optional[float],
+    cash: Optional[float],
     preferred_stock: float = 0,
     minority_interest: float = 0
-) -> float:
+) -> Optional[float]:
     """
     Calculate Enterprise Value.
     
@@ -60,10 +60,12 @@ def calculate_enterprise_value(
     Returns:
         Enterprise Value
     """
+    if pd.isna(total_debt) or pd.isna(cash):
+        return None
     return market_cap + total_debt + preferred_stock + minority_interest - cash
 
 
-def calculate_earnings_yield(ebit: float, enterprise_value: float) -> float:
+def calculate_earnings_yield(ebit: Optional[float], enterprise_value: Optional[float]) -> Optional[float]:
     """
     Calculate Earnings Yield for Magic Formula.
     
@@ -82,16 +84,18 @@ def calculate_earnings_yield(ebit: float, enterprise_value: float) -> float:
     Returns:
         Earnings Yield as decimal (0.10 = 10%)
     """
+    if pd.isna(ebit) or pd.isna(enterprise_value):
+        return None
     if enterprise_value <= 0:
         return 0.0
     return ebit / enterprise_value
 
 
 def calculate_return_on_capital(
-    ebit: float,
-    net_working_capital: float,
-    net_fixed_assets: float
-) -> float:
+    ebit: Optional[float],
+    net_working_capital: Optional[float],
+    net_fixed_assets: Optional[float]
+) -> Optional[float]:
     """
     Calculate Return on Capital for Magic Formula.
     
@@ -111,6 +115,8 @@ def calculate_return_on_capital(
     Returns:
         Return on Capital as decimal (0.20 = 20%)
     """
+    if any(pd.isna(v) for v in (ebit, net_working_capital, net_fixed_assets)):
+        return None
     tangible_capital = net_working_capital + net_fixed_assets
     # Guard against near-zero or negative tangible capital (common in banks, insurance,
     # or companies with large negative working capital). Cap ROC to prevent distortions.
@@ -127,13 +133,13 @@ def calculate_return_on_capital(
 
 def calculate_magic_formula_metrics(
     ticker: str,
-    ebit: float,
+    ebit: Optional[float],
     market_cap: float,
-    total_debt: float,
-    cash: float,
-    current_assets: float,
-    current_liabilities: float,
-    net_ppe: float
+    total_debt: Optional[float],
+    cash: Optional[float],
+    current_assets: Optional[float],
+    current_liabilities: Optional[float],
+    net_ppe: Optional[float]
 ) -> MagicFormulaResult:
     """
     Calculate Magic Formula metrics for a single stock.
@@ -155,12 +161,12 @@ def calculate_magic_formula_metrics(
     ev = calculate_enterprise_value(market_cap, total_debt, cash)
     
     # Calculate Net Working Capital
-    net_wc = current_assets - current_liabilities
+    net_wc = current_assets - current_liabilities if None not in (current_assets, current_liabilities) else None
     
     # Calculate metrics
     earnings_yield = calculate_earnings_yield(ebit, ev)
     return_on_capital = calculate_return_on_capital(ebit, net_wc, net_ppe)
-    
+
     return MagicFormulaResult(
         ticker=ticker,
         earnings_yield=earnings_yield,
@@ -188,8 +194,8 @@ def rank_by_magic_formula(results: List[MagicFormulaResult]) -> List[MagicFormul
         return results
     
     # Filter out invalid results
-    valid_results = [r for r in results if r.earnings_yield > 0 and r.return_on_capital > 0]
-    invalid_results = [r for r in results if r.earnings_yield <= 0 or r.return_on_capital <= 0]
+    valid_results = [r for r in results if (r.earnings_yield or 0) > 0 and (r.return_on_capital or 0) > 0]
+    invalid_results = [r for r in results if (r.earnings_yield or 0) <= 0 or (r.return_on_capital or 0) <= 0]
     
     if not valid_results:
         return results
@@ -284,6 +290,8 @@ def get_magic_formula_interpretation(
     Returns:
         Dictionary with interpretations
     """
+    if earnings_yield is None or return_on_capital is None:
+        return {"overall": "Insufficient data for Magic Formula"}
     interpretation = {}
     
     # Earnings Yield interpretation

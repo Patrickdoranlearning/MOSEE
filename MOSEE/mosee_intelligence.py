@@ -269,9 +269,9 @@ def _create_buffett_lens(metrics: Dict[str, Any], quality_score: float) -> Inves
     # roe / debt_to_equity are None when equity <= 0/unknown (Phase 1.3) — score
     # 0 points, never a fabricated good/bad value.
     roe = metrics.get('roe')
-    roic = metrics.get('roic', 0)
+    roic = metrics.get('roic') or 0
     debt_to_equity = metrics.get('debt_to_equity')
-    owner_earnings_yield = metrics.get('owner_earnings_yield', 0)
+    owner_earnings_yield = metrics.get('owner_earnings_yield') or 0
     # None = interest coverage unknown (no reported interest expense). Treat as
     # 0 points — never award max coverage points for missing data.
     interest_coverage = metrics.get('interest_coverage')
@@ -365,7 +365,7 @@ def _create_buffett_lens(metrics: Dict[str, Any], quality_score: float) -> Inves
 
     # Honest ROE/ROIC display strings (ROE may be unknown).
     roe_str = f"{roe:.1%}" if roe is not None else ("n/a (negative equity from buybacks)" if neg_equity_from_buybacks else "n/a (negative/unknown equity)")
-    roic_str = f"{roic:.1%}"
+    roic_str = f"{roic:.1%}" if metrics.get("roic") is not None else "unknown"
 
     # Determine verdict and grade based on Buffett quality points
     if buffett_quality_points >= 75:
@@ -469,6 +469,10 @@ def _create_fisher_lens(metrics: Dict[str, Any]) -> InvestmentLens:
     
     score = growth_quality
     
+    if sales_cagr is None:
+        return InvestmentLens(philosopher="Fisher", score=0, grade="N/A",
+                              key_metric="Sales CAGR unavailable", verdict="Unknown growth",
+                              insight="Current revenue unavailable")
     if sales_cagr >= 0.15 and margin_trend == "Improving":
         verdict = "Excellent Growth"
         grade = "A"
@@ -507,7 +511,8 @@ def _determine_verdict(
     required_mos: float = 0.70,
     is_unmodeled_financial: bool = False,
     industry: str = None,
-    num_valuation_methods: int = None
+    num_valuation_methods: int = None,
+    dropped_methods: Optional[Dict[str, List[str]]] = None,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -550,6 +555,14 @@ def _determine_verdict(
         "min_valuation_methods": MIN_VALUATION_METHODS,
     }
 
+    if dropped_methods:
+        thresholds["missing_input_cap"] = InvestmentVerdict.WATCHLIST.value
+        reasons = "; ".join(f"{method} missing {', '.join(fields)}"
+                            for method, fields in dropped_methods.items())
+        gates.append({"gate": "Missing valuation inputs", "passed": False,
+                      "detail": f"{reasons}. BUY side capped at WATCHLIST.",
+                      "dropped_methods": dropped_methods})
+
     def _finalize(verdict, summary):
         """
         Phase 1.7 method-coverage cap: a directional verdict needs at least
@@ -591,6 +604,10 @@ def _determine_verdict(
                 if num_valuation_methods is not None else "valuation method count unavailable"
             )
             gates.append({"gate": "Valuation Method Coverage", "passed": True, "detail": detail})
+        if dropped_methods and v in (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY,
+                                     InvestmentVerdict.ACCUMULATE):
+            v = InvestmentVerdict.WATCHLIST
+            summary = f"WATCHLIST: {reasons}."
         rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
         return v, rationale
 
@@ -937,6 +954,7 @@ def generate_mosee_intelligence(
         is_unmodeled_financial=bool(metrics.get('is_unmodeled_financial')),
         industry=metrics.get('industry'),
         num_valuation_methods=len(valuation.individual_ranges),
+        dropped_methods=metrics.get('dropped_methods'),
     )
     
     # Generate recommendation text
@@ -970,7 +988,7 @@ def generate_mosee_intelligence(
     _roe = metrics.get('roe')
     if _roe is not None and _roe >= 0.15:
         strengths.append(f"Strong ROE of {_roe:.1%}")
-    if metrics.get('roic', 0) >= 0.12:
+    if (metrics.get('roic') or 0) >= 0.12:
         strengths.append(f"Excellent ROIC of {metrics['roic']:.1%}")
     if has_mos:
         strengths.append(f"Trading with margin of safety ({mos_ratio:.0%} of conservative value)")

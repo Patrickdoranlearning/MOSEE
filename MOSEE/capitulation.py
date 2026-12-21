@@ -354,7 +354,8 @@ def historic_multiple_band(price_history_monthly,
     net_income = {y: v / rate for y, v in _yearly_map(inc.get("net_income")).items()}
     ebit = {y: v / rate for y, v in _yearly_map(inc.get("ebit")).items()}
     debt = {y: v / rate for y, v in _yearly_map(bs.get("total_debt")).items()}
-    cash = {y: v / rate for y, v in _yearly_map(bs.get("cash_and_equivalents")).items()}
+    liquid = bs.get("cash_and_investments", bs.get("cash_and_equivalents"))
+    cash = {y: v / rate for y, v in _yearly_map(liquid).items()}
     # Share counts are NOT divided by the rate. They are counts, not amounts of
     # money, and convert_dataframe_to_usd exempts them from FX multiplication
     # (_NON_MONETARY_ROWS), so they already arrive as reported. Dividing them here

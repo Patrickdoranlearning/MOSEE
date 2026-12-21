@@ -36,7 +36,7 @@ class GrahamCriteriaResult:
         }
 
 
-def calculate_graham_number(eps: float, book_value_per_share: float) -> float:
+def calculate_graham_number(eps: Optional[float], book_value_per_share: Optional[float]) -> Optional[float]:
     """
     Calculate Graham Number - the maximum price a defensive investor should pay.
     
@@ -56,6 +56,8 @@ def calculate_graham_number(eps: float, book_value_per_share: float) -> float:
     Returns:
         Graham Number (maximum fair price per share)
     """
+    if pd.isna(eps) or pd.isna(book_value_per_share):
+        return None
     if eps <= 0 or book_value_per_share <= 0:
         return 0.0
     
@@ -111,7 +113,10 @@ def calculate_graham_defensive_criteria(
     details = {}
     
     # 1. Adequate Size
-    if revenue >= revenue_threshold:
+    if revenue is None:
+        criteria_failed.append("adequate_size")
+        details["adequate_size"] = "Revenue unavailable"
+    elif revenue >= revenue_threshold:
         criteria_passed.append("adequate_size")
         details["adequate_size"] = f"Revenue ${revenue/1e9:.1f}B >= ${revenue_threshold/1e9:.1f}B threshold"
     else:
@@ -180,7 +185,7 @@ def calculate_graham_defensive_criteria(
     else:
         details["eps_growth_source"] = "estimated"
 
-    if actual_eps_10yr_ago > 0 and eps_current > 0:
+    if actual_eps_10yr_ago > 0 and eps_current is not None and eps_current > 0:
         eps_growth = (eps_current - actual_eps_10yr_ago) / actual_eps_10yr_ago
         details["eps_growth_pct"] = round(eps_growth * 100, 1)
         if eps_growth >= 0.33:  # 33% total growth
@@ -194,7 +199,7 @@ def calculate_graham_defensive_criteria(
         details["earnings_growth"] = "Cannot calculate EPS growth"
     
     # 6. Moderate P/E (<= 15)
-    pe_ratio = current_price / eps_current if eps_current > 0 else float('inf')
+    pe_ratio = current_price / eps_current if eps_current is not None and eps_current > 0 else float('inf')
     details["pe_ratio"] = round(pe_ratio, 2) if pe_ratio != float('inf') else None
     if pe_ratio <= 15:
         criteria_passed.append("moderate_pe")
@@ -204,7 +209,7 @@ def calculate_graham_defensive_criteria(
         details["moderate_pe"] = f"P/E {pe_ratio:.1f} > 15"
     
     # 7. Moderate P/B (<= 1.5) or P/E × P/B <= 22.5
-    pb_ratio = current_price / book_value_per_share if book_value_per_share > 0 else float('inf')
+    pb_ratio = current_price / book_value_per_share if book_value_per_share is not None and book_value_per_share > 0 else float('inf')
     pe_pb_product = pe_ratio * pb_ratio if pe_ratio != float('inf') and pb_ratio != float('inf') else float('inf')
     details["pb_ratio"] = round(pb_ratio, 2) if pb_ratio != float('inf') else None
     details["pe_pb_product"] = round(pe_pb_product, 2) if pe_pb_product != float('inf') else None
@@ -239,7 +244,7 @@ def get_graham_margin_of_safety(current_price: float, graham_number: float) -> f
     Returns:
         Margin of safety (0.5 = buying $1 for $0.50)
     """
-    if graham_number <= 0:
+    if graham_number is None or graham_number <= 0:
         return float('inf')
     return current_price / graham_number
 
@@ -428,7 +433,7 @@ def calculate_interest_coverage(ebit: float, interest_expense: Optional[float]) 
         zero-debt — returning float('inf') would falsely award max coverage
         points to data-poor companies.
     """
-    if interest_expense is None or interest_expense <= 0:
+    if pd.isna(ebit) or pd.isna(interest_expense) or interest_expense <= 0:
         return None
     return ebit / interest_expense
 
@@ -542,9 +547,9 @@ def classify_lynch_category(
 
 def calculate_net_cash_per_share(
     cash: float,
-    total_debt: float,
+    total_debt: Optional[float],
     shares_outstanding: float
-) -> float:
+) -> Optional[float]:
     """
     Calculate Net Cash Per Share.
     
@@ -563,6 +568,8 @@ def calculate_net_cash_per_share(
     """
     if shares_outstanding <= 0:
         return 0.0
+    if pd.isna(cash) or pd.isna(total_debt):
+        return None
     return (cash - total_debt) / shares_outstanding
 
 
@@ -606,7 +613,7 @@ def calculate_lynch_fair_value(
     Returns:
         Fair value per share
     """
-    if eps <= 0:
+    if eps is None or eps <= 0:
         return 0.0
 
     fair_pe = (growth_rate * 100) + (dividend_yield * 100)
@@ -623,7 +630,7 @@ def get_lynch_metrics(
     eps: float,
     earnings_growth_rate: float,
     cash: float,
-    total_debt: float,
+    total_debt: Optional[float],
     shares_outstanding: float,
     inventory: float = 0,
     revenue: float = 0,
@@ -646,7 +653,7 @@ def get_lynch_metrics(
     Returns:
         Dictionary with all Lynch metrics
     """
-    pe_ratio = current_price / eps if eps > 0 else float('inf')
+    pe_ratio = current_price / eps if eps is not None and eps > 0 else float('inf')
     
     peg = calculate_peg_ratio(pe_ratio, earnings_growth_rate)
     category = classify_lynch_category(earnings_growth_rate)
@@ -660,7 +667,7 @@ def get_lynch_metrics(
         "pe_ratio": round(pe_ratio, 2) if pe_ratio != float('inf') else None,
         "peg_ratio": round(peg, 2) if peg != float('inf') else None,
         "lynch_category": category,
-        "net_cash_per_share": round(net_cash_per_share, 2),
+        "net_cash_per_share": round(net_cash_per_share, 2) if net_cash_per_share is not None else None,
         "lynch_fair_value": round(fair_value, 2),
         "lynch_margin_of_safety": round(lynch_mos, 3) if lynch_mos != float('inf') else None,
         "earnings_growth_rate": round(earnings_growth_rate, 4)
@@ -679,7 +686,7 @@ def get_lynch_metrics(
     else:
         result["peg_interpretation"] = "Cannot calculate"
     
-    if inventory > 0 and revenue > 0:
+    if inventory is not None and inventory > 0 and revenue is not None and revenue > 0:
         result["inventory_sales_ratio"] = round(calculate_inventory_sales_ratio(inventory, revenue), 4)
     
     return result
@@ -707,6 +714,8 @@ def get_assets_light_factor(balance_sheet_dictionary, net_income_dictionary):
     if hasattr(tangible_assets, 'iloc'):
         tangible_assets = tangible_assets.iloc[-1]
     
+    if pd.isna(tangible_assets):
+        return None
     if tangible_assets == 0:
         return 0
     
@@ -747,6 +756,8 @@ def get_ROIC(owners_earnings, invested_capital):
     - ROIC float: higher is better
     """
 
+    if pd.isna(owners_earnings) or pd.isna(invested_capital) or invested_capital == 0:
+        return None
     ROIC = owners_earnings/invested_capital
 
     return ROIC

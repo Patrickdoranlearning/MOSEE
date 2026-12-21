@@ -173,22 +173,27 @@ def _build_scuttlebutt_input(metrics: Dict[str, Any], inc: Dict[str, Any]) -> Di
     rev_series = _yearly_to_series(inc.get("revenue"))
     ni_series = _yearly_to_series(inc.get("net_income"))
 
+    def latest(series):
+        if series.empty or inc.get("latest_year", series.index[-1]) != series.index[-1]:
+            return None
+        return float(series.iloc[-1])
+
     return {
         "sales_cagr": _safe_float(metrics.get("sales_cagr")),
-        "gross_margin_latest": float(gm_series.iloc[-1]) if len(gm_series) else 0.0,
+        "gross_margin_latest": latest(gm_series),
         "margin_trend_score": _safe_float(metrics.get("margin_trend_score")),
         "rd_intensity_latest": metrics.get("rd_intensity"),
         "sga_ratio_latest": metrics.get("sga_ratio"),
         # earliest SGA ratio is not carried in all_metrics — the operating-leverage
         # scorer degrades to its neutral trend component when absent (acceptable).
         "sga_ratio_earliest": None,
-        "free_cash_flow": _safe_float(metrics.get("free_cash_flow")),
-        "net_income_latest": float(ni_series.iloc[-1]) if len(ni_series) else _safe_float(metrics.get("net_income")),
+        "free_cash_flow": _safe_float(metrics.get("free_cash_flow"), None),
+        "net_income_latest": latest(ni_series),
         "debt_to_equity": metrics.get("debt_to_equity"),
         "interest_coverage": metrics.get("interest_coverage"),
         "earnings_classification": metrics.get("earnings_classification", "Unknown"),
         "earnings_cv": metrics.get("earnings_cv"),
-        "revenue_latest": float(rev_series.iloc[-1]) if len(rev_series) else 0.0,
+        "revenue_latest": latest(rev_series),
         "employee_count": metrics.get("employee_count"),
         "insider_held": metrics.get("insider_held"),
         "institutional_held": metrics.get("institutional_held"),
@@ -219,13 +224,8 @@ def _score_returns_persistence(metrics: Dict[str, Any], bs: Dict[str, Any], inc:
         persistence["roe_years_above_15pct"] = int(above)
         persistence["roe_total_years"] = int(total)
 
-    # Invested capital ≈ equity + debt; a missing debt year is treated as 0 debt
-    # (net-cash assumption) rather than dropping the year — quality low-debt names
-    # would otherwise lose all ROIC evidence.
-    ic = pd.Series(dtype=float)
-    if len(eq):
-        debt_aligned = debt.reindex(eq.index).fillna(0.0) if len(debt) else pd.Series(0.0, index=eq.index)
-        ic = eq + debt_aligned
+    # Missing debt cannot be treated as zero invested capital.
+    ic = (eq + debt).dropna()
     roic_hist = calculate_roic_history(ebit, ic, min_return=_ROIC_PERSISTENCE_THRESHOLD)
     if roic_hist.get("total_years", 0) >= 2:
         total = roic_hist["total_years"]
@@ -264,7 +264,7 @@ def _score_growth_durability(metrics: Dict[str, Any], inc: Dict[str, Any]) -> Bu
     ni_series = _yearly_to_series(inc.get("net_income"))
     shares_series = _yearly_to_series(metrics.get("historical_shares_outstanding"))
 
-    if len(rev_series) < 2:
+    if len(rev_series) < 2 or inc.get("latest_year", rev_series.index[-1]) != rev_series.index[-1]:
         return BusinessQualityDimension(
             name="Growth Durability",
             score=50.0,
@@ -415,7 +415,7 @@ def calculate_business_quality_score(metrics: Dict[str, Any]) -> BusinessQuality
                 "negative equity — debt burden unknown", "debt data unavailable"
             )
     stewardship_has_data = (
-        sb_input.get("free_cash_flow") not in (None, 0)
+        sb_input.get("free_cash_flow") is not None
         or sb_input.get("debt_to_equity") is not None
         or sb_input.get("interest_coverage") is not None
         or sb_input.get("net_income_latest") not in (None, 0)

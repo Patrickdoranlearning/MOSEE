@@ -461,7 +461,7 @@ def _get_row_safe(df, possible_names, default=0):
     row = None
     for name in possible_names:
         if name in df.index:
-            candidate = df.loc[name]
+            candidate = df.loc[name].replace([np.inf, -np.inf], np.nan)
             row = candidate if row is None else row.fillna(candidate)
     if row is not None:
         return row
@@ -473,6 +473,13 @@ def _get_row_safe(df, possible_names, default=0):
         return None
     print(f"    Warning: '{primary_name}' not found in financial data (tried {len(possible_names)} variants), using default={default}")
     return pd.Series(default, index=df.columns)
+
+
+def latest_value(series):
+    """Return only the current cell. Older observations remain usable as history."""
+    if series is None or series.empty or pd.isna(series.iloc[-1]):
+        return None
+    return series.iloc[-1]
 
 
 def balance_sheet_data_dic(balance_sheet_statements):
@@ -496,18 +503,23 @@ def balance_sheet_data_dic(balance_sheet_statements):
 
     def _crit(names, label):
         row = _get_row_safe(balance_sheet_statements, names, default=None)
-        if row is None:
+        if latest_value(row) is None:
             missing_critical_rows.append(label)
         return row
 
     # yfinance field names (may vary, so we try alternatives)
-    cash_df = _get_row_safe(balance_sheet_statements, [
-        'Cash And Cash Equivalents',
+    cash_df = _get_row_safe(balance_sheet_statements, ['Cash And Cash Equivalents', 'Cash'], None)
+    investments = _get_row_safe(balance_sheet_statements, [
+        'Other Short Term Investments', 'Short Term Investments'], None)
+    liquid = _get_row_safe(balance_sheet_statements, [
         'Cash And Cash Equivalents And Short Term Investments',
-        'Cash Cash Equivalents And Short Term Investments',
-        'Cash'
-    ])
-    cash_onhand = cash_df.iloc[-1] if len(cash_df) > 0 else 0
+        'Cash Cash Equivalents And Short Term Investments'], None)
+    if cash_df is not None:
+        components = cash_df if investments is None else cash_df + investments.fillna(0)
+        liquid = components if liquid is None else liquid.fillna(components)
+    if cash_df is None:
+        cash_df = liquid
+    cash_onhand = latest_value(cash_df)
 
     # CRITICAL rows — None when absent (recorded above). current_assets /
     # current_liabilities / total_debt / stockholders_equity stay None so the
@@ -522,43 +534,27 @@ def balance_sheet_data_dic(balance_sheet_statements):
         'Goodwill'
     ])
 
-    # CRITICAL. total_assets / total_liabilities feed book_value (a valuation
-    # leg) which does an unconditional Series subtraction, so store a zero-Series
-    # for those two when absent (book value degrades to 0 → drops from the
-    # composite as invalid — the honest, never-inflating direction) while still
-    # recording the missing row for the confidence deduction.
     total_assets = _crit(['Total Assets'], 'total_assets')
     total_liabilities = _crit([
-        'Total Liabilities Net Minority Interest',
-        'Total Liabilities',
-        'Total Liabilities And Stockholders Equity'
+        'Total Liabilities Net Minority Interest', 'Total Liabilities'
     ], 'total_liabilities')
-    _zero_index = balance_sheet_statements.columns
-    total_assets_series = total_assets if total_assets is not None else pd.Series(0, index=_zero_index)
-    total_liabilities_series = total_liabilities if total_liabilities is not None else pd.Series(0, index=_zero_index)
-
-    tangible_assets = total_assets_series - intangible_assets
-    net_assets = total_assets_series - total_liabilities_series
+    if total_assets is None:
+        total_assets = pd.Series(np.nan, index=balance_sheet_statements.columns)
+    tangible_assets = total_assets - intangible_assets
+    net_assets = total_assets - total_liabilities if total_liabilities is not None else None
 
     # Additional fields for investment book metrics (Graham, Buffett, Lynch, Greenblatt)
 
-    # Debt metrics (Graham, Buffett)
-    total_debt = _crit([
-        'Total Debt',
-        'Long Term Debt And Capital Lease Obligation',
-        'Long Term Debt'
-    ], 'total_debt')
-
     long_term_debt = _get_row_safe(balance_sheet_statements, [
-        'Long Term Debt',
-        'Long Term Debt And Capital Lease Obligation'
-    ])
-
+        'Long Term Debt', 'Long Term Debt And Capital Lease Obligation'], None)
     short_term_debt = _get_row_safe(balance_sheet_statements, [
-        'Current Debt',
-        'Current Debt And Capital Lease Obligation',
-        'Short Term Debt'
-    ])
+        'Current Debt', 'Current Debt And Capital Lease Obligation', 'Short Term Debt'], None)
+    total_debt = _get_row_safe(balance_sheet_statements, ['Total Debt'], None)
+    # Only a complete current/non-current split can replace an absent total.
+    if total_debt is None and long_term_debt is not None and short_term_debt is not None:
+        total_debt = long_term_debt + short_term_debt
+    if latest_value(total_debt) is None:
+        missing_critical_rows.append('total_debt')
 
     # Stockholders equity (Graham, Buffett - for ROE) — CRITICAL
     stockholders_equity = _crit([
@@ -596,16 +592,15 @@ def balance_sheet_data_dic(balance_sheet_statements):
     )
 
     balance_sheet['cash_df'] = cash_df
+    balance_sheet['cash_and_investments'] = liquid
     balance_sheet['cash_onhand'] = cash_onhand
     # current_assets / current_liabilities / total_debt / stockholders_equity
     # are stored as None when absent so the metric scalars propagate "unknown".
     balance_sheet['current_assets'] = current_assets
     balance_sheet['current_liabilities'] = current_liabilities
     balance_sheet['intangible_assets'] = intangible_assets
-    # total_assets / total_liabilities stored as zero-coalesced Series so the
-    # book_value leg (unconditional Series subtraction) stays crash-safe.
-    balance_sheet['total_assets'] = total_assets_series
-    balance_sheet['total_liabilities'] = total_liabilities_series
+    balance_sheet['total_assets'] = total_assets
+    balance_sheet['total_liabilities'] = total_liabilities
     balance_sheet['tangible_assets'] = tangible_assets
     balance_sheet['net_assets'] = net_assets
 
@@ -641,19 +636,15 @@ def income_statement_data_dic(income_statement):
     """
     income_data = {}
 
-    # Missing-critical-row honesty (Phase 1.1). revenue / ebit / net_income are
-    # CRITICAL: fetched with default=None to detect a genuinely-absent row, then
-    # coalesced to a zero-Series for the (wide) income/valuation machinery. A
-    # zero-Series degrades earnings/valuation DOWNWARD (the honest, never-
-    # inflating direction) while missing_critical_rows carries the honest signal
-    # into the confidence deduction (1.2).
+    # Preserve historical cells but never use a prior year as the latest.
     missing_critical_rows = []
 
     def _crit(names, label):
         row = _get_row_safe(income_statement, names, default=None)
-        if row is None:
+        if latest_value(row) is None:
             missing_critical_rows.append(label)
-            return pd.Series(0, index=income_statement.columns)
+            if row is None:
+                return pd.Series(np.nan, index=income_statement.columns)
         return row
 
     # Revenue / Sales (Fisher)
@@ -681,7 +672,7 @@ def income_statement_data_dic(income_statement):
     interest_expense = _get_row_safe(income_statement, [
         'Interest Expense',
         'Interest Expense Non Operating'
-    ])
+    ], None)
     # Interest expense is typically negative, make it positive for ratio calculation
     if isinstance(interest_expense, pd.Series):
         interest_expense = interest_expense.abs()
@@ -721,7 +712,7 @@ def income_statement_data_dic(income_statement):
     ebitda = _get_row_safe(income_statement, [
         'EBITDA',
         'Normalized EBITDA',
-    ])
+    ], None)
     
     # Calculate margins
     gross_margin = gross_profit / revenue if isinstance(revenue, pd.Series) and (revenue != 0).any() else pd.Series(0, index=revenue.index if hasattr(revenue, 'index') else [])
@@ -764,11 +755,8 @@ def income_statement_data_dic(income_statement):
     income_data['sga_ratio'] = sga_ratio
     
     # Get latest values for convenience
-    income_data['revenue_latest'] = revenue.iloc[-1] if isinstance(revenue, pd.Series) and len(revenue) > 0 else 0
-    income_data['ebit_latest'] = ebit.iloc[-1] if isinstance(ebit, pd.Series) and len(ebit) > 0 else 0
-    income_data['net_income_latest'] = net_income.iloc[-1] if isinstance(net_income, pd.Series) and len(net_income) > 0 else 0
-    income_data['interest_expense_latest'] = interest_expense.iloc[-1] if isinstance(interest_expense, pd.Series) and len(interest_expense) > 0 else 0
-    income_data['eps_latest'] = eps.iloc[-1] if isinstance(eps, pd.Series) and len(eps) > 0 else None
+    for field in ('revenue', 'ebit', 'net_income', 'interest_expense', 'eps'):
+        income_data[field + '_latest'] = latest_value(income_data[field])
     income_data['missing_critical_rows'] = missing_critical_rows
 
     return income_data
@@ -787,48 +775,24 @@ def cash_flow_data_dic(cash_flow_statement):
     Returns:
         Dictionary with cash flow metrics
     """
-    cash_flow_data = {}
-    
-    # Depreciation & Amortization (Buffett - Owner Earnings)
     depreciation = _get_row_safe(cash_flow_statement, [
-        'Depreciation And Amortization',
-        'Depreciation',
-        'Depreciation Amortization Depletion'
-    ])
-    
-    # Capital Expenditures (Buffett - Owner Earnings)
-    capex = _get_row_safe(cash_flow_statement, [
-        'Capital Expenditure',
-        'Purchase Of PPE',
-        'Capital Expenditures'
-    ])
-    # CapEx is typically negative in cash flow, make positive
-    if isinstance(capex, pd.Series):
+        'Depreciation And Amortization', 'Depreciation',
+        'Depreciation Amortization Depletion'], None)
+    capex = _get_row_safe(cash_flow_statement, ['Capital Expenditure', 'Capital Expenditures'], None)
+    if capex is not None:
         capex = capex.abs()
-    
-    # Free Cash Flow
-    operating_cash_flow = _get_row_safe(cash_flow_statement, [
-        'Operating Cash Flow',
-        'Cash Flow From Continuing Operating Activities',
-        'Net Cash Provided By Operating Activities'
-    ])
-    
-    # Calculate Free Cash Flow
-    free_cash_flow = operating_cash_flow - capex if isinstance(operating_cash_flow, pd.Series) else pd.Series(0)
-    
-    cash_flow_data['depreciation'] = depreciation
-    cash_flow_data['capex'] = capex
-    cash_flow_data['operating_cash_flow'] = operating_cash_flow
-    cash_flow_data['free_cash_flow'] = free_cash_flow
-    
-    # Get averages and latest values
-    cash_flow_data['depreciation_avg'] = depreciation.mean() if isinstance(depreciation, pd.Series) and len(depreciation) > 0 else 0
-    cash_flow_data['capex_avg'] = capex.mean() if isinstance(capex, pd.Series) and len(capex) > 0 else 0
-    cash_flow_data['capex_latest'] = capex.iloc[-1] if isinstance(capex, pd.Series) and len(capex) > 0 else 0
-    cash_flow_data['fcf_latest'] = free_cash_flow.iloc[-1] if isinstance(free_cash_flow, pd.Series) and len(free_cash_flow) > 0 else 0
-    cash_flow_data['fcf_avg'] = free_cash_flow.mean() if isinstance(free_cash_flow, pd.Series) and len(free_cash_flow) > 0 else 0
-    
-    return cash_flow_data
+    operating = _get_row_safe(cash_flow_statement, [
+        'Operating Cash Flow', 'Cash Flow From Continuing Operating Activities',
+        'Net Cash Provided By Operating Activities'], None)
+    fcf = operating - capex if operating is not None and capex is not None else None
+    inputs = dict(capex=capex, operating_cash_flow=operating, depreciation=depreciation)
+    result = dict(inputs, free_cash_flow=fcf, missing_critical_rows=[
+        key for key, series in inputs.items() if latest_value(series) is None])
+    for key, series in [('capex', capex), ('fcf', fcf), ('depreciation', depreciation)]:
+        current = latest_value(series)
+        result[key + '_latest'] = current
+        result[key + '_avg'] = series.mean() if current is not None else None
+    return result
 
 
 def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8, income_statement=None):
@@ -1210,7 +1174,7 @@ def earnings_return_to_shareholders(cash_flow_statement, years_projection=10):
     return total_earnings_returned
 
 
-def get_owners_earnings(income_statement, cash_flow_statement):
+def get_owners_earnings(income_statement, cash_flow_statement, cash_data=None):
     """
     Calculate Owner Earnings - Warren Buffett's preferred measure of true earning power.
     
@@ -1228,57 +1192,19 @@ def get_owners_earnings(income_statement, cash_flow_statement):
     Returns:
         Dictionary with owner earnings metrics
     """
-    owners_earnings_dic = {}
-    
-    # Get net income
+    cf = cash_data if cash_data is not None else cash_flow_data_dic(cash_flow_statement)
     net_income = _get_row_safe(cash_flow_statement, [
-        'Net Income',
-        'Net Income From Continuing Operations',
-        'Net Income From Continuing Operation Net Minority Interest'
-    ])
-    
-    # Get depreciation & amortization
-    depreciation = _get_row_safe(cash_flow_statement, [
-        'Depreciation And Amortization',
-        'Depreciation',
-        'Depreciation Amortization Depletion'
-    ])
-    
-    # Get capital expenditures (make positive)
-    capex = _get_row_safe(cash_flow_statement, [
-        'Capital Expenditure',
-        'Purchase Of PPE',
-        'Capital Expenditures'
-    ])
-    if isinstance(capex, pd.Series):
-        capex = capex.abs()
-    
-    # Calculate owner earnings for each year
-    if isinstance(net_income, pd.Series) and isinstance(depreciation, pd.Series) and isinstance(capex, pd.Series):
-        # Use average capex as proxy for maintenance capex (conservative estimate)
-        avg_capex = capex.mean() if len(capex) > 0 else 0
-        
-        # Owner Earnings = Net Income + D&A - Maintenance CapEx
-        # We use average capex as a proxy for maintenance capex
-        owners_earnings = net_income + depreciation - avg_capex
-        
-        owners_earnings_dic['owners_earnings'] = owners_earnings
-        owners_earnings_dic['owners_earnings_latest'] = owners_earnings.iloc[-1] if len(owners_earnings) > 0 else 0
-        owners_earnings_dic['owners_earnings_avg'] = owners_earnings.mean() if len(owners_earnings) > 0 else 0
-        owners_earnings_dic['net_income'] = net_income
-        owners_earnings_dic['depreciation'] = depreciation
-        owners_earnings_dic['capex'] = capex
-        owners_earnings_dic['avg_capex'] = avg_capex
-    else:
-        owners_earnings_dic['owners_earnings'] = pd.Series(0)
-        owners_earnings_dic['owners_earnings_latest'] = 0
-        owners_earnings_dic['owners_earnings_avg'] = 0
-        owners_earnings_dic['net_income'] = net_income
-        owners_earnings_dic['depreciation'] = depreciation
-        owners_earnings_dic['capex'] = capex
-        owners_earnings_dic['avg_capex'] = 0
-    
-    return owners_earnings_dic
+        'Net Income', 'Net Income From Continuing Operations',
+        'Net Income From Continuing Operation Net Minority Interest'], None)
+    depreciation, capex = cf['depreciation'], cf['capex']
+    avg_capex = cf['capex_avg']
+    owners = None
+    if net_income is not None and depreciation is not None and avg_capex is not None:
+        owners = net_income + depreciation - avg_capex
+    latest = latest_value(owners)
+    return dict(net_income=net_income, depreciation=depreciation, capex=capex,
+                avg_capex=avg_capex, owners_earnings=owners, owners_earnings_latest=latest,
+                owners_earnings_avg=owners.mean() if latest is not None else None)
 
 
 def get_invested_capital(balance_sheet_statements):
@@ -1297,57 +1223,24 @@ def get_invested_capital(balance_sheet_statements):
     Returns:
         Dictionary with invested capital metrics
     """
-    invested_capital_dic = {}
-    
-    # Get total assets
-    total_assets = _get_row_safe(balance_sheet_statements, ['Total Assets'])
-    
-    # Get cash
+    assets = _get_row_safe(balance_sheet_statements, ['Total Assets'], None)
     cash = _get_row_safe(balance_sheet_statements, [
-        'Cash And Cash Equivalents',
-        'Cash And Cash Equivalents And Short Term Investments',
-        'Cash'
-    ])
-    
-    # Get current liabilities (non-interest bearing)
-    current_liabilities = _get_row_safe(balance_sheet_statements, [
-        'Current Liabilities',
-        'Total Current Liabilities'
-    ])
-    
-    # Get accounts payable (non-interest bearing)
-    accounts_payable = _get_row_safe(balance_sheet_statements, [
-        'Accounts Payable',
-        'Payables'
-    ])
-    
-    # Get current debt (interest bearing - should be excluded from non-interest bearing)
+        'Cash And Cash Equivalents', 'Cash And Cash Equivalents And Short Term Investments',
+        'Cash'], None)
+    liabilities = _get_row_safe(balance_sheet_statements, [
+        'Current Liabilities', 'Total Current Liabilities'], None)
     current_debt = _get_row_safe(balance_sheet_statements, [
-        'Current Debt',
-        'Current Debt And Capital Lease Obligation',
-        'Short Term Debt'
-    ])
-    
-    # Non-interest bearing current liabilities = Current Liabilities - Current Debt
-    nibcl = current_liabilities - current_debt
-    
-    # Invested Capital = Total Assets - Cash - Non-interest-bearing Current Liabilities
-    if isinstance(total_assets, pd.Series) and isinstance(cash, pd.Series) and isinstance(nibcl, pd.Series):
-        invested_capital = total_assets - cash - nibcl
-        
-        invested_capital_dic['invested_capital'] = invested_capital
-        invested_capital_dic['invested_capital_latest'] = invested_capital.iloc[-1] if len(invested_capital) > 0 else 0
-        invested_capital_dic['invested_capital_avg'] = invested_capital.mean() if len(invested_capital) > 0 else 0
-    else:
-        invested_capital_dic['invested_capital'] = pd.Series(0)
-        invested_capital_dic['invested_capital_latest'] = 0
-        invested_capital_dic['invested_capital_avg'] = 0
-    
-    invested_capital_dic['total_assets'] = total_assets
-    invested_capital_dic['cash'] = cash
-    invested_capital_dic['nibcl'] = nibcl
-    
-    return invested_capital_dic
+        'Current Debt', 'Current Debt And Capital Lease Obligation', 'Short Term Debt'], None)
+    nibcl = None
+    if liabilities is not None and current_debt is not None:
+        nibcl = liabilities - current_debt
+    capital = None
+    if assets is not None and cash is not None and nibcl is not None:
+        capital = assets - cash - nibcl
+    latest = latest_value(capital)
+    return dict(total_assets=assets, cash=cash, nibcl=nibcl, invested_capital=capital,
+                invested_capital_latest=latest,
+                invested_capital_avg=capital.mean() if latest is not None else None)
 
 
 def get_shares_outstanding(ticker_symbol, ticker_info=None):

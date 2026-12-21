@@ -129,6 +129,8 @@ class CompositeValuationRange:
         """Calculate composite range from individual valuations."""
         if self.individual_ranges:
             self._calculate_composite()
+        else:
+            self.composite_confidence = ValueConfidence.SPECULATIVE
     
     def _calculate_composite(self):
         """

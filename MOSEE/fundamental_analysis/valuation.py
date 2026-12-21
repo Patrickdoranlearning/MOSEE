@@ -1,3 +1,4 @@
+import pandas as pd
 
 def calculate_average_price(stock_data_df):
     """
@@ -188,11 +189,13 @@ def net_net_working_capital(balance_sheet_dic):
     current_assets = balance_sheet_dic['current_assets']
     total_liabilities = balance_sheet_dic['total_liabilities']
 
+    if current_assets is None or total_liabilities is None:
+        return None
     net_net_working_capital_series = current_assets - total_liabilities
     # Return the most recent value as a float
     net_net_wc = net_net_working_capital_series.iloc[-1]
 
-    return net_net_wc
+    return net_net_wc if pd.notna(net_net_wc) else None
 
 def book_value(balance_sheet_dic, detailed=False):
     """
@@ -207,34 +210,25 @@ def book_value(balance_sheet_dic, detailed=False):
     breakdown (dict): Only when detailed=True. Historical assets/liabilities/equity.
     """
 
-    total_assets = balance_sheet_dic['total_assets']
-    total_liabilities = balance_sheet_dic['total_liabilities']
+    fields = ('total_assets', 'total_liabilities')
+    data = pd.DataFrame({k: balance_sheet_dic[k] for k in fields if balance_sheet_dic.get(k) is not None})
+    data = data.reindex(columns=fields)
+    data['book_value'] = data.total_assets - data.total_liabilities
+    latest = data.book_value.iloc[-1] if len(data) else None
+    value = float(latest) if pd.notna(latest) else None
+    if not detailed:
+        return value
+    history = [
+        dict(year=int(str(date)[:4]), **{k: float(v) if pd.notna(v) else None
+                                        for k, v in row.items()})
+        for date, row in data.iterrows()
+    ]
+    return value, {
+        'method': 'Book Value (Assets - Liabilities)',
+        'latest': {k: history[-1][k] if history else None for k in data.columns},
+        'historical': history,
+    }
 
-    book_value_df = total_assets - total_liabilities
-    bv = book_value_df.iloc[-1]
-
-    if detailed:
-        import pandas as pd
-        historical = []
-        for i in range(len(book_value_df)):
-            date_idx = book_value_df.index[i] if hasattr(book_value_df, 'index') else i
-            year = date_idx.year if hasattr(date_idx, 'year') else str(date_idx)[:4]
-            historical.append({
-                'year': int(year),
-                'total_assets': float(total_assets.iloc[i]) if not pd.isna(total_assets.iloc[i]) else 0,
-                'total_liabilities': float(total_liabilities.iloc[i]) if not pd.isna(total_liabilities.iloc[i]) else 0,
-                'book_value': float(book_value_df.iloc[i]) if not pd.isna(book_value_df.iloc[i]) else 0,
-            })
-        return bv, {
-            'method': 'Book Value (Assets - Liabilities)',
-            'latest': {
-                'total_assets': float(total_assets.iloc[-1]) if not pd.isna(total_assets.iloc[-1]) else 0,
-                'total_liabilities': float(total_liabilities.iloc[-1]) if not pd.isna(total_liabilities.iloc[-1]) else 0,
-                'book_value': float(bv) if not pd.isna(bv) else 0,
-            },
-            'historical': historical,
-        }
-    return bv
 
 def tangible_book_value(balance_sheet_dic):
     """
@@ -250,10 +244,12 @@ def tangible_book_value(balance_sheet_dic):
     tangible_assets = balance_sheet_dic['tangible_assets']
     total_liabilities = balance_sheet_dic['total_liabilities']
 
+    if tangible_assets is None or total_liabilities is None:
+        return None
     tangible_book_value_df = tangible_assets - total_liabilities
     tangible_book_value = tangible_book_value_df.iloc[-1]
 
-    return tangible_book_value
+    return tangible_book_value if pd.notna(tangible_book_value) else None
 
 def value_created():
     """
