@@ -4,7 +4,7 @@
  * User CRUD operations for the Wealth Tree authentication system.
  */
 
-import { sql } from '@vercel/postgres'
+import { sql } from '@/lib/pg'
 
 export interface DBUser {
   id: string

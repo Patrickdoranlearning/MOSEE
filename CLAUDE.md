@@ -6,7 +6,7 @@ MOSEE (Margin of Safety & Earnings to Equity) is a full-stack stock analysis pla
 
 - **Backend:** Python 3.9+ — `MOSEE/` package
 - **Frontend:** Next.js 16, React 19, TypeScript — `web/`
-- **Database:** PostgreSQL (Vercel Postgres / Neon)
+- **Database:** PostgreSQL (Supabase project `MOSEE`)
 - **Data Source:** yfinance (free API)
 - **Analysis runner:** `scripts/run_weekly_analysis.py`
 

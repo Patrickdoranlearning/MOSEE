@@ -5,7 +5,7 @@
  * Follows the pattern established in db.ts for MOSEE stock analyses.
  */
 
-import { sql } from '@vercel/postgres'
+import { sql } from '@/lib/pg'
 import type {
   WealthProfile,
   IncomeEntry,
@@ -82,7 +82,7 @@ export async function upsertWealthProfile(
 // ─── Recurring generation helpers ───────────────────────────
 
 function toDateOnly(raw: unknown): string {
-  // Neon returns DATE columns as JS Date objects
+  // pg returns DATE columns as JS Date objects
   if (raw instanceof Date) return raw.toISOString().split('T')[0]
   // Handle ISO strings like "2026-02-27T00:00:00.000Z"
   const s = String(raw)

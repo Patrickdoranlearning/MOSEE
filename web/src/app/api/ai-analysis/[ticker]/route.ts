@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { pythonUnavailable, runPythonScript } from '@/lib/python'
-import { sql } from '@vercel/postgres'
+import { sql } from '@/lib/pg'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -39,7 +39,7 @@ async function fetchAIAnalysis(ticker: string) {
   `
   if (result.rows.length === 0) return null
   const row = result.rows[0]
-  // composite_ai_score is NUMERIC(5,2); @vercel/postgres returns NUMERIC as a
+  // composite_ai_score is NUMERIC(5,2); pg returns NUMERIC as a
   // string. The client calls .toFixed() on it, which throws on a string — coerce
   // to a real number here (same discipline as convertNumericFields in db.ts).
   if (row.composite_ai_score != null) {

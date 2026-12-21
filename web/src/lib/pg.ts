@@ -1,0 +1,55 @@
+/**
+ * PostgreSQL connection for the web app (Supabase, via its shared pooler).
+ *
+ * `sql` is a tagged template: every interpolated value becomes a bound
+ * parameter, never SQL text. `sql.query(text, params)` runs a prepared string.
+ */
+
+import { Pool, type QueryResult, type QueryResultRow } from 'pg'
+import { SUPABASE_CA } from './supabase-ca'
+
+let pool: Pool | undefined
+
+// Created on first use so that builds do not need a database address.
+function getPool(): Pool {
+  if (pool) return pool
+
+  const address = process.env.POSTGRES_URL
+  if (!address) throw new Error('POSTGRES_URL is not set')
+
+  // sslmode in the address would override the ssl option below.
+  const url = new URL(address)
+  url.searchParams.delete('sslmode')
+  const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  const isSupabase = /\.supabase\.(com|co)$/.test(url.hostname)
+
+  pool = new Pool({
+    connectionString: url.toString(),
+    // Supabase signs its database certificates with its own authority.
+    ssl: isLocal ? false : isSupabase ? { ca: SUPABASE_CA } : true,
+    // Each serverless instance keeps its own pool, so keep it small.
+    max: 5,
+    idleTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 10_000,
+  })
+  // An idle connection dropped by the server must not crash the process.
+  pool.on('error', error => console.error('Idle database connection failed:', error.message))
+  return pool
+}
+
+function query<Row extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params: unknown[] = [],
+): Promise<QueryResult<Row>> {
+  return getPool().query<Row>(text, params)
+}
+
+function tag<Row extends QueryResultRow = QueryResultRow>(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+): Promise<QueryResult<Row>> {
+  const text = strings.reduce((out, part, i) => `${out}$${i}${part}`)
+  return query<Row>(text, values)
+}
+
+export const sql = Object.assign(tag, { query })

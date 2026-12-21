@@ -1,16 +1,16 @@
 /**
  * MOSEE Database Client for Next.js
  *
- * Connects to PostgreSQL (Vercel Postgres) to retrieve stock analysis data
+ * Connects to PostgreSQL (Supabase) to retrieve stock analysis data
  * written by the Python weekly analysis scripts.
  */
 
-import { sql } from '@vercel/postgres'
+import { sql } from '@/lib/pg'
 import type { StockAnalysis, StockSummary, DashboardRow, PickRow, TopPick, StockRawData, RawFinancialStatement, ScreenerRow, Verdict, QCAssessment } from '@/types/mosee'
 
 /**
  * Convert PostgreSQL NUMERIC fields (returned as strings) to JavaScript numbers.
- * This is needed because @vercel/postgres returns NUMERIC as strings to preserve precision.
+ * This is needed because pg returns NUMERIC as strings to preserve precision.
  */
 function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
   const numericFields = [
@@ -567,7 +567,7 @@ export type OutcomeCohortSummary = {
   median_last_return: number | null   // OPEN rows' marked-to-date median
 }
 
-// NUMERIC columns come back as strings from @vercel/postgres; INTEGER columns
+// NUMERIC columns come back as strings from pg; INTEGER columns
 // (horizon_days, time_to_barrier_days, consecutive_blocked_marks) already arrive
 // as numbers, so they are deliberately absent from this list.
 const OUTCOME_NUMERIC_FIELDS = [

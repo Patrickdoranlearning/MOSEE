@@ -1,5 +1,7 @@
 /**
- * Middleware — Protect Wealth Tree and Knowledge Base pages.
+ * Proxy — Protect Wealth Tree and Knowledge Base pages.
+ * Must stay proxy.ts (Node.js runtime): auth loads the pg driver, which cannot
+ * run on the Edge runtime that middleware.ts uses.
  * Unauthenticated users are redirected to /login.
  */
 

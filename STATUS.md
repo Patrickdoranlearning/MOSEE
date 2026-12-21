@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-21 (evening) — Database moved from Neon to Supabase
+- **Where**: Supabase project `MOSEE` (`keukcglulxmrlygcawxy`, eu-west-1, Pro, 8 GB disk). Neon Free was capped at 0.5 GB, too small for the daily refresh. All 17 tables copied; every row checksum matched. Neon is untouched, as a backup; do not write to it.
+- **Connection**: login `mosee_app` through the shared pooler `aws-1-eu-west-1.pooler.supabase.com` (6543 website, 5432 Python). It owns the tables. The public API roles have no access; row security is on for all tables with no policies. Never create tables as `postgres`: that would expose them to the public API.
+- **Web**: `@vercel/postgres` (Neon-only) replaced by `pg` behind `web/src/lib/pg.ts`. `middleware.ts` became `proxy.ts` because `pg` cannot run on the Edge runtime; do not rename it back.
+- **Refresh**: `MOSEE_DB_LIMIT_MB` now defaults to 6000. The GitHub secret `POSTGRES_URL` must hold the Supabase address (port 5432) before the 01:23 UTC run. This replaces the "upgrade Neon" to-do below.
+
 ### 2026-12-21 — Automatic daily refresh of all 7,049 stocks, prices now stored
 - **Why it stopped**: GitHub disabled `weekly-analysis.yml` after 60 quiet days (last run 2026-10-01). The Vercel backup cron never worked: `CRON_SECRET`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` are unset.
 - **Built**: `market-refresh.yml` (new filename, so GitHub treats it as a new, enabled workflow) runs daily; each run does the stocks that are due, longest-waiting first, for up to 5h, then stops. Every stock every 28 days (`MOSEE_REFRESH_DAYS`). First full pass is about 5 days at ~10s a stock. Replaces PLAN-universe-coverage's chained-jobs design.

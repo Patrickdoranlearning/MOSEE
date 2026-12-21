@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { sql } from '@vercel/postgres'
+import { sql } from '@/lib/pg'
 import { getQCAssessment } from '@/lib/db'
 import { ASSESSMENT_QUESTIONS, MIN_ANSWER_CHARS } from '@/types/mosee'
 

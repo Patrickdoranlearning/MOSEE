@@ -83,9 +83,9 @@ jobs:
           MOSEE_ROLLING: '1'
           MOSEE_TIME_BUDGET_MINUTES: '300'
           # Repository variables (Settings > Secrets and variables > Actions >
-          # Variables). The database limit must match the Neon plan; 512 = Free.
+          # Variables). Supabase Pro includes an 8 GB disk; stay below it.
           MOSEE_REFRESH_DAYS: ${{ vars.MOSEE_REFRESH_DAYS || '28' }}
-          MOSEE_DB_LIMIT_MB: ${{ vars.MOSEE_DB_LIMIT_MB || '512' }}
+          MOSEE_DB_LIMIT_MB: ${{ vars.MOSEE_DB_LIMIT_MB || '6000' }}
           # Explicit on every path, never implied (PLAN-universe-coverage Stage D).
           MOSEE_COUNTRIES: ${{ github.event.inputs.countries || 'all' }}
           MOSEE_CAPS: ${{ github.event.inputs.caps || 'all' }}

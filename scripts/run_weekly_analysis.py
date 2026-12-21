@@ -77,7 +77,7 @@ MAX_FAILURE_RATE = 0.5
 # no-data breaker cannot see this: the downloads themselves are succeeding.
 MAX_CONSECUTIVE_SAVE_FAILURES = 5
 
-# Stop when the database passes this share of MOSEE_DB_LIMIT_MB. A full Neon
+# Stop when the database passes this share of MOSEE_DB_LIMIT_MB. A full
 # database rejects ALL writes, which would also break the website's own tables.
 DB_STOP_FRACTION = 0.9
 SAVE_FAILED = 'database save failed'
@@ -577,7 +577,7 @@ def run_analysis(
                 size_mb = 0
             if size_mb >= db_limit_mb * DB_STOP_FRACTION:
                 abort_reason = (f"Database nearly full: {size_mb:.0f} MB of {db_limit_mb:.0f} MB. "
-                                f"Upgrade the Neon plan and raise MOSEE_DB_LIMIT_MB.")
+                                f"Add Supabase disk space and raise MOSEE_DB_LIMIT_MB.")
                 break
 
         attempted += 1

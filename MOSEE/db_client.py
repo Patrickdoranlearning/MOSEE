@@ -56,14 +56,14 @@ def get_connection():
     """
     Create a database connection using environment variables.
     
-    Supports Neon/Vercel Postgres connection strings.
+    Supports Supabase pooler and other Postgres connection strings.
     """
     # Try Vercel's combined URL first
     database_url = os.environ.get("POSTGRES_URL") or os.environ.get("DATABASE_URL")
     
     if database_url:
         # Parse the URL to extract components
-        # Neon URLs look like: postgres://user:pass@host/dbname?sslmode=require
+        # URLs look like: postgresql://user:pass@host:port/dbname?sslmode=require
         parsed = urlparse(database_url)
         
         # Extract connection parameters
