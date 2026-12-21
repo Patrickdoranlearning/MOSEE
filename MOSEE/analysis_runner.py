@@ -148,6 +148,8 @@ def _earnings_basis(income, total_debt=None, audit=None):
                 else:
                     rate = income['tax_rate']
                     tax = rate.iloc[-1] if isinstance(rate, pd.Series) else rate
+                    # A trough-year tax credit must not lift the ceiling.
+                    tax = max(tax, 0.25)
                     ceiling = _to_common((result.normalized_ebit - interest) * (1 - tax), net, common)
                     audit.update(guard='interest ceiling', interest_ceiling=ceiling,
                                  normal_ebit=result.normalized_ebit, interest=interest, tax_rate=tax)

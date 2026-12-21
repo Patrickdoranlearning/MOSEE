@@ -1234,6 +1234,9 @@ def compute_implied_annual_return(
     # An averaged cash flow has not passed a survival check, so it may not support a return.
     if valuation.averaged_fcf:
         return None
+    # Nor may earnings above the latest year.
+    if ((metrics or {}).get('earnings_audit') or {}).get('guard'):
+        return None
 
     # Verdict / classification gates.
     if report.verdict == InvestmentVerdict.INSUFFICIENT_DATA:

@@ -119,3 +119,18 @@ def test_guard_compares_common_income_after_gains():
     amount, _, _ = _earnings_basis(income_statement_data_dic(frame), total_debt=0, audit=audit)
     assert audit['through_cycle_common'] == 40
     assert audit['latest_after_gains'] == amount == -8
+
+
+def test_tax_credit_cannot_lift_the_ceiling_and_guarded_earnings_give_no_return():
+    from MOSEE.mosee_intelligence import compute_implied_annual_return
+    frame = statement([75.] * 5 + [20.])
+    frame.loc['Interest Expense'] = 30.
+    frame.loc['Tax Provision'] = [17.5] * 5 + [-10.]
+    audit = {}
+    amount, _, _ = _earnings_basis(income_statement_data_dic(frame), audit=audit)
+    assert audit['tax_rate'] == .25 and amount == 52.5
+    metrics = dict(earnings_equity=.2, eps=amount / 10, free_cash_flow=10, shares_outstanding=1,
+                   owner_earnings_per_share=10, observed_income_years=6)
+    report = generate_mosee_intelligence('X', 40, metrics)
+    assert compute_implied_annual_return(report, metrics) is not None
+    assert compute_implied_annual_return(report, dict(metrics, earnings_audit=audit)) is None
