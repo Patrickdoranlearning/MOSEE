@@ -473,6 +473,44 @@ def balance_sheet_data_dic(balance_sheet_statements):
     return balance_sheet
 
 
+MAX_GAIN_TAX_RELIEF = 0.40
+
+
+def _one_off_gains(statement):
+    """Deduct only disclosed positive gains, in the statement's currency."""
+    gains = pd.Series(0., index=statement.columns)
+    for date, column in statement.items():
+        def value(name):
+            amount = column.get(name)
+            return float(amount) if pd.notna(amount) and np.isfinite(amount) else None
+
+        total = value('Total Unusual Items')
+        if total is None:
+            total = value('Total Unusual Items Excluding Goodwill')
+        if total is not None and total > 0:
+            gross = total
+        elif (value('Extraordinary Item Net Of Tax') or 0) > 0:
+            gains[date] = value('Extraordinary Item Net Of Tax')
+            continue
+        else:
+            # Sale subtotals can describe the same disposal in different feeds.
+            sale = max(value(row) or 0 for row in (
+                'Gain On Sale Of Assets', 'Gain On Sale Of Business', 'Gain On Sale Of Ppe'))
+            gross = max(0, sale) + sum(max(0, value(row) or 0) for row in (
+                'Gain On Sale Of Security', 'Gain On Litigation Settlement',
+                'Business Interruption Insurance Gain'))
+            gross = max(gross, value('Special Income Charges') or 0)
+        if gross <= 0:
+            continue
+        tax = value('Tax Effect Of Unusual Items')
+        if tax is None or (total is not None and total <= 0):
+            pretax, provision = value('Pretax Income'), value('Tax Provision')
+            rate = provision / pretax if pretax and provision is not None else value('Tax Rate For Calcs')
+            tax = gross * (rate or 0.)
+        gains[date] = gross - min(gross * MAX_GAIN_TAX_RELIEF, max(0., tax))
+    return gains
+
+
 def income_statement_data_dic(income_statement):
     """
     Extract key metrics from the income statement for investment book criteria.
@@ -600,6 +638,7 @@ def income_statement_data_dic(income_statement):
     income_data['interest_expense'] = interest_expense
     income_data['tax_expense'] = tax_expense
     income_data['common_income'] = common
+    income_data['one_off_gains'] = _one_off_gains(income_statement)
     income_data['gross_margin'] = gross_margin
     income_data['operating_margin'] = operating_margin
     income_data['net_margin'] = net_margin
@@ -659,7 +698,7 @@ def cash_flow_data_dic(cash_flow_statement):
 
 
 def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8, income_statement=None,
-                        normal_earnings=None):
+                        normal_earnings=None, one_off_gains=None):
     """
     This function will return the net_income statistics and projections.
 
@@ -740,6 +779,9 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
         # Classify earnings pattern BEFORE projecting
         earnings_classification = classify_earnings_pattern(net_income_clean)
         classification = earnings_classification['classification']
+        # Risk classification and displayed history remain as reported.
+        if one_off_gains is not None:
+            net_income_clean = net_income_clean - one_off_gains.reindex(net_income_clean.index, fill_value=0.)
 
         if len(net_income_clean) > 1:  # Need at least 2 points for regression
             numerical_years = list(range(len(net_income_clean)))

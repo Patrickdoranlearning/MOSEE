@@ -125,7 +125,7 @@ def _earnings_basis(income, total_debt=None, audit=None):
     common = income['common_income_latest']
     if net is None or common is None:
         return None, 'unknown', 0
-    history = income['net_income']
+    history = income['net_income'] - income.get('one_off_gains', 0.)
     year = history.index.max().year
     latest = common if history.iloc[-1] == net else min(common, _to_common(history.iloc[-1], net, common))
     audit['latest_after_gains'] = latest
@@ -385,7 +385,7 @@ def run_single_analysis(
         normal, normal_method, normal_years = _earnings_basis(
             income_dic, total_debt_latest if same_year else None, earnings_audit)
         net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement,
-                                             normal_earnings=normal)
+                                             normal_earnings=normal, one_off_gains=income_dic['one_off_gains'])
         valuation_income = dict(net_income_dic, net_income_average=normal)
 
         # Cash flow metrics
@@ -765,6 +765,8 @@ def run_single_analysis(
             'normal_earnings': normal,
             'normal_earnings_method': normal_method,
             'normal_years': normal_years,
+            'one_off_gains': {str(date.year): float(gain) for date, gain in income_dic['one_off_gains'].items()
+                              if gain > 0 and pd.notna(income_dic['net_income'][date])},
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
             # Shareholder return metrics

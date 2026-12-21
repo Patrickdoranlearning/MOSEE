@@ -57,3 +57,24 @@ def test_same_depth_chain_and_currency_guard(monkeypatch, currency, expected):
     assert frame.shape == (5 if currency == 'EUR' else 4, 1)
     assert frame.loc[['Yahoo', 'Timeseries', 'SEC', 'Stored']].iloc[:, 0].tolist() == [1, 2, 3, 5]
     assert frame.get(frame.columns[0]).get('FMP', 5) == expected
+
+
+def test_edgar_after_tax_gain_and_quarter_in_annual_filing(monkeypatch):
+    from MOSEE.data_retrieval import sec_edgar as sec
+
+    def facts(amount, start='2025-01-01'):
+        return {'units': {'USD': [dict(form='10-K', start=start, end='2025-12-31',
+                                      filed='2026-02-01', val=amount)]}}
+
+    gaap = {'NetIncomeLoss': facts(175), 'IncomeTaxExpenseBenefit': facts(25),
+            'ExtraordinaryItemNetOfTax': facts(100),
+            'GainLossOnDispositionOfIntangibleAssets': facts(20),
+            'GainLossOnSaleOfBusiness': facts(30, start='2025-10-01')}
+    monkeypatch.setattr(sec, 'get_company_facts', lambda _: {'facts': {'us-gaap': gaap}})
+    statement = sec.get_extended_financials('X')['financials']
+    assert 'Gain On Sale Of Business' not in statement.index
+    assert fd._one_off_gains(statement).tolist() == [100.]
+
+    del gaap['ExtraordinaryItemNetOfTax']
+    statement = sec.get_extended_financials('X')['financials']
+    assert fd._one_off_gains(statement).tolist() == [0.]

@@ -257,3 +257,49 @@ def test_unmodelled_insufficient_data_and_software_control(inputs):
     software = run_single_analysis('TEST', '2024-01-01', '2024-12-31', {'industry': 'Software - Application'})
     assert software['intelligence_report']['valuation'] == analyze()['intelligence_report']['valuation']
     assert software['intelligence_report']['margin_of_safety']['ratio'] is not None
+
+
+def test_gain_removed_once_before_common_earnings_and_growth(inputs):
+    columns = pd.date_range('2019-12-31', periods=6, freq='YE')
+    income = pd.DataFrame({
+        'Net Income': [75.] * 5 + [175.], 'EBIT': 100., 'Total Revenue': 1000.,
+        'Gross Profit': 300., 'Interest Expense': 1., 'Pretax Income': 200., 'Tax Provision': 20.,
+        'Total Unusual Items': [0.] * 5 + [125.],
+        'Total Unusual Items Excluding Goodwill': [0.] * 5 + [125.],
+        'Gain On Sale Of Business': [0.] * 5 + [125.],
+        'Tax Effect Of Unusual Items': [0.] * 5 + [25.],
+    }, index=columns).T
+    inputs['income_sheet_statements'] = income
+    inputs['balance_sheet_statements'].loc['Stockholders Equity'] = 500.
+    metrics = analyze()['all_metrics']
+    assert metrics['one_off_gains'] == {'2024': 100.}
+    assert metrics['normal_earnings'] == 75
+    assert metrics['normal_earnings_method'] == 'through cycle'
+    assert metrics['eps'] == 7.5 and metrics['roe'] == .15
+    assert metrics['latest_eps'] == 17.5 and metrics['latest_roe'] == .35
+    assert metrics['earnings_growth'] == pytest.approx(0)
+    assert metrics['historical_earnings'][-1]['net_income'] == 175.
+    assert metrics['owner_earnings_per_share'] == (75 + 2 - 4) / 10
+    assert metrics['valuation_basis']['pad']['inputs']['net_income_average'] == 75
+    income.loc['Net Income Common Stockholders'] = income.loc['Net Income'] * .8
+    assert analyze()['all_metrics']['eps'] == 6.
+
+
+def test_component_tax_uses_same_year_bounded_rate_and_never_adds_charges():
+    income = frame(Net_Income=200., Pretax_Income=100., Gain_On_Sale_Of_Ppe=100.)
+    income.loc['Tax Provision'] = [20., 150., -10., 20.]
+    income.loc['Gain On Sale Of Ppe', income.columns[-1]] = -100.
+    assert fd._one_off_gains(income).tolist() == [80., 60., 100., 0.]
+    income.drop(index='Tax Provision', inplace=True)
+    income.loc['Tax Rate For Calcs'] = .25
+    income = market.convert_dataframe_to_usd(income, 'EUR', 2.)
+    assert fd._one_off_gains(income).tolist() == [150., 150., 150., 0.]
+    income.loc['Total Unusual Items'] = -100.
+    income.loc['Tax Effect Of Unusual Items'] = -25.
+    assert fd._one_off_gains(income).iloc[-1] == 0.
+
+
+def test_gain_tax_relief_is_bounded_for_both_sources():
+    income = frame(Total_Unusual_Items=100., Pretax_Income=10., Tax_Provision=12.)
+    income.loc['Tax Effect Of Unusual Items'] = [np.nan, 130., 25., -10.]
+    assert fd._one_off_gains(income).tolist() == [60., 60., 75., 100.]

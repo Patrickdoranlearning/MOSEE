@@ -150,6 +150,19 @@ def get_company_facts(ticker: str) -> Optional[dict]:
 # ============================================================================
 
 # Income statement fields
+_GAIN_FIELDS = {
+    "Extraordinary Item Net Of Tax": ["ExtraordinaryItemNetOfTax"],
+    "Gain On Sale Of Business": ["GainLossOnSaleOfBusiness"],
+    "Gain On Sale Of Ppe": ["GainLossOnSaleOfPropertyPlantEquipment", "GainLossOnDispositionOfProperty"],
+    "Gain On Sale Of Assets": ["GainLossOnDispositionOfAssets", "GainLossOnDispositionOfAssets1"],
+    "Gain On Litigation Settlement": ["GainLossRelatedToLitigationSettlement"],
+    "Business Interruption Insurance Gain": ["GainOnBusinessInterruptionInsuranceRecovery"],
+    "Pretax Income": [
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+    ],
+}
+
 _INCOME_STMT_FIELDS = {
     "Total Revenue": [
         "RevenueFromContractWithCustomerExcludingAssessedTax",  # ASC 606 (2018+)
@@ -282,6 +295,7 @@ def _extract_annual_series(
     xbrl_concepts: list,
     unit_type: str = "USD",
     require_full_year: bool = True,
+    strict_annual: bool = False,
 ) -> Dict[str, float]:
     """
     Extract annual (10-K) values for a given XBRL concept.
@@ -290,8 +304,8 @@ def _extract_annual_series(
         facts: The 'us-gaap' facts dict from companyfacts
         xbrl_concepts: List of XBRL concept names to try (first match wins)
         unit_type: 'USD', 'USD/shares', or 'shares'
-        require_full_year: If True, only include entries spanning >= 300 days
-            (filters out quarterly data reported in 10-K amendments)
+        require_full_year: Prefer entries spanning >= 300 days.
+        strict_annual: Reject undated and partial periods even without a full-year alternative.
 
     Returns:
         Dict mapping fiscal year end date string (YYYY-MM-DD) to value
@@ -320,13 +334,15 @@ def _extract_annual_series(
         if require_full_year:
             filtered = []
             for entry in annual:
+                if strict_annual and not entry.get("start"):
+                    continue
                 if "start" in entry:
                     start = datetime.strptime(entry["start"], "%Y-%m-%d")
                     end = datetime.strptime(entry["end"], "%Y-%m-%d")
                     if (end - start).days < 300:
                         continue
                 filtered.append(entry)
-            annual = filtered if filtered else annual
+            annual = filtered if strict_annual or filtered else annual
 
         # Deduplicate by end date — take the most recently filed version
         by_end: Dict[str, Tuple[str, float]] = {}
@@ -435,6 +451,14 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
     entity_name = facts.get("entityName", ticker)
 
     income_stmt = _build_dataframe(facts, _INCOME_STMT_FIELDS)
+    # A quarterly gain in a 10-K must never become an annual deduction or add a close.
+    us_gaap = facts.get("facts", {}).get("us-gaap", {})
+    for label, concepts in _GAIN_FIELDS.items():
+        values = {}
+        for concept in reversed(concepts):
+            values.update(_extract_annual_series(us_gaap, [concept], strict_annual=True))
+        if values and not income_stmt.empty:
+            income_stmt.loc[label] = [values.get(d.date().isoformat(), np.nan) for d in income_stmt.columns]
     balance_sheet = _build_dataframe(
         facts,
         _BALANCE_SHEET_FIELDS,

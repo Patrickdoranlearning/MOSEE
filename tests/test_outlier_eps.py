@@ -44,6 +44,16 @@ def test_refusal_caps_buy_even_with_six_observations(latest, expected):
     assert 'normalisation refused' in report.recommendation
 
 
+def test_gain_changes_short_history_base_without_changing_latest():
+    reported = statement([75.] * 3 + [175.])
+    reported.loc['Total Unusual Items'] = [0., 0., 0., 125.]
+    reported.loc['Gain On Sale Of Business'] = [0., 0., 0., 125.]
+    reported.loc['Tax Effect Of Unusual Items'] = [0., 0., 0., 25.]
+    income = income_statement_data_dic(reported)
+    assert _earnings_basis(income) == (75., 'short history', 4)
+    assert income['net_income_latest'] == 175.
+
+
 def test_growth_uses_a_decade_for_every_series(monkeypatch):
     from MOSEE import analysis_runner as runner
     growth = [1.08 ** year for year in range(20)]
@@ -99,3 +109,13 @@ def test_nonpositive_latest_overrides_positive_through_cycle(latest):
     amount, _, _ = _earnings_basis(income, total_debt=0, audit=audit)
     assert audit['through_cycle_common'] == 50.
     assert amount == latest
+
+
+def test_guard_compares_common_income_after_gains():
+    frame = statement([50.] * 9 + [90.])
+    frame.loc['Net Income Common Stockholders'] = frame.loc['Net Income'] * .8
+    frame.loc['Extraordinary Item Net Of Tax'] = [0.] * 9 + [100.]
+    audit = {}
+    amount, _, _ = _earnings_basis(income_statement_data_dic(frame), total_debt=0, audit=audit)
+    assert audit['through_cycle_common'] == 40
+    assert audit['latest_after_gains'] == amount == -8

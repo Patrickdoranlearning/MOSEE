@@ -240,6 +240,7 @@ def convert_value_to_usd(value, from_currency: str, exchange_rate: float = None)
 # Statement rows that are counts or ratios, not amounts of money. Multiplying
 # these by an exchange rate is always wrong.
 _NON_MONETARY_ROWS = (
+    'Tax Rate For Calcs',
     'Share Issued',
     'Ordinary Shares Number',
     'Common Stock Shares Outstanding',
