@@ -61,6 +61,13 @@ function listKBFiles(): KBFile[] {
  * List all knowledge base files, or read a specific file.
  */
 export async function GET(request: NextRequest) {
+  // The documents are third-party texts (Berkshire letters, book notes), so
+  // they are for signed-in users only, not the open internet.
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const filePath = searchParams.get('file')
 
