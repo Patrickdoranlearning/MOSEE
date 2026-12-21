@@ -20,7 +20,23 @@ MINOR_TO_MAJOR = {
     'ILA': ('ILS', 100),
     'ZAc': ('ZAR', 100),
     'ZAr': ('ZAR', 1),
+    # Kuwait: Yahoo quotes Boursa Kuwait in fils, 1000 to the dinar (KFH.KW = 776 KWF).
+    'KWF': ('KWD', 1000),
 }
+
+# Currencies with a verified {CCY}USD=X pair on Yahoo. Whitelisted so we never
+# request a malformed pair for a bad/unknown code.
+#
+# Deliberately absent: TRY and ARS (hyperinflation — nominal statements are not
+# comparable year to year, so growth and DCF maths are meaningless) and RUB
+# (Russia exclusion). Their raw data is still stored; no verdict is produced.
+SUPPORTED_CURRENCIES = frozenset({
+    'USD', 'JPY', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'HKD',
+    'DKK', 'SEK', 'NOK', 'NZD', 'SGD', 'INR', 'KRW',
+    'BRL', 'MXN', 'CNY', 'ILS', 'ZAR',
+    'SAR', 'TWD', 'THB', 'IDR', 'MYR', 'PLN', 'QAR', 'CLP',
+    'CZK', 'HUF', 'ISK', 'KWD', 'PHP', 'COP', 'PEN', 'RON', 'VND',
+})
 
 
 def normalize_currency_code(currency):
@@ -55,6 +71,23 @@ def get_stock_data(ticker, start_date, end_date):
     # empty/failed responses never cached, retries on silent rate limiting)
     print('getting stock data')
     stock_data = rl_download_stock_data(ticker, start=start_date, end=end_date)
+
+    if stock_data is None or stock_data.empty:
+        return stock_data, 0, 'USD'
+
+    # Flatten yfinance's MultiIndex columns ('Price', 'Ticker') up front. Every
+    # downstream assignment here writes whole columns; under a MultiIndex those
+    # assignments can silently create stray flat columns instead of landing on the
+    # real one, which would leave the minor-unit correction below unapplied — a
+    # 100x error that no FX test would catch.
+    if isinstance(stock_data.columns, pd.MultiIndex):
+        stock_data = stock_data.copy()
+        stock_data.columns = stock_data.columns.get_level_values(0)
+
+    # No split adjustment here: with auto_adjust=False Yahoo's Close is ALREADY
+    # split-adjusted (NVDA 2023-01-03 comes back as 14.31, not the 143 it traded at).
+    # Dividing by the split factor again would shrink every pre-split price.
+
     # download shares outstanding via the rate-limited/cached fast_info wrapper
     tick_info = rl_get_fast_info(ticker)
     shares_outstanding = tick_info['shares']
@@ -73,6 +106,7 @@ def get_stock_data(ticker, start_date, end_date):
     # but financial statements are in major units (GBP, ILS, ZAR).
     # Convert prices to major currency units for consistency. Uses the shared
     # MINOR_TO_MAJOR map (same source of truth as get_reporting_currency).
+    divisor = 1
     if currency in MINOR_TO_MAJOR:
         major_currency, divisor = MINOR_TO_MAJOR[currency]
         print(f"  Converting {currency} to {major_currency} (÷{divisor})")
@@ -86,7 +120,10 @@ def get_stock_data(ticker, start_date, end_date):
     if shares_outstanding is not None:
         mcap = shares_outstanding * closing_price
     else:
+        # Yahoo's own market cap is in the quoted (possibly minor) unit.
         mcap = tick_info['market_cap']
+        if mcap is not None:
+            mcap = mcap / divisor
 
     # Ensure mcap is a scalar value
     if hasattr(mcap, 'item'):
@@ -157,15 +194,8 @@ def get_exchange_rate_to_usd(from_currency: str):
         return _exchange_rate_cache[from_currency]
 
     # yfinance FX pairs are the sole rate source — no API key, same data source
-    # as every other fetch. Whitelist the currencies present in our universe so
-    # we never request a malformed pair for a bad/unknown code.
-    supported_currencies = {
-        'JPY', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'HKD',
-        'DKK', 'SEK', 'NOK', 'NZD', 'SGD', 'INR', 'KRW',
-        'BRL', 'MXN', 'CNY', 'ILS', 'ZAR',
-    }
-
-    if from_currency not in supported_currencies:
+    # as every other fetch.
+    if from_currency not in SUPPORTED_CURRENCIES:
         print(f"WARNING: No FX pair configured for {from_currency} — skipping (no fabricated 1.0)")
         return None
 
@@ -207,6 +237,18 @@ def convert_value_to_usd(value, from_currency: str, exchange_rate: float = None)
     return value * exchange_rate
 
 
+# Statement rows that are counts or ratios, not amounts of money. Multiplying
+# these by an exchange rate is always wrong.
+_NON_MONETARY_ROWS = (
+    'Share Issued',
+    'Ordinary Shares Number',
+    'Common Stock Shares Outstanding',
+    'Basic Average Shares',
+    'Diluted Average Shares',
+    'Treasury Shares Number',
+)
+
+
 def convert_dataframe_to_usd(df: pd.DataFrame, from_currency: str, exchange_rate: float = None) -> pd.DataFrame:
     """
     Convert all numeric values in a DataFrame to USD.
@@ -240,10 +282,23 @@ def convert_dataframe_to_usd(df: pd.DataFrame, from_currency: str, exchange_rate
         if pd.api.types.is_numeric_dtype(df_converted[col]):
             df_converted[col] = df_converted[col] * exchange_rate
 
-    # If the DataFrame has a numeric index (for transposed data), convert index values too
-    # But typically financial statements have date indices, so we just convert values
+    # NON-MONETARY ROWS MUST NOT BE CONVERTED.
+    # Financial statements are rows (line items) x columns (dates), and the loop
+    # above multiplies whole date columns — so it hits every row, including the
+    # share-count lines, which are counts and carry no currency at all. That has
+    # been harmless only by luck: the sole consumer (the business-quality dilution
+    # dimension) reads a share-count TREND, and a constant factor cancels out of a
+    # ratio. It does not cancel out of `price x shares`, so any market-cap or
+    # enterprise-value figure built from these rows would be wrong by the FX rate.
+    # Restore them to their reported values.
+    for row_name in _NON_MONETARY_ROWS:
+        if row_name in df_converted.index:
+            df_converted.loc[row_name] = df.loc[row_name]
 
     return df_converted
+
+
+
 
 
 def get_reporting_currency(ticker: str) -> str:

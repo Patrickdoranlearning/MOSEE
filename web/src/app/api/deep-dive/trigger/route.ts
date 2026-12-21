@@ -1,21 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { triggerDeepDive } from '@/lib/deep-dive'
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
     const session = await auth()
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json().catch(() => ({}))
-    const force = body?.force === true
-
     const result = await triggerDeepDive({
       kind: 'manual',
       triggeredBy: session.user.email ?? session.user.id,
-      force,
     })
 
     if (!result.ok) {

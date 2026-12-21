@@ -708,6 +708,16 @@ def income_statement_data_dic(income_statement):
         'General And Administrative Expense',
         'Operating Expense',
     ])
+
+    # REPORTED EBITDA, when a source supplied one. yahoo_timeseries already
+    # fetches 'annualEBITDA' and maps it to an 'EBITDA' row (yahoo_timeseries.py:44,87)
+    # but nothing read it, so every consumer fell back to an EBIT + D&A proxy even
+    # where the real figure was sitting in the frame. Non-critical row: absent is
+    # a benign zero-Series here, and the consumer decides whether to use it.
+    ebitda = _get_row_safe(income_statement, [
+        'EBITDA',
+        'Normalized EBITDA',
+    ])
     
     # Calculate margins
     gross_margin = gross_profit / revenue if isinstance(revenue, pd.Series) and (revenue != 0).any() else pd.Series(0, index=revenue.index if hasattr(revenue, 'index') else [])
@@ -745,6 +755,7 @@ def income_statement_data_dic(income_statement):
     income_data['tax_rate'] = tax_rate
     income_data['research_development'] = research_development
     income_data['sga_expense'] = sga_expense
+    income_data['ebitda'] = ebitda
     income_data['rd_intensity'] = rd_intensity
     income_data['sga_ratio'] = sga_ratio
     

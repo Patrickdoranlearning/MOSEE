@@ -227,3 +227,85 @@ Verdict: WATCHLIST until price provides margin of safety.
 3. **Never compromise on MoS** - Even for the best companies
 4. **Multi-lens view** - Consider all perspectives before deciding
 5. **Actionable output** - Clear verdicts with specific actions
+
+---
+
+## Quality Capitulation (price–fundamentals divergence screen)
+
+A **screen**, not a verdict. It never enters `_determine_verdict`, never moves a
+verdict, score, valuation range or confidence level, and has never been validated
+against a realised outcome. It produces candidates for investigation.
+
+### What it looks for
+Businesses whose share price has fallen much further than their **through-cycle
+earning power**. "Profitable" here does not mean profitable this year: a company
+earning €200m against €2bn of normal earning power at a €12bn market cap is
+trading at 6× normal earnings, not the 60× its trailing P/E reports. Currently
+loss-making companies are deliberately in scope — the Doubler preset cannot see
+them at all, because `implied_annual_return` is built on projected earnings.
+
+### The score is out of 90, not 100
+| Leg | Points |
+|---|---|
+| Business quality (price-free, scored over evidenced dimensions only) | 25 |
+| Valuation on normalised earning power | 18 |
+| Price capitulation | 12 |
+| Fundamental resilience (incl. the Earnings Recovery Gap) | 15 |
+| Balance-sheet safety | 20 |
+| *Temporary vs permanent impairment* | *10 — reserved, never scored by machine* |
+
+The reserved ten points are the judgement the whole strategy consists of.
+Fabricating them from margin slopes would manufacture exactly the thing the edge
+is made of, so `qc_total` stays NULL until **a person answers it** — which means
+the "above 80 warrants serious investigation" band is unreachable without the
+investigation having happened.
+
+#### Earning the last ten points
+Three questions, answered in writing, on the stock page's **Capitulation** tab or
+via `python scripts/record_qc_assessment.py TICKER`:
+
+1. *The shares collapsed because…* (name it in one sentence, or you are not ready)
+2. *Is that problem temporary or permanent — and what is your evidence?*
+3. *How do I lose 50% permanently from here?*
+
+Plus a judgement (**Temporary / Can't tell yet / Permanent**) and a conviction
+(High / Medium / Low). Points: temporary 10 / 7.5 / 5 by conviction; uncertain
+4 / 3 / 2 — "I don't know yet" is honest and should not pay like a reasoned case;
+**permanent scores zero and rejects the candidate**, because concluding the
+earning power is gone outranks any mechanical leg.
+
+Answers under 40 characters are refused. The validation is not bureaucracy: it is
+the mechanism that stops a 100-point score being typed rather than earned.
+
+**Assessments expire.** After 12 months, or sooner if the drawdown moves more than
+15 points, `qc_total` returns to NULL until it is rewritten — a thesis formed at
+−55% is not a thesis about the same company at −80%, and a judgement written two
+years ago about a situation that has since moved is a memory, not evidence.
+Assessments are stored per ticker with their full history, so they survive
+re-analysis: this week's run never erases last month's thinking.
+
+### Three properties worth knowing
+- **Solvency multiplies, it does not add.** The additive total is multiplied by a
+  `survival_factor` in [0,1] that falls to zero on any hard exclusion. Business
+  quality cannot outvote a balance sheet: if the company recapitalises, the
+  quality accrues to whoever bought the rescue paper.
+- **The screen sorts on `qc_low`**, the conservative end of the normalisation
+  interval — the right ranking for an owner who never sells is by the branch you
+  cannot exit from.
+- **Deeper is not better.** The drawdown band is a plateau (rising to 50%, flat to
+  70%, decaying to zero by 85%). Past roughly 75%, a market containing analysts,
+  creditors and a board has spent months failing to find a buyer, and the prior
+  that they collectively know something shifts hard.
+
+### What it refuses
+`insufficient_data` is a deliberate answer, not a low score. The screen refuses
+when the debt row is missing (leverage unknown is not leverage safe), when fewer
+than 6 years of EBIT are available, when a recent slump dominates the window
+(`years >= 2 × depressed_years + 3`), when the estimators disagree by more than
+60%, or when less than 60 of the 90 points are assessable.
+
+**Practical limit:** without an FMP key, non-US companies get roughly 4–5 years of
+statement history (measured, not assumed: SEC EDGAR's 20-year depth is US-only).
+Most European names are therefore refused rather than scored. That is the honest
+outcome, not a bug — but it means the screen is, in practice, largely US-only
+today.

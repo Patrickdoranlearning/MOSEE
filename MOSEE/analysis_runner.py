@@ -92,8 +92,7 @@ def run_single_analysis(
         ticker: Stock ticker symbol.
         start_date: Price-history start (YYYY-MM-DD).
         end_date: Price-history end (YYYY-MM-DD).
-        ticker_info: Metadata dict (name/industry/country/cap and optional
-            fiftyTwoWeekHigh/Low). May be an empty dict when unknown.
+        ticker_info: Metadata dict (name/industry/country/cap). May be an empty dict when unknown.
         db_client: Optional DB client for warehouse-first fundamentals and
             financial-history persistence (weekly/on-demand paths).
         include_scuttlebutt: compute the Fisher scuttlebutt / competitive-advantage
@@ -155,6 +154,12 @@ def run_single_analysis(
         if pd.isnull(current_price):
             print(f"✗ No valid close prices", end=" ")
             return None
+
+        # Already downloaded for this analysis, so storing it costs no request.
+        # Saved before the fundamentals gates: a ticker with prices but no usable
+        # statements still has its prices kept.
+        if db_client is not None:
+            db_client.save_price_history(ticker, stock_data, stock_currency)
 
         # Get fundamental data (warehouse-first, then external APIs)
         fundamentals = fundamental_downloads(ticker, db_client=db_client)
@@ -850,6 +855,16 @@ def run_single_analysis(
                 'stockholders_equity': series_to_yearly(balance_sheet_dic.get('stockholders_equity', pd.Series())),
                 'total_debt': series_to_yearly(balance_sheet_dic.get('total_debt', pd.Series())),
                 'cash_on_hand': float(balance_sheet_dic.get('cash_onhand', 0)) if not pd.isna(balance_sheet_dic.get('cash_onhand', 0)) else 0,
+                # QC 1.7: per-year cash. The historic enterprise-value band needs cash
+                # as a SERIES — EV is a sum, and reusing today's cash for every past
+                # year is silently wrong precisely when cash is moving (the capitulation
+                # case). The scalar above is retained unchanged for existing consumers.
+                'cash_and_equivalents': series_to_yearly(balance_sheet_dic.get('cash_df', pd.Series())),
+                # Dilution/refinancing precursors. A maturity SCHEDULE is not
+                # available anywhere in MOSEE, so the short-term share of debt is
+                # the nearest honest proxy for refinancing pressure — a company can
+                # be solvent on the balance sheet and insolvent on the calendar.
+                'short_term_debt': series_to_yearly(balance_sheet_dic.get('short_term_debt', pd.Series())),
                 'current_ratio': float(current_assets_latest / current_liabilities_latest) if (current_assets_latest is not None and current_liabilities_latest is not None and current_liabilities_latest > 0) else None,
             },
             'income_statement': {
@@ -860,6 +875,10 @@ def run_single_analysis(
                 'gross_margin': series_to_yearly(income_dic.get('gross_margin', pd.Series())),
                 'operating_margin': series_to_yearly(income_dic.get('operating_margin', pd.Series())),
                 'net_margin': series_to_yearly(income_dic.get('net_margin', pd.Series())),
+                # REPORTED EBITDA where a source supplied one (Yahoo Timeseries
+                # carries annualEBITDA). Empty when absent — the consumer then
+                # falls back to the EBIT + D&A proxy and says so.
+                'ebitda': series_to_yearly(income_dic.get('ebitda', pd.Series())),
             },
             'cash_flow': {
                 'operating_cash_flow': series_to_yearly(cf_dic.get('operating_cash_flow', pd.Series())),
@@ -877,12 +896,35 @@ def run_single_analysis(
             },
         }
 
-        # ===== PRICE HISTORY FOR SNAPSHOT =====
-        # 52-week high/low from ticker info
-        all_metrics['fifty_two_week_high'] = ticker_info.get('fiftyTwoWeekHigh')
-        all_metrics['fifty_two_week_low'] = ticker_info.get('fiftyTwoWeekLow')
+        # ===== CURRENCY CONTRACT (QC 1.7) =====
+        # The engine holds two currency spaces: statements/market cap are converted
+        # to USD, while price_history_monthly stays in TRADING currency (minor units
+        # already normalised, never FX-converted). Any metric that mixes them without
+        # care is the Market-MoS currency bug again. Expose the three facts a consumer
+        # needs to stay honest — these exist today only inside the raw_data snapshot,
+        # which never reaches scoring. Exposed, never recomputed or re-fetched.
+        all_metrics['stock_currency'] = stock_currency
+        all_metrics['reporting_currency'] = reporting_currency
+        all_metrics['reporting_to_usd_rate'] = float(reporting_to_usd_rate) if not pd.isna(reporting_to_usd_rate) else 1.0
 
-        # 5-year monthly closing prices for sparkline chart
+        # ===== PRICE HISTORY FOR SNAPSHOT =====
+        # 52-week high/low in USD, the unit of the current price they are shown
+        # beside. Taken from our own prices: Yahoo's fields are in the quoted unit
+        # (pence, fils), and batch runs never fetched them at all.
+        last_year = stock_data.loc[stock_data.index[-1] - pd.DateOffset(years=1):]
+        year_high, year_low = last_year['High'].max(), last_year['Low'].min()
+        all_metrics['fifty_two_week_high'] = (
+            float(year_high * trading_to_usd_rate) if pd.notna(year_high) else None)
+        all_metrics['fifty_two_week_low'] = (
+            float(year_low * trading_to_usd_rate) if pd.notna(year_low) else None)
+
+        # Monthly closing prices over the FULL fetched window (PRICE_LOOKBACK_YEARS,
+        # MOSEE/constants.py — ~15y, not the 5y this comment used to claim). Two
+        # consumers with different needs: the capitulation screen wants the whole
+        # window so it can see a pre-2020 high, while the stock-page sparkline slices
+        # the recent tail at the display site. One series, sliced where it is shown.
+        # NOTE: these closes are in TRADING currency (minor units normalised, never
+        # FX-converted) — see the currency contract above.
         if stock_data is not None and not stock_data.empty:
             close_col = stock_data['Close']
             # Flatten MultiIndex columns if present (yfinance sometimes returns ticker-indexed columns)
@@ -928,6 +970,46 @@ def run_single_analysis(
         # dividend yield). None when guardrails fail — never a fabricated number.
         implied_annual_return = compute_implied_annual_return(intel_report, all_metrics)
         all_metrics['implied_annual_return'] = implied_annual_return
+
+        # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
+        # Computed AFTER the intelligence report, deliberately: the verdict, the
+        # valuation range and every score above are already final by this point, so
+        # QC cannot influence them — verdict-neutrality holds by construction rather
+        # than by discipline. QC is a screen; it produces candidates, not decisions.
+        # It also depends on business_quality_breakdown, which the report supplies.
+        try:
+            from MOSEE.scoring.quality_capitulation import calculate_quality_capitulation
+            from MOSEE.qc_assessment import assessment_from_row
+
+            # The narrative assessment — the reserved 10 points — lives on its own
+            # table so it survives re-analysis: a judgement written last month must
+            # not be erased by this week's run. Absent (the normal case) the score
+            # stays out of 90 and qc_total stays None.
+            qc_assessment = None
+            if db_client is not None:
+                try:
+                    qc_assessment = assessment_from_row(db_client.get_qc_assessment(ticker))
+                except Exception:
+                    qc_assessment = None
+
+            qc = calculate_quality_capitulation(all_metrics, assessment=qc_assessment)
+            all_metrics['quality_capitulation'] = qc.to_dict()
+            all_metrics['qc_mechanical'] = qc.qc_mechanical
+            all_metrics['qc_low'] = qc.qc_low
+            all_metrics['qc_total'] = qc.qc_total
+            all_metrics['qc_status'] = qc.qc_status
+            all_metrics['qc_band'] = qc.qc_band
+            all_metrics['qc_drawdown'] = qc.capitulation.get('drawdown_from_high')
+            all_metrics['qc_normalized_ebit'] = qc.normalisation.get('normalized_ebit')
+            all_metrics['qc_net_debt_ebitda'] = qc.normalisation.get('net_debt_to_ebitda')
+            all_metrics['qc_statement_years'] = qc.normalisation.get('years_used')
+            all_metrics['qc_narrative_assessed'] = bool(qc.narrative.get('applied'))
+        except Exception as e:
+            # A screen must never take down an analysis. Absent QC reads as
+            # not-assessed, which is honest; a crashed run is not.
+            print(f"    Quality Capitulation skipped: {e}")
+            all_metrics['quality_capitulation'] = None
+            all_metrics['qc_status'] = 'not_assessed'
 
         # Per-share valuations for the result dict (the contract profile.py's
         # `Valuations` expects — consistent with the intelligence report). Totals

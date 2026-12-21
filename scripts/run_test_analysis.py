@@ -18,6 +18,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from MOSEE.db_client import MOSEEDatabaseClient, init_database
+from MOSEE.constants import price_history_start_date
 
 # Import the analysis function from weekly analysis
 from scripts.run_weekly_analysis import run_single_analysis
@@ -99,8 +100,11 @@ def main():
     print("")
     print("Running analysis...")
 
-    start_date = "2020-01-01"
+    # Price-history window: ONE shared lookback (MOSEE/constants.py), never a
+    # literal. All four entry scripts must agree — a differently-windowed
+    # on-demand run would upsert over the weekly row with a different drawdown.
     end_date = datetime.now().strftime("%Y-%m-%d")
+    start_date = price_history_start_date(end_date)
 
     results = []
     for idx, ticker_info in enumerate(tickers):

@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-MOSEE Weekly Analysis Runner
+MOSEE Market Analysis Runner
 
-This script runs the full MOSEE stock analysis and pushes results to Supabase.
-Designed to be run weekly via GitHub Actions or manually.
+Runs the MOSEE stock analysis and saves results to Postgres.
+
+Two modes:
+  - Rolling (MOSEE_ROLLING=1) — what .github/workflows/market-refresh.yml runs every
+    day. Takes the stocks that are due a refresh, longest-waiting first, and stops
+    cleanly when its time budget is spent. Tomorrow's run carries on from there, so
+    the full 7,049-stock universe never has to fit in one 6h GitHub job and a crash
+    costs nothing but that day's remainder.
+  - Batch (default) — one pass over a filtered list, for manual/local use.
 
 Usage:
     python scripts/run_weekly_analysis.py
@@ -13,14 +20,19 @@ Environment Variables Required:
     
 Optional:
     MOSEE_DEBUG - Set to "1" to analyze fewer stocks for testing
+    MOSEE_ROLLING - Set to "1" for rolling mode
+    MOSEE_REFRESH_DAYS - Rolling: days before an analysed stock is due again (28)
+    MOSEE_TIME_BUDGET_MINUTES - Rolling: stop starting new stocks after this (300)
+    MOSEE_DB_LIMIT_MB - Stop before the database reaches its plan's size limit
 """
 
 import os
 import sys
+import time
 import hashlib
 from collections import Counter
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, Optional, List, Tuple
 
 # Add project root to path
@@ -41,8 +53,13 @@ from MOSEE.db_client import MOSEEDatabaseClient, init_database
 # `run_single_analysis` from this module (e.g. scripts/run_test_analysis.py)
 # keep working.
 from MOSEE.analysis_runner import run_single_analysis
+from MOSEE.constants import price_history_start_date
 from MOSEE.data_retrieval import rate_limiter
-from MOSEE.data_retrieval.market_data import get_exchange_rate_to_usd
+from MOSEE.data_retrieval.market_data import (
+    SUPPORTED_CURRENCIES,
+    get_exchange_rate_to_usd,
+    normalize_currency_code,
+)
 
 # Circuit breaker: abort the run if this many tickers in a row return no data.
 # A long unbroken run of empty responses almost always means we have been
@@ -55,6 +72,27 @@ MAX_CONSECUTIVE_FAILURES = 25
 # even if the circuit breaker never tripped (e.g. widespread but non-consecutive
 # failures).
 MAX_FAILURE_RATE = 0.5
+
+# A database that rejects this many saves in a row is full or unreachable. The
+# no-data breaker cannot see this: the downloads themselves are succeeding.
+MAX_CONSECUTIVE_SAVE_FAILURES = 5
+
+# Stop when the database passes this share of MOSEE_DB_LIMIT_MB. A full Neon
+# database rejects ALL writes, which would also break the website's own tables.
+DB_STOP_FRACTION = 0.9
+SAVE_FAILED = 'database save failed'
+DB_SIZE_CHECK_EVERY = 25
+
+# ~10% of the universe file is delisted. Each failure in a row pushes the next
+# attempt further out, but never to "never": symbols do get relisted. The first
+# retry is next-day, so a passing network fault costs a live stock one day.
+FAILURE_RETRY_DAYS = (1, 7, 28, 90)
+
+# Largest first, so the stocks that matter most fill in first on a cold start.
+CAP_ORDER = {
+    cap: rank for rank, cap in enumerate(
+        ["mega", "extra_large", "large", "medium", "small", "extra_small"])
+}
 
 # Methodology-version stamp (PLAN-bagger-methodology, task 1.8). Merged into
 # mosee_analysis_runs.scope at run start so PLAN-verdict-outcomes' enrollment can
@@ -170,6 +208,90 @@ def apply_universe_filters(
     return out
 
 
+def select_due_tickers(
+    df: pd.DataFrame,
+    statuses: Dict[str, Dict[str, Any]],
+    refresh_days: int,
+    now: datetime,
+) -> pd.DataFrame:
+    """
+    The rolling run's work list: rows due a refresh, longest-waiting first.
+
+    Never-attempted tickers come first (largest companies first among them), then
+    the oldest attempt. Ordering purely by age is what guarantees no ticker is
+    starved, however little a single day gets through.
+    """
+    never = datetime.min.replace(tzinfo=timezone.utc)
+
+    def last_attempt(ticker: str) -> datetime:
+        status = statuses.get(ticker)
+        return status['last_attempt_at'] if status else never
+
+    def is_due(ticker: str) -> bool:
+        status = statuses.get(ticker)
+        if not status:
+            return True
+        failures = status['consecutive_failures']
+        wait = refresh_days
+        if failures:
+            wait = FAILURE_RETRY_DAYS[min(failures, len(FAILURE_RETRY_DAYS)) - 1]
+        return now - status['last_attempt_at'] >= timedelta(days=wait)
+
+    due = df[df['ticker'].map(is_due).astype(bool)]
+    order = sorted(
+        range(len(due)),
+        key=lambda i: (
+            last_attempt(due['ticker'].iloc[i]),
+            CAP_ORDER.get(due['cap'].iloc[i], len(CAP_ORDER)),
+        ),
+    )
+    return due.iloc[order]
+
+
+def yahoo_is_reachable() -> bool:
+    """
+    Probe a company that certainly exists on every endpoint the engine needs (Yahoo
+    can block one and not the others). Tells a real block apart from a run
+    of delisted tickers, which the rolling order naturally groups together.
+    """
+    # The probe must hit the network, not a response cached before the block.
+    rate_limiter.clear_cache()
+    end = datetime.now()
+    try:
+        prices = rate_limiter.download_stock_data(
+            'AAPL',
+            start=(end - timedelta(days=10)).strftime('%Y-%m-%d'),
+            end=end.strftime('%Y-%m-%d'),
+        )
+        statements = rate_limiter.get_financial_statements('AAPL')
+        quote = rate_limiter.get_fast_info('AAPL')
+        return (not prices.empty and not statements['financials'].empty
+                and quote['currency'] == 'USD')
+    except Exception as e:
+        print(f"  [probe] Yahoo check failed: {e}")
+        return False
+
+
+def _no_result_reason(row) -> Tuple[str, bool]:
+    """
+    Why the engine returned nothing, and whether that is the ticker's own fault.
+
+    The engine returns None for missing data and for currency problems alike. A
+    missing exchange rate is an outage that hits every stock in that currency, so
+    it must not count against any one of them.
+    """
+    for column in ('financial_currency', 'currency'):
+        code = row.get(column)
+        if not isinstance(code, str):
+            continue
+        code = normalize_currency_code(code)
+        if code not in SUPPORTED_CURRENCIES:
+            return f'unsupported currency {code}', True
+        if get_exchange_rate_to_usd(code) is None:
+            return f'no exchange rate for {code}', False
+    return 'no data', True
+
+
 def print_banner():
     """Print MOSEE banner."""
     print("""
@@ -279,10 +401,12 @@ def _enroll_outcome(db_client, run_id: str, ticker: str, result: Dict[str, Any],
 
     confidence_score = (result.get("confidence") or {}).get("score")
 
-    db_client.enroll_verdict_outcome(
+    all_metrics = result.get("all_metrics") or {}
+    sector = result.get("industry")
+
+    common = dict(
         ticker=ticker,
         run_id=run_id,
-        verdict=verdict,
         entry_price_native=entry_price_native,
         entry_currency=stock_currency,
         fx_native_to_eur=fx_native_to_eur,
@@ -291,7 +415,35 @@ def _enroll_outcome(db_client, run_id: str, ticker: str, result: Dict[str, Any],
         quality_score=quality_score,
         margin_of_safety=margin_of_safety,
         confidence_score=confidence_score,
+        sector=sector,
     )
+
+    db_client.enroll_verdict_outcome(verdict=verdict, signal_type="VERDICT", **common)
+
+    # Enrol the QUALITY CAPITULATION band as its own signal.
+    #
+    # Enrolment fires on a change in the signal being tracked. A capitulation
+    # candidate's defining feature is that its price collapses while its verdict
+    # sits still — so tracking only verdict changes would generate exactly zero
+    # observations for the population this screen exists to find, and the screen
+    # could never be validated no matter how long it ran.
+    qc_band = all_metrics.get("qc_band")
+    if qc_band:
+        norm = (all_metrics.get("quality_capitulation") or {}).get("normalisation") or {}
+        db_client.enroll_verdict_outcome(
+            verdict=verdict,
+            signal_type="QC_BAND",
+            signal_value=qc_band,
+            qc_low=all_metrics.get("qc_low"),
+            qc_band=qc_band,
+            # Stored so the normalisation itself can be back-checked against
+            # realised earnings in ~3 years — a much faster and more decisive
+            # evidence loop than waiting 5 years for a price barrier.
+            norm_ebit_at_entry=norm.get("normalized_ebit"),
+            norm_dispersion_at_entry=norm.get("dispersion"),
+            norm_years_at_entry=norm.get("years_used"),
+            **common,
+        )
 
 
 def run_analysis(
@@ -303,6 +455,9 @@ def run_analysis(
     debug: bool = False,
     db_client=None,
     run_id: Optional[str] = None,
+    refresh_days: Optional[int] = None,
+    time_budget_minutes: Optional[float] = None,
+    db_limit_mb: Optional[float] = None,
 ) -> Tuple[List[Dict[str, Any]], int, Dict[str, Any]]:
     """
     Run MOSEE analysis on filtered stocks.
@@ -316,12 +471,19 @@ def run_analysis(
         max_stocks: Maximum number of stocks to analyze
         skip_stocks: Number of stocks to skip (for batch processing, e.g., skip=100 to start at 101)
         debug: If True, analyze fewer stocks for testing
+        refresh_days: Rolling mode when set (needs db_client): only stocks due a
+            refresh, longest-waiting first. See select_due_tickers.
+        time_budget_minutes: Stop cleanly, not as a failure, after this long
+        db_limit_mb: Stop as the database nears this size
 
     Returns:
         (results, saved_count, run_stats) where run_stats is a dict with
-        'attempted', 'failed_count', 'failure_reasons' (reason -> count) and
-        'circuit_broken' (bool).
+        'attempted', 'failed_count', 'failure_reasons' (reason -> count),
+        'known_bad' (failures among tickers that had already failed last time),
+        'remaining' (selected but not reached) and 'abort_reason' (None unless the
+        run had to be cut short by a fault).
     """
+    run_started = time.monotonic()
     # Apply filters. None means "filter lifted" (full market) — legacy defaults
     # live in the signature (DEFAULT_COUNTRIES/DEFAULT_CAP_SIZES), and main()
     # resolves env/full-market semantics via resolve_filters().
@@ -333,6 +495,13 @@ def run_analysis(
     # limit windowing — this is the D7 "which universe produced this cohort"
     # figure, independent of how a run is batched.
     rows_after_filter = int(len(filtered_df))
+
+    statuses: Dict[str, Dict[str, Any]] = {}
+    if refresh_days is not None:
+        statuses = db_client.get_ticker_statuses()
+        filtered_df = select_due_tickers(
+            filtered_df, statuses, refresh_days, datetime.now(timezone.utc))
+        print(f"  {len(filtered_df)} of {rows_after_filter} stocks are due a refresh")
 
     # Limit for debug mode
     if debug:
@@ -349,8 +518,11 @@ def run_analysis(
     print(f"  Analyzing {len(filtered_df)} stocks...")
 
     # Date range
-    start_date = "2020-01-01"
+    # Price-history window: ONE shared lookback (MOSEE/constants.py), never a
+    # literal. All four entry scripts must agree — a differently-windowed
+    # on-demand run would upsert over the weekly row with a different drawdown.
     end_date = datetime.now().strftime("%Y-%m-%d")
+    start_date = price_history_start_date(end_date)
 
     results = []
     saved_count = 0
@@ -363,8 +535,19 @@ def run_analysis(
     # distinguished at this layer without changing the single-engine return
     # contract. Exceptions are tallied by their class name.
     failure_reasons: Counter = Counter()
-    circuit_broken = False
+    known_bad = 0
+    consecutive_save_failures = 0
+    abort_reason: Optional[str] = None
+    # Failures not yet written to the ledger. If they turn out to be a Yahoo block
+    # they say nothing about the tickers, so they are dropped, not recorded.
+    unconfirmed_failures: List[Tuple[str, str]] = []
     total = len(filtered_df)
+
+    def confirm_failures():
+        if db_client:
+            for failed_ticker, reason in unconfirmed_failures:
+                db_client.record_ticker_attempt(failed_ticker, reason)
+        unconfirmed_failures.clear()
 
     # EUR→USD once per run (cached in market_data's per-process FX cache). Used to
     # compose each enrollment's native→EUR cross rate. None → outcomes enroll with
@@ -380,7 +563,26 @@ def run_analysis(
 
     for idx, (_, row) in enumerate(filtered_df.iterrows()):
         ticker = row['ticker']
+
+        if time_budget_minutes and time.monotonic() - run_started >= time_budget_minutes * 60:
+            print(f"  Time budget of {time_budget_minutes:g} min reached; "
+                  f"{total - attempted} stocks carry over to the next run.")
+            break
+        if db_limit_mb and db_client and idx % DB_SIZE_CHECK_EVERY == 0:
+            try:
+                size_mb = db_client.get_database_size_mb()
+            except Exception as e:
+                # A dropped connection; the next query reconnects.
+                print(f"  [warn] could not check database size: {e}")
+                size_mb = 0
+            if size_mb >= db_limit_mb * DB_STOP_FRACTION:
+                abort_reason = (f"Database nearly full: {size_mb:.0f} MB of {db_limit_mb:.0f} MB. "
+                                f"Upgrade the Neon plan and raise MOSEE_DB_LIMIT_MB.")
+                break
+
         attempted += 1
+        failure: Optional[str] = None
+        tickers_fault = True
 
         ticker_info = {
             'name': row.get('name'),
@@ -413,6 +615,10 @@ def run_analysis(
                 if db_client and run_id:
                     if db_client.save_analysis_result(run_id, result):
                         saved_count += 1
+                        consecutive_save_failures = 0
+                    else:
+                        failure = SAVE_FAILED
+                        consecutive_save_failures += 1
                     # Enroll into the prospective validation ledger BEFORE raw_data
                     # is popped — entry price + trading FX live only in market_data.
                     # Enrollment failures never break the analysis loop.
@@ -424,38 +630,75 @@ def run_analysis(
                     if raw:
                         db_client.save_raw_data(ticker, raw)
 
-                results.append(result)
-                print(f"✓ {verdict}")
-                consecutive_failures = 0
+                if failure is None:
+                    results.append(result)
+                    print(f"✓ {verdict}")
+                else:
+                    print(f"✗ {failure}")
             else:
                 print("✗ No data")
-                failed_count += 1
-                consecutive_failures += 1
-                failure_reasons['no data'] += 1
+                failure, tickers_fault = _no_result_reason(row)
         except Exception as e:
             print(f"✗ Error: {e}")
-            failed_count += 1
-            consecutive_failures += 1
-            failure_reasons[type(e).__name__] += 1
+            failure = type(e).__name__
 
-        # Circuit breaker: a long unbroken run of failures means the network
-        # path is dead (IP block / silent rate limit). Abort loudly rather than
-        # burning every remaining ticker as "no data". Per-ticker upserts above
-        # have already checkpointed all completed work.
+        if failure is None:
+            consecutive_failures = 0
+            confirm_failures()
+            if db_client:
+                db_client.record_ticker_attempt(ticker)
+            continue
+
+        failed_count += 1
+        failure_reasons[failure] += 1
+        if statuses.get(ticker, {}).get('consecutive_failures'):
+            known_bad += 1
+
+        if failure == SAVE_FAILED:
+            # Recorded so that a stock whose row can never be saved moves off the front
+            # of the queue instead of aborting every future run. If the database
+            # itself is down this write fails too and the stock stays due.
+            db_client.record_ticker_attempt(ticker, failure)
+            if consecutive_save_failures >= MAX_CONSECUTIVE_SAVE_FAILURES:
+                abort_reason = (f"Database rejected {consecutive_save_failures} saves in a row "
+                                f"(full or unreachable).")
+                break
+            continue
+
+        consecutive_failures += 1
+        if tickers_fault:
+            unconfirmed_failures.append((ticker, failure))
+
+        # Circuit breaker: a long unbroken run of failures usually means the
+        # network path is dead (IP block / silent rate limit). Confirm with a probe,
+        # then abort loudly rather than burning every remaining ticker as "no
+        # data". Per-ticker upserts above have already checkpointed completed work.
         if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
-            circuit_broken = True
-            print("")
-            print(f"  ✗✗✗ CIRCUIT BREAKER TRIPPED: {consecutive_failures} consecutive "
-                  f"tickers returned no data.")
-            print(f"      This signals an IP block or silent rate limiting. "
-                  f"Aborting the run.")
+            if yahoo_is_reachable():
+                print(f"  {consecutive_failures} failures in a row, but Yahoo is answering: "
+                      f"these symbols are dead. Carrying on.")
+                consecutive_failures = 0
+                confirm_failures()
+                continue
+            abort_reason = (f"Circuit breaker tripped: {consecutive_failures} consecutive "
+                            f"no-data tickers and Yahoo is not answering (IP block / rate limiting).")
             break
+
+    # The tail of a finished run: too short to trip the breaker, so take it at face
+    # value. After an abort it is evidence about the fault, not about the tickers.
+    if abort_reason is None:
+        confirm_failures()
+    else:
+        print("")
+        print(f"  ✗✗✗ RUN ABORTED: {abort_reason}")
 
     run_stats = {
         'attempted': attempted,
         'failed_count': failed_count,
         'failure_reasons': dict(failure_reasons),
-        'circuit_broken': circuit_broken,
+        'known_bad': known_bad,
+        'remaining': total - attempted,
+        'abort_reason': abort_reason,
         'rows_after_filter': rows_after_filter,
     }
     return results, saved_count, run_stats
@@ -513,18 +756,28 @@ def main():
     skip_stocks = int(os.environ.get("MOSEE_SKIP", "0"))
     max_stocks: Optional[int] = None if full_market else int(os.environ.get("MOSEE_LIMIT", "100"))
 
+    # Rolling mode: no batch cap, bounded by the time budget instead.
+    rolling = os.environ.get("MOSEE_ROLLING", "0") == "1"
+    refresh_days = int(os.environ.get("MOSEE_REFRESH_DAYS") or 28) if rolling else None
+    time_budget = float(os.environ.get("MOSEE_TIME_BUDGET_MINUTES") or 300) if rolling else None
+    if rolling:
+        max_stocks = None
+    db_limit_mb = float(os.environ.get("MOSEE_DB_LIMIT_MB") or 0) or None
+
     # Run-id + trigger metadata supplied by the API route (or the cron job).
     preassigned_run_id = os.environ.get("MOSEE_RUN_ID") or None
     run_kind = os.environ.get("MOSEE_RUN_KIND", "scheduled")  # 'manual' | 'scheduled'
     triggered_by = os.environ.get("MOSEE_TRIGGERED_BY") or None
 
-    print(f"Starting MOSEE Weekly Analysis - {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    print(f"Starting MOSEE Analysis - {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     print(f"  Debug mode: {'ON' if debug_mode else 'OFF'}")
     print(f"  Full market: {'ON' if full_market else 'OFF'}")
     print(f"  Countries: {countries_label}")
     print(f"  Cap sizes: {caps_label}")
     print(f"  Clear data: {'YES' if clear_data else 'NO'}")
-    if full_market:
+    if rolling:
+        print(f"  Rolling: refresh every {refresh_days} days, {time_budget:g} min budget")
+    elif full_market:
         print(f"  Skip: {skip_stocks}, Limit: ALL (full-market deep-dive)")
     else:
         print(f"  Skip: {skip_stocks}, Limit: {max_stocks} (stocks {skip_stocks + 1}-{skip_stocks + max_stocks})")
@@ -568,6 +821,7 @@ def main():
         "debug": debug_mode,
         "skip": skip_stocks,
         "limit": max_stocks,
+        "rolling": rolling,
         # Effective universe filters this run resolved to (Phase 1 semantics).
         "countries": countries_label,
         "cap_sizes": caps_label,
@@ -609,6 +863,9 @@ def main():
             skip_stocks=skip_stocks if not debug_mode else 0,
             db_client=client,
             run_id=run_id,
+            refresh_days=refresh_days,
+            time_budget_minutes=time_budget,
+            db_limit_mb=db_limit_mb,
         )
 
         # Fold the post-filter universe count into scope.universe (D7). The `||`
@@ -622,8 +879,12 @@ def main():
         attempted = run_stats['attempted']
         failed_count = run_stats['failed_count']
         failure_reasons = run_stats['failure_reasons']
-        circuit_broken = run_stats['circuit_broken']
-        failure_rate = (failed_count / attempted) if attempted else 0.0
+        abort_reason = run_stats['abort_reason']
+        # Tickers that already failed last time are expected to fail again; a day
+        # that happens to retry a batch of delisted symbols is not a broken run.
+        fresh_attempts = attempted - run_stats['known_bad']
+        failure_rate = (
+            (failed_count - run_stats['known_bad']) / fresh_attempts if fresh_attempts else 0.0)
         fetch_stats = rate_limiter.get_fetch_stats()
         top_reasons = sorted(failure_reasons.items(), key=lambda kv: kv[1], reverse=True)[:5]
 
@@ -633,29 +894,31 @@ def main():
         print("=" * 64)
         print(f"  Tickers attempted:           {attempted}")
         print(f"  Saved (incremental):         {saved_count}")
-        print(f"  Failed:                      {failed_count} ({failure_rate:.0%})")
+        print(f"  Failed:                      {failed_count} "
+              f"({run_stats['known_bad']} already known dead; {failure_rate:.0%} of the rest)")
+        print(f"  Left for the next run:       {run_stats['remaining']}")
         if top_reasons:
             print("  Top failure reasons:")
             for reason, count in top_reasons:
                 print(f"    - {reason}: {count}")
         print(f"  yfinance requests made:      {fetch_stats.get('requests', 0)}")
         print(f"  Served from in-memory cache: {fetch_stats.get('cache_hits', 0)}")
-        if circuit_broken:
-            print(f"  Circuit breaker:             TRIPPED (>= {MAX_CONSECUTIVE_FAILURES} consecutive no-data)")
         print("=" * 64)
 
-        # Circuit breaker trip => fail the run loudly and exit non-zero.
-        if circuit_broken:
-            msg = (f"Circuit breaker tripped: {MAX_CONSECUTIVE_FAILURES}+ consecutive "
-                   f"no-data tickers (likely IP block / rate limiting). "
-                   f"Saved {saved_count}, failed {failed_count} of {attempted} attempted.")
+        # A fault cut the run short => fail it loudly and exit non-zero.
+        if abort_reason:
+            msg = (f"{abort_reason} Saved {saved_count}, "
+                   f"failed {failed_count} of {attempted} attempted.")
             client.complete_analysis_run(run_id, saved_count, msg)
             print("")
             print(f"✗ Analysis run ABORTED: {msg}")
             sys.exit(1)
 
         # High failure rate => fail the run even without a consecutive streak.
-        if attempted > 0 and failure_rate > MAX_FAILURE_RATE:
+        # Under one breaker's worth of tickers the rate is noise, except in a batch
+        # run, where a short list is the whole job.
+        enough = fresh_attempts >= (MAX_CONSECUTIVE_FAILURES if rolling else 1)
+        if enough and failure_rate > MAX_FAILURE_RATE:
             reasons_str = ", ".join(f"{r}={c}" for r, c in top_reasons)
             msg = (f"Failure rate {failure_rate:.0%} exceeds {MAX_FAILURE_RATE:.0%} "
                    f"({failed_count}/{attempted}). Top reasons: {reasons_str}")

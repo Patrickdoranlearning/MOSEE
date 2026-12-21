@@ -5,6 +5,7 @@ Handles all database operations for storing and retrieving
 stock analysis results using PostgreSQL (Vercel Postgres).
 """
 
+import math
 import os
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional
@@ -192,6 +193,21 @@ def init_database():
             confidence_level TEXT,
             confidence_score NUMERIC,
             implied_annual_return NUMERIC,
+            -- Quality Capitulation screen (price-fundamentals divergence).
+            -- qc_low is the CONSERVATIVE read and is what the screen sorts on:
+            -- for an owner who never sells, rank by the branch you cannot exit.
+            -- qc_total stays NULL until a person supplies the temporary-vs-
+            -- permanent judgment, so the ">80 warrants investigation" band is
+            -- unreachable without the investigation.
+            qc_mechanical NUMERIC,
+            qc_low NUMERIC,
+            qc_total NUMERIC,
+            qc_status TEXT,
+            qc_band TEXT,
+            qc_drawdown NUMERIC,
+            qc_normalized_ebit NUMERIC,
+            qc_net_debt_ebitda NUMERIC,
+            qc_statement_years INTEGER,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             UNIQUE(ticker, analysis_date)
@@ -203,6 +219,15 @@ def init_database():
     # EXISTS loop the runs table uses above.
     for col, ddl in [
         ("implied_annual_return", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS implied_annual_return NUMERIC"),
+        ("qc_mechanical", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_mechanical NUMERIC"),
+        ("qc_low", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_low NUMERIC"),
+        ("qc_total", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_total NUMERIC"),
+        ("qc_status", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_status TEXT"),
+        ("qc_band", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_band TEXT"),
+        ("qc_drawdown", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_drawdown NUMERIC"),
+        ("qc_normalized_ebit", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_normalized_ebit NUMERIC"),
+        ("qc_net_debt_ebitda", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_net_debt_ebitda NUMERIC"),
+        ("qc_statement_years", "ALTER TABLE mosee_stock_analyses ADD COLUMN IF NOT EXISTS qc_statement_years INTEGER"),
     ]:
         cur.execute(ddl)
     
@@ -212,6 +237,7 @@ def init_database():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_analyses_verdict ON mosee_stock_analyses(verdict)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_analyses_quality ON mosee_stock_analyses(quality_grade)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_analyses_run_id ON mosee_stock_analyses(run_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_analyses_qc_low ON mosee_stock_analyses(qc_low DESC NULLS LAST)")
 
     # Create raw data table for data transparency/auditing
     cur.execute("""
@@ -247,6 +273,36 @@ def init_database():
         )
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_fh_ticker_stmt ON mosee_financial_history(ticker, statement_type)")
+
+    # Daily price warehouse. One row per ticker per calendar year with parallel
+    # arrays, not one row per day: the full universe is ~23M trading days, which
+    # as plain rows costs several GB of tuple/index overhead against ~0.3GB here.
+    # closes are split-adjusted, NOT dividend-adjusted, in the MAJOR trading
+    # currency (GBP not pence) and never FX-converted.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_price_history (
+            ticker TEXT NOT NULL,
+            year INTEGER NOT NULL,
+            days SMALLINT[] NOT NULL,
+            closes REAL[] NOT NULL,
+            volumes REAL[] NOT NULL,
+            currency TEXT NOT NULL,
+            fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (ticker, year)
+        )
+    """)
+
+    # Per-ticker refresh ledger: decides which tickers a rolling run does next and
+    # keeps dead symbols from being re-requested every day.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_ticker_status (
+            ticker TEXT PRIMARY KEY,
+            last_attempt_at TIMESTAMPTZ NOT NULL,
+            last_success_at TIMESTAMPTZ,
+            consecutive_failures INTEGER NOT NULL DEFAULT 0,
+            last_failure_reason TEXT
+        )
+    """)
 
     # ─── Prospective validation ledger (verdict outcomes) ────────────────────
     # Every enrolled verdict becomes a triple-barrier bet (profit-take / stop /
@@ -321,7 +377,29 @@ def init_database():
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 
             -- One enrollment per ticker per analysis day → set-based idempotence.
-            UNIQUE(ticker, entry_analysis_date),
+            -- Which SIGNAL enrolled this bet. Enrolment used to fire only on a
+            -- verdict change, which meant a screen whose score moved while the
+            -- verdict sat still generated no observations at all — and that is
+            -- precisely the capitulation case (price falls, verdict stays HOLD).
+            -- A screen that is never sampled can never be validated.
+            signal_type TEXT NOT NULL DEFAULT 'VERDICT'
+                CHECK (signal_type IN ('VERDICT', 'QC_BAND')),
+            qc_low NUMERIC,
+            qc_band TEXT,
+            -- Clustering covariates, stored at entry because they cannot be
+            -- reconstructed later. Capitulation candidates arrive in sector/vintage
+            -- waves and are NOT independent bets; without these, any future
+            -- standard error is computed as if they were and comes out far too
+            -- small. That is how a base-rate screen gets reported as a discovery.
+            sector TEXT,
+            entry_vintage_quarter TEXT,
+            -- Normalisation provenance, so the estimate itself can be back-checked
+            -- against realised earnings in ~3 years — a far faster and more
+            -- decisive evidence loop than the 5-year return barrier.
+            norm_ebit_at_entry NUMERIC,
+            norm_dispersion_at_entry NUMERIC,
+            norm_years_at_entry INTEGER,
+            UNIQUE(ticker, entry_analysis_date, signal_type),
 
             -- Terminal states must carry their evidence.
             CHECK (status = 'OPEN' OR label_date IS NOT NULL)
@@ -333,6 +411,70 @@ def init_database():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_mvo_open_expiry ON mosee_verdict_outcomes(expiry_date) WHERE status = 'OPEN'")
 
     # Create SEC filings cache table (for AI analysis)
+    cur.execute("""
+        -- Additive migration for an already-created outcomes table.
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS signal_type TEXT NOT NULL DEFAULT 'VERDICT';
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS qc_low NUMERIC;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS qc_band TEXT;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS sector TEXT;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS entry_vintage_quarter TEXT;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS norm_ebit_at_entry NUMERIC;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS norm_dispersion_at_entry NUMERIC;
+        ALTER TABLE mosee_verdict_outcomes ADD COLUMN IF NOT EXISTS norm_years_at_entry INTEGER;
+
+        -- Widen the uniqueness key to include signal_type. Without this, a QC_BAND
+        -- enrolment landing on the same day as a VERDICT enrolment for the same
+        -- ticker is silently swallowed by ON CONFLICT DO NOTHING — the observation
+        -- would simply never exist, and nothing would report that it was dropped.
+        --
+        -- This drops a constraint, never a row: no data is touched, and the new key
+        -- is strictly weaker, so it cannot fail on existing rows that satisfied the
+        -- old one. Guarded so it is idempotent across runs.
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conname = 'mosee_verdict_outcomes_ticker_entry_analysis_date_key'
+            ) THEN
+                ALTER TABLE mosee_verdict_outcomes
+                    DROP CONSTRAINT mosee_verdict_outcomes_ticker_entry_analysis_date_key;
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conname = 'mosee_verdict_outcomes_ticker_date_signal_key'
+            ) THEN
+                ALTER TABLE mosee_verdict_outcomes
+                    ADD CONSTRAINT mosee_verdict_outcomes_ticker_date_signal_key
+                    UNIQUE (ticker, entry_analysis_date, signal_type);
+            END IF;
+        END $$;
+        
+        CREATE TABLE IF NOT EXISTS mosee_qc_assessments (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            ticker TEXT NOT NULL,
+            assessed_at DATE NOT NULL DEFAULT CURRENT_DATE,
+            author TEXT,
+            -- The judgment the Quality Capitulation screen refuses to make by
+            -- machine: is the trouble temporary operating distress, or has the
+            -- earning power been destroyed?
+            verdict TEXT NOT NULL CHECK (verdict IN ('TEMPORARY', 'UNCERTAIN', 'PERMANENT')),
+            conviction TEXT NOT NULL CHECK (conviction IN ('HIGH', 'MEDIUM', 'LOW')),
+            -- The three written answers (stages 3, 4 and 7). Substantive answers
+            -- to all three are required before any points are awarded.
+            answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+            notes TEXT,
+            -- The situation AS IT WAS when the judgment was written, so a thesis
+            -- formed at -55% is not silently reused at -80%.
+            drawdown_at_assessment NUMERIC,
+            qc_mechanical_at_assessment NUMERIC,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            -- One assessment per ticker per day; a re-think on the same day
+            -- replaces it, and earlier dates are kept as history.
+            UNIQUE(ticker, assessed_at)
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_qc_assess_ticker ON mosee_qc_assessments(ticker, assessed_at DESC)")
+
     cur.execute("""
         CREATE TABLE IF NOT EXISTS mosee_sec_filings (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -744,7 +886,15 @@ class MOSEEDatabaseClient:
             
             # Extract intelligence data
             intel = result.get("intelligence_report", {})
-            
+
+            # Quality Capitulation block. The engine writes these into all_metrics;
+            # they are lifted into real columns so the screen can filter and sort in
+            # SQL rather than by pulling every row's JSONB. A row analysed before
+            # this screen existed simply has no keys here and the columns stay NULL
+            # — which reads as "not assessed", never as a zero score.
+            _am = result.get("all_metrics") or {}
+            _qc = _am if isinstance(_am, dict) else {}
+
             # Handle nested structures
             if "quality" in intel:
                 quality_grade = intel.get("quality", {}).get("grade")
@@ -785,7 +935,9 @@ class MOSEEDatabaseClient:
                     buy_below_price, valuation_conservative, valuation_base, valuation_optimistic,
                     valuation_confidence, perspectives, strengths, concerns, action_items,
                     all_metrics, pad_mos, dcf_mos, book_mos, pad_mosee, dcf_mosee, book_mosee,
-                    confidence_level, confidence_score, implied_annual_return
+                    confidence_level, confidence_score, implied_annual_return,
+                    qc_mechanical, qc_low, qc_total, qc_status, qc_band,
+                    qc_drawdown, qc_normalized_ebit, qc_net_debt_ebitda, qc_statement_years
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s,
                     CURRENT_DATE, %s, %s, %s,
@@ -793,7 +945,9 @@ class MOSEEDatabaseClient:
                     %s, %s, %s, %s,
                     %s, %s, %s, %s, %s,
                     %s, %s, %s, %s, %s, %s, %s,
-                    %s, %s, %s
+                    %s, %s, %s,
+                    %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s
                 )
                 ON CONFLICT (ticker, analysis_date) DO UPDATE SET
                     run_id = EXCLUDED.run_id,
@@ -827,6 +981,15 @@ class MOSEEDatabaseClient:
                     confidence_level = EXCLUDED.confidence_level,
                     confidence_score = EXCLUDED.confidence_score,
                     implied_annual_return = EXCLUDED.implied_annual_return,
+                    qc_mechanical = EXCLUDED.qc_mechanical,
+                    qc_low = EXCLUDED.qc_low,
+                    qc_total = EXCLUDED.qc_total,
+                    qc_status = EXCLUDED.qc_status,
+                    qc_band = EXCLUDED.qc_band,
+                    qc_drawdown = EXCLUDED.qc_drawdown,
+                    qc_normalized_ebit = EXCLUDED.qc_normalized_ebit,
+                    qc_net_debt_ebitda = EXCLUDED.qc_net_debt_ebitda,
+                    qc_statement_years = EXCLUDED.qc_statement_years,
                     updated_at = now()
             """, (
                 run_id,
@@ -861,6 +1024,17 @@ class MOSEEDatabaseClient:
                 result.get("confidence", {}).get("level"),
                 convert_numpy_types(result.get("confidence", {}).get("score")),
                 convert_numpy_types(result.get("implied_annual_return")),
+                # QC block — read from all_metrics, where the engine stores it.
+                # Every value may be None; None means "not assessed", never zero.
+                convert_numpy_types(_qc.get("qc_mechanical")),
+                convert_numpy_types(_qc.get("qc_low")),
+                convert_numpy_types(_qc.get("qc_total")),
+                _qc.get("qc_status"),
+                _qc.get("qc_band"),
+                convert_numpy_types(_qc.get("qc_drawdown")),
+                convert_numpy_types(_qc.get("qc_normalized_ebit")),
+                convert_numpy_types(_qc.get("qc_net_debt_ebitda")),
+                convert_numpy_types(_qc.get("qc_statement_years")),
             ))
             
             conn.commit()
@@ -1084,6 +1258,141 @@ class MOSEEDatabaseClient:
             print(f"Error fetching history years for {ticker}: {e}")
             return []
 
+    # ===== Price Warehouse + Refresh Ledger =====
+
+    def save_price_history(self, ticker: str, stock_data, currency: str) -> bool:
+        """
+        Store daily closes and volumes, one row per calendar year.
+
+        Every full year in `stock_data` is rewritten, never only the newest: a later
+        split re-bases all earlier prices. The first year is usually partial, because
+        the fetch window rolls forward daily, so a fuller stored copy of it is kept;
+        that copy and any older years are re-based in place when a split has happened.
+
+        Args:
+            stock_data: get_stock_data() frame (DatetimeIndex, Close, Volume) —
+                already split-adjusted and in the major trading currency.
+        """
+        try:
+            closes = stock_data['Close']
+            closes = closes[closes.map(lambda v: v is not None and math.isfinite(v) and v > 0)]
+            if closes.empty:
+                return False
+            volumes = stock_data['Volume'].reindex(closes.index)
+
+            first_year = int(closes.index[0].year)
+
+            conn = self._get_conn()
+            cur = conn.cursor()
+
+            # Same day, stored price vs fetched price: any difference is a split.
+            cur.execute("""
+                SELECT year, days[1] AS day, closes[1] AS close FROM mosee_price_history
+                WHERE ticker = %s AND year > %s ORDER BY year LIMIT 1
+            """, (ticker, first_year))
+            stored = cur.fetchone()
+            if stored:
+                same_day = closes[(closes.index.year == stored['year'])
+                                  & (closes.index.dayofyear == stored['day'])]
+                rebase = float(same_day.iloc[0]) / stored['close'] if len(same_day) else 1.0
+                if abs(rebase - 1) > 0.001:
+                    cur.execute("""
+                        UPDATE mosee_price_history SET
+                            closes = (SELECT array_agg((v * %(f)s)::real ORDER BY i)
+                                      FROM unnest(closes) WITH ORDINALITY AS u(v, i)),
+                            volumes = (SELECT array_agg((v / %(f)s)::real ORDER BY i)
+                                       FROM unnest(volumes) WITH ORDINALITY AS u(v, i))
+                        WHERE ticker = %(ticker)s AND year <= %(first_year)s
+                    """, {'f': rebase, 'ticker': ticker, 'first_year': first_year})
+
+            for year, year_closes in closes.groupby(closes.index.year):
+                year_volumes = volumes.loc[year_closes.index]
+                cur.execute("""
+                    INSERT INTO mosee_price_history
+                        (ticker, year, days, closes, volumes, currency)
+                    VALUES (%s, %s, %s::smallint[], %s::real[], %s::real[], %s)
+                    ON CONFLICT (ticker, year) DO UPDATE SET
+                        days = EXCLUDED.days,
+                        closes = EXCLUDED.closes,
+                        volumes = EXCLUDED.volumes,
+                        currency = EXCLUDED.currency,
+                        fetched_at = now()
+                    WHERE (mosee_price_history.days, mosee_price_history.closes,
+                           mosee_price_history.volumes, mosee_price_history.currency)
+                        IS DISTINCT FROM
+                          (EXCLUDED.days, EXCLUDED.closes, EXCLUDED.volumes, EXCLUDED.currency)
+                      AND (EXCLUDED.year <> %s OR
+                           cardinality(EXCLUDED.days) >= cardinality(mosee_price_history.days))
+                """, (
+                    ticker, int(year),
+                    [int(d) for d in year_closes.index.dayofyear],
+                    [float(c) for c in year_closes],
+                    [float(v) if math.isfinite(v) else None for v in year_volumes],
+                    currency,
+                    first_year,
+                ))
+            conn.commit()
+            cur.close()
+            return True
+        except Exception as e:
+            print(f"Error saving price history for {ticker}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
+
+    def get_ticker_statuses(self) -> Dict[str, Dict[str, Any]]:
+        """Return the refresh ledger keyed by ticker."""
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM mosee_ticker_status")
+        rows = cur.fetchall()
+        conn.commit()
+        cur.close()
+        return {row['ticker']: dict(row) for row in rows}
+
+    def record_ticker_attempt(self, ticker: str, failure_reason: Optional[str] = None):
+        """Record one refresh attempt; a None reason means it succeeded."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute("""
+                INSERT INTO mosee_ticker_status AS s
+                    (ticker, last_attempt_at, last_success_at,
+                     consecutive_failures, last_failure_reason)
+                VALUES (%(ticker)s, now(),
+                        CASE WHEN %(reason)s::text IS NULL THEN now() END,
+                        CASE WHEN %(reason)s::text IS NULL THEN 0 ELSE 1 END,
+                        %(reason)s)
+                ON CONFLICT (ticker) DO UPDATE SET
+                    last_attempt_at = now(),
+                    last_success_at = COALESCE(EXCLUDED.last_success_at, s.last_success_at),
+                    consecutive_failures = CASE
+                        WHEN %(reason)s::text IS NULL THEN 0
+                        ELSE s.consecutive_failures + 1
+                    END,
+                    last_failure_reason = EXCLUDED.last_failure_reason
+            """, {'ticker': ticker, 'reason': failure_reason})
+            conn.commit()
+            cur.close()
+        except Exception as e:
+            print(f"  [warn] refresh ledger update failed for {ticker}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+
+    def get_database_size_mb(self) -> float:
+        """Size of the whole database in MB (shared with the website's own tables)."""
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute("SELECT pg_database_size(current_database()) AS bytes")
+        size = cur.fetchone()['bytes'] / (1024 * 1024)
+        conn.commit()
+        cur.close()
+        return size
+
     # ===== SEC Filing Cache Methods =====
 
     def save_filing(
@@ -1249,6 +1558,106 @@ class MOSEEDatabaseClient:
 
         return saved_count
 
+    # ===== Quality Capitulation narrative assessments =====
+
+    def save_qc_assessment(
+        self,
+        *,
+        ticker: str,
+        verdict: str,
+        conviction: str,
+        answers: Dict[str, str],
+        author: Optional[str] = None,
+        notes: Optional[str] = None,
+        drawdown_at_assessment: Optional[float] = None,
+        qc_mechanical_at_assessment: Optional[float] = None,
+    ) -> bool:
+        """
+        Record a narrative assessment. Validated in MOSEE/qc_assessment.py BEFORE
+        it reaches here — this method stores, it does not judge.
+
+        Same-day re-thinks replace; earlier dates are kept, so the history of what
+        was believed and when is preserved.
+        """
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                INSERT INTO mosee_qc_assessments (
+                    ticker, assessed_at, author, verdict, conviction, answers, notes,
+                    drawdown_at_assessment, qc_mechanical_at_assessment
+                ) VALUES (
+                    %s, CURRENT_DATE, %s, %s, %s, %s, %s, %s, %s
+                )
+                ON CONFLICT (ticker, assessed_at) DO UPDATE SET
+                    author = EXCLUDED.author,
+                    verdict = EXCLUDED.verdict,
+                    conviction = EXCLUDED.conviction,
+                    answers = EXCLUDED.answers,
+                    notes = EXCLUDED.notes,
+                    drawdown_at_assessment = EXCLUDED.drawdown_at_assessment,
+                    qc_mechanical_at_assessment = EXCLUDED.qc_mechanical_at_assessment
+                """,
+                (
+                    ticker, author, verdict, conviction,
+                    Json(clean_dict_for_json(answers or {})), notes,
+                    convert_numpy_types(drawdown_at_assessment),
+                    convert_numpy_types(qc_mechanical_at_assessment),
+                ),
+            )
+            conn.commit()
+            cur.close()
+            return True
+        except Exception as e:
+            print(f"Error saving QC assessment for {ticker}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return False
+
+    def get_qc_assessment(self, ticker: str) -> Optional[Dict[str, Any]]:
+        """The most recent assessment for a ticker, or None."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT * FROM mosee_qc_assessments
+                WHERE ticker = %s
+                ORDER BY assessed_at DESC
+                LIMIT 1
+                """,
+                (ticker,),
+            )
+            row = cur.fetchone()
+            cur.close()
+            return dict(row) if row else None
+        except Exception as e:
+            print(f"Error reading QC assessment for {ticker}: {e}")
+            try:
+                self._get_conn().rollback()
+            except Exception:
+                pass
+            return None
+
+    def get_qc_assessment_history(self, ticker: str) -> List[Dict[str, Any]]:
+        """Every assessment ever written for a ticker, newest first."""
+        try:
+            conn = self._get_conn()
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT * FROM mosee_qc_assessments WHERE ticker = %s ORDER BY assessed_at DESC",
+                (ticker,),
+            )
+            rows = cur.fetchall()
+            cur.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            print(f"Error reading QC assessment history for {ticker}: {e}")
+            return []
+
     # ===== Verdict Outcomes (prospective validation ledger) =====
 
     def enroll_verdict_outcome(
@@ -1265,6 +1674,14 @@ class MOSEEDatabaseClient:
         quality_score: Optional[float] = None,
         margin_of_safety: Optional[float] = None,
         confidence_score: Optional[float] = None,
+        signal_type: str = 'VERDICT',
+        signal_value: Optional[str] = None,
+        qc_low: Optional[float] = None,
+        qc_band: Optional[str] = None,
+        sector: Optional[str] = None,
+        norm_ebit_at_entry: Optional[float] = None,
+        norm_dispersion_at_entry: Optional[float] = None,
+        norm_years_at_entry: Optional[int] = None,
         barrier_up: float = 1.00,
         barrier_down: float = -0.50,
         horizon_days: int = 1826,
@@ -1279,27 +1696,38 @@ class MOSEEDatabaseClient:
         entry_analysis_date) via ON CONFLICT DO NOTHING. Never crashes the run
         loop — errors print + rollback + return None (save_analysis_result style).
         """
-        # INSUFFICIENT DATA never enrolls (also enforced by the table CHECK).
-        if not verdict or verdict == 'INSUFFICIENT DATA':
+        # INSUFFICIENT DATA never enrolls as a VERDICT signal (also enforced by the
+        # table CHECK). A QC_BAND enrolment carries its own signal and is judged on
+        # that, so it is not blocked by the verdict being uninformative.
+        if signal_type == 'VERDICT' and (not verdict or verdict == 'INSUFFICIENT DATA'):
+            return None
+        if signal_type == 'QC_BAND' and not signal_value:
             return None
         try:
             conn = self._get_conn()
             cur = conn.cursor()
 
-            # D1: skip if the ticker's most recently enrolled verdict is unchanged.
+            # D1: skip if this SIGNAL is unchanged from its own last enrolment.
+            # Keyed per signal_type, so a QC band change enrols even when the
+            # verdict has not moved — which is the normal state of affairs for a
+            # capitulation candidate and the reason this screen was previously
+            # unobservable.
             cur.execute(
                 """
-                SELECT verdict FROM mosee_verdict_outcomes
-                WHERE ticker = %s
+                SELECT verdict, qc_band FROM mosee_verdict_outcomes
+                WHERE ticker = %s AND signal_type = %s
                 ORDER BY entry_analysis_date DESC, created_at DESC
                 LIMIT 1
                 """,
-                (ticker,),
+                (ticker, signal_type),
             )
             last = cur.fetchone()
-            if last and last['verdict'] == verdict:
-                cur.close()
-                return None
+            if last:
+                previous = last['qc_band'] if signal_type == 'QC_BAND' else last['verdict']
+                current = signal_value if signal_value is not None else verdict
+                if previous == current:
+                    cur.close()
+                    return None
 
             native = convert_numpy_types(entry_price_native)
             fx = convert_numpy_types(fx_native_to_eur)
@@ -1312,7 +1740,9 @@ class MOSEEDatabaseClient:
                     ticker, entry_analysis_date, analysis_id, run_id, verdict,
                     quality_grade, quality_score, margin_of_safety, confidence_score,
                     entry_price_native, entry_currency, fx_native_to_eur, entry_price_eur, entry_price_usd,
-                    barrier_up, barrier_down, horizon_days, expiry_date, benchmark_ticker
+                    barrier_up, barrier_down, horizon_days, expiry_date, benchmark_ticker,
+                    signal_type, qc_low, qc_band, sector, entry_vintage_quarter,
+                    norm_ebit_at_entry, norm_dispersion_at_entry, norm_years_at_entry
                 )
                 SELECT
                     %s, CURRENT_DATE,
@@ -1322,8 +1752,11 @@ class MOSEEDatabaseClient:
                     %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s, %s, %s,
-                    %s, %s, %s, CURRENT_DATE + %s, %s
-                ON CONFLICT (ticker, entry_analysis_date) DO NOTHING
+                    %s, %s, %s, CURRENT_DATE + %s, %s,
+                    %s, %s, %s, %s,
+                    to_char(CURRENT_DATE, 'YYYY"Q"Q'),
+                    %s, %s, %s
+                ON CONFLICT (ticker, entry_analysis_date, signal_type) DO NOTHING
                 RETURNING id
                 """,
                 (
@@ -1334,6 +1767,10 @@ class MOSEEDatabaseClient:
                     convert_numpy_types(entry_price_usd),
                     convert_numpy_types(barrier_up), convert_numpy_types(barrier_down),
                     int(horizon_days), int(horizon_days), benchmark_ticker,
+                    signal_type, convert_numpy_types(qc_low), qc_band, sector,
+                    convert_numpy_types(norm_ebit_at_entry),
+                    convert_numpy_types(norm_dispersion_at_entry),
+                    convert_numpy_types(norm_years_at_entry),
                 ),
             )
             row = cur.fetchone()

@@ -1,0 +1,253 @@
+'use client'
+
+/**
+ * The reserved ten points, written by hand.
+ *
+ * Everything else in the Quality Capitulation score is arithmetic. This is the
+ * judgement — temporary distress or destroyed earning power — and it is the one
+ * part where a patient owner has an edge a model does not: you can wait five
+ * years, you have no client to explain a drawdown to, and you are not marked to
+ * market in December.
+ *
+ * The form refuses short answers on purpose. The ">80 out of 100" band is meant
+ * to mean the investigation happened, so it has to actually happen.
+ */
+
+import { useState } from 'react'
+import {
+  ASSESSMENT_QUESTIONS,
+  MIN_ANSWER_CHARS,
+  type QCAssessment,
+  type AssessmentVerdict,
+  type AssessmentConviction,
+} from '@/types/mosee'
+
+const VERDICT_OPTIONS: { value: AssessmentVerdict; label: string; hint: string }[] = [
+  { value: 'TEMPORARY', label: 'Temporary', hint: 'The earning power survives this' },
+  { value: 'UNCERTAIN', label: "Can't tell yet", hint: 'Honest — and worth few points' },
+  { value: 'PERMANENT', label: 'Permanent', hint: 'Earning power destroyed — rejects the candidate' },
+]
+
+const CONVICTION_OPTIONS: AssessmentConviction[] = ['HIGH', 'MEDIUM', 'LOW']
+
+interface Props {
+  ticker: string
+  existing: QCAssessment | null
+  currentDrawdown: number | null
+  qcMechanical: number | null
+}
+
+export function NarrativeAssessment({ ticker, existing, currentDrawdown, qcMechanical }: Props) {
+  const [open, setOpen] = useState(!existing)
+  const [verdict, setVerdict] = useState<AssessmentVerdict | ''>(existing?.verdict ?? '')
+  const [conviction, setConviction] = useState<AssessmentConviction | ''>(existing?.conviction ?? '')
+  const [answers, setAnswers] = useState<Record<string, string>>(existing?.answers ?? {})
+  const [notes, setNotes] = useState(existing?.notes ?? '')
+  const [saving, setSaving] = useState(false)
+  const [problems, setProblems] = useState<string[]>([])
+  const [saved, setSaved] = useState(false)
+
+  const setAnswer = (key: string, value: string) =>
+    setAnswers(prev => ({ ...prev, [key]: value }))
+
+  const complete =
+    verdict !== '' &&
+    conviction !== '' &&
+    ASSESSMENT_QUESTIONS.every(q => (answers[q.key] ?? '').trim().length >= MIN_ANSWER_CHARS)
+
+  const submit = async () => {
+    setSaving(true)
+    setProblems([])
+    setSaved(false)
+    try {
+      const res = await fetch(`/api/qc-assessment/${encodeURIComponent(ticker)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          verdict,
+          conviction,
+          answers,
+          notes: notes || null,
+          // Frozen with the judgement so a thesis written at −55% is not silently
+          // reused at −80%.
+          drawdown_at_assessment: currentDrawdown,
+          qc_mechanical_at_assessment: qcMechanical,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setProblems(data.problems ?? [data.error ?? 'Could not save'])
+        return
+      }
+      setSaved(true)
+      setOpen(false)
+    } catch {
+      setProblems(['Could not reach the server'])
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // --- collapsed view of an existing assessment ---
+  if (!open) {
+    return (
+      <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium text-emerald-900">
+              Assessed {existing?.verdict.toLowerCase()} · {existing?.conviction.toLowerCase()} conviction
+            </div>
+            <div className="text-xs text-emerald-800 mt-0.5">
+              {existing?.assessed_at}
+              {existing?.author ? ` · ${existing.author}` : ''}
+              {existing?.drawdown_at_assessment != null &&
+                ` · written at −${(existing.drawdown_at_assessment * 100).toFixed(0)}%`}
+            </div>
+          </div>
+          <button
+            onClick={() => { setOpen(true); setSaved(false) }}
+            className="text-sm text-emerald-800 underline hover:text-emerald-900 whitespace-nowrap"
+          >
+            Revisit
+          </button>
+        </div>
+        {saved && (
+          <p className="mt-2 text-xs text-emerald-800">Saved. The score updates on the next analysis run.</p>
+        )}
+        <div className="mt-3 space-y-2">
+          {ASSESSMENT_QUESTIONS.map(q => (
+            <div key={q.key}>
+              <div className="text-xs font-medium text-emerald-900">{q.prompt}</div>
+              <p className="text-sm text-emerald-800 whitespace-pre-wrap">{existing?.answers?.[q.key]}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  // --- the form ---
+  return (
+    <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
+      <div className="text-sm font-medium text-amber-900">
+        The last 10 points: temporary or permanent?
+      </div>
+      <p className="mt-1 text-sm text-amber-800">
+        This is the judgement the whole strategy consists of, and no margin slope can stand in for
+        it. Answer all three and the score becomes a total out of 100.
+      </p>
+
+      <div className="mt-4 space-y-4">
+        {ASSESSMENT_QUESTIONS.map(q => {
+          const value = answers[q.key] ?? ''
+          const short = value.trim().length > 0 && value.trim().length < MIN_ANSWER_CHARS
+          return (
+            <div key={q.key}>
+              <label className="block text-sm font-medium text-amber-900">
+                {q.prompt}
+              </label>
+              <p className="text-xs text-amber-700 mt-0.5">{q.help}</p>
+              <textarea
+                value={value}
+                onChange={e => setAnswer(q.key, e.target.value)}
+                rows={3}
+                className="mt-1.5 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                placeholder="Write it in your own words…"
+              />
+              <div className={`text-xs mt-0.5 ${short ? 'text-red-600' : 'text-amber-600'}`}>
+                {value.trim().length}/{MIN_ANSWER_CHARS} characters minimum
+              </div>
+            </div>
+          )
+        })}
+
+        <div>
+          <span className="block text-sm font-medium text-amber-900 mb-1.5">Your judgement</span>
+          <div className="flex flex-wrap gap-2">
+            {VERDICT_OPTIONS.map(o => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => setVerdict(o.value)}
+                className={`flex flex-col items-start px-3 py-2 rounded-lg border text-sm transition-colors ${
+                  verdict === o.value
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
+                }`}
+              >
+                <span className="font-medium">{o.label}</span>
+                <span className={`text-[11px] ${verdict === o.value ? 'text-amber-50' : 'text-amber-700'}`}>
+                  {o.hint}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <span className="block text-sm font-medium text-amber-900 mb-1.5">How sure are you?</span>
+          <div className="flex gap-2">
+            {CONVICTION_OPTIONS.map(c => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setConviction(c)}
+                className={`px-3 py-1.5 rounded-lg border text-sm transition-colors ${
+                  conviction === c
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100'
+                }`}
+              >
+                {c[0] + c.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-amber-900">Anything else (optional)</label>
+          <textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={2}
+            className="mt-1.5 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+        </div>
+      </div>
+
+      {problems.length > 0 && (
+        <ul className="mt-3 list-disc list-inside text-sm text-red-700 space-y-0.5">
+          {problems.map((p, i) => <li key={i}>{p}</li>)}
+        </ul>
+      )}
+
+      <div className="mt-4 flex items-center gap-3">
+        <button
+          onClick={submit}
+          disabled={!complete || saving}
+          className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-600 text-white disabled:bg-amber-300 disabled:cursor-not-allowed hover:bg-amber-700 transition-colors"
+        >
+          {saving ? 'Saving…' : existing ? 'Update assessment' : 'Record assessment'}
+        </button>
+        {existing && (
+          <button
+            onClick={() => { setOpen(false); setProblems([]) }}
+            className="text-sm text-amber-800 underline hover:text-amber-900"
+          >
+            Cancel
+          </button>
+        )}
+        {!complete && (
+          <span className="text-xs text-amber-700">
+            All three answers, a judgement and a conviction are required.
+          </span>
+        )}
+      </div>
+
+      <p className="mt-3 text-xs text-amber-700">
+        Assessments expire after 12 months, and sooner if the drawdown moves more than 15 points —
+        a thesis written at one price is not a thesis about the same company at another.
+      </p>
+    </div>
+  )
+}

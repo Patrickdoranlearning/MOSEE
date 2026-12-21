@@ -219,7 +219,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **File**: `scripts/run_weekly_analysis.py`
 - **Lines**: run loop (~140-230)
 - **What was fixed**: per-ticker exceptions were swallowed with a print; a 90%-failed run exited green with no failure counts. A Yahoo block mid-run could burn thousands of tickers with zero backoff and no abort
-- **What the fix looks like**: `MAX_CONSECUTIVE_FAILURES=25` aborts the run loudly (run marked failed, non-zero exit, per-ticker upserts preserve partial work); failure ledger tallies `failed_count` + reason Counter, prints a RUN SUMMARY block, and `MAX_FAILURE_RATE=0.5` fails the run. Consecutive counter resets on success. Do not remove the ledger or breaker when refactoring the loop (universe-coverage plan extends, never replaces, this)
+- **What the fix looks like**: `MAX_CONSECUTIVE_FAILURES=25` aborts the run loudly (run marked failed, non-zero exit, per-ticker upserts preserve partial work); failure ledger tallies `failed_count` + reason Counter, prints a RUN SUMMARY block, and `MAX_FAILURE_RATE=0.5` fails the run. Consecutive counter resets on success. Since 2026-12-21 the breaker first probes a known-good ticker (`yahoo_is_reachable`): Yahoo answering means the symbols are dead, so the run carries on; not answering aborts and records nothing against the tickers. Do not remove the ledger or breaker when refactoring the loop (universe-coverage plan extends, never replaces, this)
 - **Date**: 2026-07-21
 - **Protected until**: permanent
 
@@ -289,12 +289,12 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Date**: 2026-07-21
 - **Protected until**: permanent
 
-### Production universe pin — cron/default dispatches always carry explicit filters
-- **File**: `.github/workflows/weekly-analysis.yml` (env block, `MOSEE_COUNTRIES`/`MOSEE_CAPS` fallback expressions)
-- **What was fixed**: with real full-market semantics, the cron's existing `MOSEE_FULL=1` would have sent the next scheduled run at all 7,049 tickers cold (~29h vs the 6h hosted-runner cap) — months before the staged rollout authorized it
-- **What the fix looks like**: scheduled AND default-dispatch paths pin `MOSEE_COUNTRIES` (legacy 7 countries) and `MOSEE_CAPS` (mega,large) via `||` fallback expressions — empty dispatch inputs fall back to the pin. Only the PLAN-universe-coverage Stage D defaults-flip may un-pin. Explicit env beats implied semantics on every production path. Test-pinned: `tests/test_universe_filters.py::test_pinned_production_env_resolves_to_1035` (the exact hostile combination full_market=True + pinned env → 1,035)
-- **Date**: 2026-07-22
-- **Protected until**: Stage D rollout (then superseded deliberately, never silently)
+### Daily rolling refresh covers the full universe (supersedes the 1,035-ticker production pin)
+- **File**: `.github/workflows/market-refresh.yml`, `scripts/run_weekly_analysis.py` (`select_due_tickers`, `run_analysis`), `web/src/lib/deep-dive.ts`
+- **What was fixed**: runs stopped after 2026-10-01 because GitHub disables schedules after 60 quiet days, and the Vercel backup had no credentials; production was also pinned to 1,035 of 7,049 stocks because one pass cannot fit GitHub's 6h job limit. Patrick asked for all stocks on 2026-12-21, which releases the pin (PLAN-universe-coverage Stage D)
+- **What the fix looks like**: a DAILY run takes only stocks that are due, longest-waiting first, and stops cleanly on a time budget under 6h; the next run carries on. Never return to one all-or-nothing pass. Order is by last attempt, never by size alone (that starves small stocks). Workflow env states `MOSEE_COUNTRIES`/`MOSEE_CAPS` explicitly. The website cron restarts a missed run and must keep retrying after a failed one. Test-pinned: `tests/test_rolling_refresh.py`, `tests/test_universe_filters.py::test_production_workflow_covers_the_whole_universe`
+- **Date**: 2026-12-21
+- **Protected until**: permanent
 
 ### resolve_filters precedence — explicit env > MOSEE_FULL > legacy defaults
 - **File**: `scripts/run_weekly_analysis.py` (`resolve_filters`, `_parse_filter_env`, `DEFAULT_COUNTRIES`/`DEFAULT_CAP_SIZES`)
@@ -350,4 +350,11 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What was fixed**: CV-based consistency punished accelerating growth (the classic multi-bagger inflection) identically to decay; endpoint CAGR was noise-hostage; dilution was invisible to growth
 - **What the fix looks like**: only deceleration reduces the consistency score (accelerator == stable == 1.0, fixture-pinned); CAGR via log-linear regression over all points (non-positive/non-finite dropped); per-share growth divides by share COUNT only (price-free). Valuation-side growth caps (15% DCF / 6% perpetuity) unchanged
 - **Date**: 2026-07-22
+- **Protected until**: permanent
+
+### Price history is split-adjusted exactly once
+- **File**: `MOSEE/data_retrieval/market_data.py` (`get_stock_data`), `MOSEE/data_retrieval/rate_limiter.py` (`download_stock_data`)
+- **What was fixed**: closes were divided by the split factor after Yahoo had already done so, shrinking every pre-split price (NVDA Jan 2023: 1.43 instead of 14.31)
+- **What the fix looks like**: `auto_adjust=False` turns off only the DIVIDEND adjustment; `Close` arrives split-adjusted and is used as is. Never apply the `Stock Splits` column to it. Test-pinned: `tests/test_stock_prices.py`
+- **Date**: 2026-12-21
 - **Protected until**: permanent

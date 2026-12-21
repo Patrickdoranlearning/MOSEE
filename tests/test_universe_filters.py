@@ -1,12 +1,14 @@
 """PLAN-universe-coverage Phase 1 exit-criteria checks.
 
 Proves, against the REAL universe CSV and the REAL filter code path:
-  - the pinned production env (cron/default-dispatch) resolves to exactly 1,035 tickers
+  - the env in the production workflow resolves to exactly 7,049 tickers
+  - an explicit env allow-list resolves to exactly the 1,035 it names, even in full mode
   - bare MOSEE_FULL=1 resolves to exactly 7,049 tickers (the whole CSV; the
     Russia exclusion is a guard, not a reducer — the CSV holds zero Russia rows)
   - explicit env allow-lists win over the full-market flag
 No network, no DB.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -23,7 +25,9 @@ from scripts.run_weekly_analysis import (  # noqa: E402
 
 CSV = Path(__file__).parent.parent / "data" / "ticker_data_enhanced.csv"
 
-# The workflow's pinned values, verbatim from .github/workflows/weekly-analysis.yml
+WORKFLOW = Path(__file__).parent.parent / ".github" / "workflows" / "market-refresh.yml"
+
+# The 1,035-ticker universe production was pinned to before the full rollout.
 PINNED_COUNTRIES_ENV = "United States,United Kingdom,Canada,Germany,France,Japan,Australia"
 PINNED_CAPS_ENV = "mega,large"
 
@@ -33,10 +37,24 @@ PINNED_CAPS_ENV = "mega,large"
 _apply = apply_universe_filters
 
 
-def test_pinned_production_env_resolves_to_1035():
+def test_production_workflow_covers_the_whole_universe():
+    text = WORKFLOW.read_text()
+    env = {
+        name: re.search(rf"{name}: .*\|\| '([^']*)'", text).group(1)
+        for name in ("MOSEE_COUNTRIES", "MOSEE_CAPS")
+    }
+    countries, caps, _, _ = resolve_filters(
+        full_market=False,
+        countries_env=env["MOSEE_COUNTRIES"],
+        caps_env=env["MOSEE_CAPS"],
+    )
+    assert len(_apply(pd.read_csv(CSV), countries, caps)) == 7049
+
+
+def test_explicit_allow_list_resolves_to_1035_even_in_full_mode():
     df = pd.read_csv(CSV)
     countries, caps, _, _ = resolve_filters(
-        full_market=True,  # the cron sets MOSEE_FULL=1 — the pin must still win
+        full_market=True,
         countries_env=PINNED_COUNTRIES_ENV,
         caps_env=PINNED_CAPS_ENV,
     )

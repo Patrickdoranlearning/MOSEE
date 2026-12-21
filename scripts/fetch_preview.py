@@ -7,6 +7,8 @@ Used by the web API to show a quick preview before running full MOSEE analysis.
 Usage: python scripts/fetch_preview.py AAPL
 """
 
+from __future__ import annotations
+
 import sys
 import os
 import json
@@ -16,6 +18,7 @@ import re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from MOSEE.data_retrieval.rate_limiter import get_ticker_info
+from MOSEE.data_retrieval.market_data import MINOR_TO_MAJOR
 
 
 def search_suggestions(query: str, max_results: int = 5) -> list:
@@ -114,18 +117,9 @@ def fetch_preview(ticker: str) -> dict:
 
     previous_close = info.get("previousClose") or info.get("regularMarketPreviousClose")
 
-    # Handle minor currency units (GBp -> GBP, ILA -> ILS, ZAc -> ZAR)
+    # Handle minor currency units (GBp -> GBP, KWF -> KWD, ...)
     currency = info.get("currency") or info.get("financialCurrency") or "USD"
-    price_divisor = 1
-    if currency == "GBp":
-        currency = "GBP"
-        price_divisor = 100
-    elif currency == "ILA":
-        currency = "ILS"
-        price_divisor = 100
-    elif currency == "ZAc":
-        currency = "ZAR"
-        price_divisor = 100
+    currency, price_divisor = MINOR_TO_MAJOR.get(currency, (currency, 1))
 
     def adjust_price(val):
         if val is None:

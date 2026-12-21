@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getStockAnalysis, getIndustryPeers } from '@/lib/db'
+import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
 import { formatCurrency, formatMoS, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -18,6 +18,7 @@ import { StockPageTabs } from './StockPageTabs'
 import { CompetitorAnalysis } from './CompetitorAnalysis'
 import { SnapshotSection as SnapshotSectionClient } from './SnapshotSection'
 import { ShareholderReturnsTab } from './ShareholderReturnsTab'
+import { CapitulationCard, type CapitulationBlock } from './CapitulationCard'
 
 // Revalidate every hour (data updates weekly)
 export const revalidate = 3600
@@ -60,6 +61,16 @@ export default async function StockDetailPage({ params }: PageProps) {
     } catch {
       // Non-critical — competitor tab will show empty state
     }
+  }
+
+  // The narrative assessment lives on its own table, not in all_metrics, so it
+  // survives re-analysis: a judgement written last month should not be erased by
+  // this week's run.
+  let qcAssessment: Awaited<ReturnType<typeof getQCAssessment>> = null
+  try {
+    qcAssessment = await getQCAssessment(stock.ticker)
+  } catch {
+    // Non-critical — the card renders the empty form.
   }
 
   const perspectives = stock.perspectives || []
@@ -142,6 +153,17 @@ export default async function StockDetailPage({ params }: PageProps) {
             ),
           },
           {
+            id: 'capitulation',
+            label: 'Capitulation',
+            content: (
+              <CapitulationCard
+                qc={(allMetrics.quality_capitulation as CapitulationBlock | null) ?? null}
+                ticker={stock.ticker}
+                assessment={qcAssessment}
+              />
+            ),
+          },
+          {
             id: 'valuation',
             label: 'Valuation',
             content: <ValuationTab stock={stock} qualityBreakdown={qualityBreakdown} businessQualityBreakdown={businessQualityBreakdown} />,
@@ -215,7 +237,13 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
           earningsHistory: Array.isArray(incomeStmt.net_income) ? incomeStmt.net_income : [],
           fiftyTwoWeekHigh: typeof m.fifty_two_week_high === 'number' ? m.fifty_two_week_high : null,
           fiftyTwoWeekLow: typeof m.fifty_two_week_low === 'number' ? m.fifty_two_week_low : null,
-          priceHistoryMonthly: Array.isArray(m.price_history_monthly) ? m.price_history_monthly as { date: string; price: number }[] : [],
+          // The engine now stores the FULL fetched price window (~15y) so the
+          // capitulation screen can see a pre-2020 high. The snapshot sparkline
+          // is a recent-trend visual, not a history chart — slice the last 60
+          // months so it looks exactly as it did before the window changed.
+          priceHistoryMonthly: Array.isArray(m.price_history_monthly)
+            ? (m.price_history_monthly as { date: string; price: number }[]).slice(-60)
+            : [],
         }
       })()} />
       <div className="mb-6">

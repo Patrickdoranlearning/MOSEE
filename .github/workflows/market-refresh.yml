@@ -1,13 +1,22 @@
-name: MOSEE Deep Dive
+name: MOSEE Market Refresh
+
+# Rolling refresh of the full universe (7,049 stocks). Each run takes the stocks that
+# are due, longest-waiting first, and stops when its time budget is spent; the next
+# run carries on. A cold start takes about 5 daily runs, after which a normal day
+# only has ~1/28th of the universe to do.
+#
+# GitHub switches scheduled workflows off after 60 days without repository activity
+# (it did on 2026-10-01). The website's daily cron, /api/cron/deep-dive, notices a
+# missed run, switches this back on and starts it.
 
 on:
   schedule:
-    # 1st of every month at 03:00 UTC.
-    - cron: '0 3 1 * *'
+    # Daily, off the hour: GitHub delays or drops jobs queued at :00.
+    - cron: '23 1 * * *'
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'Pre-created mosee_analysis_runs.id (set by /api/deep-dive/trigger)'
+        description: 'Pre-created mosee_analysis_runs.id (set by the website)'
         required: false
         default: ''
         type: string
@@ -21,36 +30,34 @@ on:
         required: false
         default: ''
         type: string
-      full_market:
-        description: 'Run over the entire ticker universe (no MOSEE_LIMIT cap)'
-        required: false
-        default: true
-        type: boolean
       debug_mode:
         description: 'Run in debug mode (5 stocks)'
         required: false
         default: false
         type: boolean
       countries:
-        description: 'Country allow-list (comma-separated) or "all". Empty = pinned legacy 7-country set.'
+        description: 'Country allow-list (comma-separated) or "all"'
         required: false
-        default: ''
+        default: 'all'
         type: string
       caps:
-        description: 'Cap-size allow-list (comma-separated, CSV scheme) or "all". Empty = pinned mega,large.'
+        description: 'Cap-size allow-list (comma-separated, CSV scheme) or "all"'
         required: false
-        default: ''
+        default: 'all'
         type: string
 
-# Only one deep-dive at a time. A new dispatch waits; it does not cancel the running one.
+# Only one refresh at a time. A new dispatch waits; it does not cancel the running one.
 concurrency:
   group: mosee-deep-dive
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    timeout-minutes: 1080  # 18 h cap; full-market run takes hours, not days.
+    timeout-minutes: 355  # GitHub kills any job at 6h; the run stops itself at 5h.
 
     steps:
       - name: Checkout repository
@@ -73,18 +80,15 @@ jobs:
           # Deep non-US fundamentals (FMP Starter). Empty/unset = FMP skipped.
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           MOSEE_DEBUG: ${{ github.event.inputs.debug_mode == 'true' && '1' || '0' }}
-          # Scheduled runs go full-market; dispatch can override via input.
-          MOSEE_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.full_market == 'true') && '1' || '0' }}
-          # PRODUCTION PIN (PLAN-universe-coverage Phase 1 / Karen R1): with
-          # full-market semantics now real, a bare MOSEE_FULL=1 means all 7,049
-          # tickers — far beyond what one 6h hosted-runner job can survive. Both
-          # the cron and default dispatches therefore pin the legacy 1,035-ticker
-          # universe EXPLICITLY. Explicit env beats implied semantics on every
-          # production path until the Stage D rollout flips these defaults.
-          # The optional `countries`/`caps` dispatch inputs (or a future edit
-          # here) are the ONLY ways to widen a run.
-          MOSEE_COUNTRIES: ${{ github.event.inputs.countries || 'United States,United Kingdom,Canada,Germany,France,Japan,Australia' }}
-          MOSEE_CAPS: ${{ github.event.inputs.caps || 'mega,large' }}
+          MOSEE_ROLLING: '1'
+          MOSEE_TIME_BUDGET_MINUTES: '300'
+          # Repository variables (Settings > Secrets and variables > Actions >
+          # Variables). The database limit must match the Neon plan; 512 = Free.
+          MOSEE_REFRESH_DAYS: ${{ vars.MOSEE_REFRESH_DAYS || '28' }}
+          MOSEE_DB_LIMIT_MB: ${{ vars.MOSEE_DB_LIMIT_MB || '512' }}
+          # Explicit on every path, never implied (PLAN-universe-coverage Stage D).
+          MOSEE_COUNTRIES: ${{ github.event.inputs.countries || 'all' }}
+          MOSEE_CAPS: ${{ github.event.inputs.caps || 'all' }}
           MOSEE_RUN_ID: ${{ github.event.inputs.run_id }}
           MOSEE_RUN_KIND: ${{ github.event_name == 'schedule' && 'scheduled' || github.event.inputs.run_kind }}
           MOSEE_TRIGGERED_BY: ${{ github.event_name == 'schedule' && 'cron' || github.event.inputs.triggered_by }}

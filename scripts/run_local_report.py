@@ -41,6 +41,8 @@ from typing import List, Dict, Any, Optional
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from MOSEE.constants import price_history_start_date
+
 
 def print_banner():
     """Print MOSEE banner."""
@@ -86,8 +88,6 @@ def run_single_analysis(
             'industry': info.get('industry') or info.get('sector'),
             'country': info.get('country'),
             'cap': info.get('cap'),
-            'fiftyTwoWeekHigh': info.get('fiftyTwoWeekHigh'),
-            'fiftyTwoWeekLow': info.get('fiftyTwoWeekLow'),
         }
     except Exception as e:
         if debug:
@@ -143,8 +143,11 @@ def generate_reports(
     output_path.mkdir(parents=True, exist_ok=True)
 
     # Date range for analysis
-    start_date = "2020-01-01"
+    # Price-history window: ONE shared lookback (MOSEE/constants.py), never a
+    # literal. All four entry scripts must agree — a differently-windowed
+    # on-demand run would upsert over the weekly row with a different drawdown.
     end_date = datetime.now().strftime("%Y-%m-%d")
+    start_date = price_history_start_date(end_date)
 
     results = []
     profiles = []

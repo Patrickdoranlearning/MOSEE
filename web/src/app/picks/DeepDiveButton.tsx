@@ -18,15 +18,26 @@ type Run = {
   started_at: string | null
   finished_at: string | null
   created_at: string
+  scope: { universe?: { rows_after_filter?: number } } | null
+}
+
+type Coverage = {
+  stocks_stored: number
+  stocks_failing: number
+  stocks_priced: number
 }
 
 type StatusPayload = {
   active: Run | null
   latest: Run | null
+  coverage: Coverage | null
 }
 
 const POLL_MS_ACTIVE = 5_000
 const POLL_MS_IDLE = 60_000
+
+// The refresh runs daily, so three quiet days means it has stopped.
+const STALE_MS = 3 * 86_400_000
 
 function fmtAge(iso: string | null): string {
   if (!iso) return ''
@@ -54,6 +65,8 @@ function fmtEta(run: Run): string | null {
 export function DeepDiveButton() {
   const [active, setActive] = useState<Run | null>(null)
   const [latest, setLatest] = useState<Run | null>(null)
+  const [coverage, setCoverage] = useState<Coverage | null>(null)
+  const [stale, setStale] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [needsAuth, setNeedsAuth] = useState(false)
@@ -65,6 +78,12 @@ export function DeepDiveButton() {
       const data = (await res.json()) as StatusPayload
       setActive(data.active)
       setLatest(data.latest)
+      setCoverage(data.coverage)
+      setStale(
+        !data.active &&
+          !!data.latest &&
+          Date.now() - new Date(data.latest.created_at).getTime() > STALE_MS
+      )
     } catch {
       // Network blips during polling are non-fatal.
     }
@@ -76,15 +95,13 @@ export function DeepDiveButton() {
     return () => clearInterval(interval)
   }, [fetchStatus, active])
 
-  const onClick = async (force = false) => {
+  const onClick = async () => {
     setSubmitting(true)
     setError(null)
     setNeedsAuth(false)
     try {
       const res = await fetch('/api/deep-dive/trigger', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -115,9 +132,9 @@ export function DeepDiveButton() {
     <div className="rounded-lg border border-gray-200 bg-white p-4 mb-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Deep Dive</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Market data</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Re-run MOSEE across the entire market. Runs automatically once a month.
+            Updates automatically every day, longest-waiting stocks first.
           </p>
         </div>
 
@@ -125,10 +142,10 @@ export function DeepDiveButton() {
           <button
             type="button"
             disabled={submitting}
-            onClick={() => onClick(false)}
+            onClick={onClick}
             className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-500 disabled:bg-blue-300"
           >
-            {submitting ? 'Starting…' : 'Run Deep Dive'}
+            {submitting ? 'Starting…' : 'Update now'}
           </button>
         )}
       </div>
@@ -166,9 +183,27 @@ export function DeepDiveButton() {
         </p>
       )}
 
+      {coverage && (
+        <p className="mt-1 text-xs text-gray-500">
+          {coverage.stocks_stored.toLocaleString()}
+          {latest?.scope?.universe?.rows_after_filter
+            ? ` of ${latest.scope.universe.rows_after_filter.toLocaleString()}`
+            : ''}{' '}
+          stocks analysed • {coverage.stocks_priced.toLocaleString()} with daily prices •{' '}
+          {coverage.stocks_failing.toLocaleString()} with no usable data
+        </p>
+      )}
+
+      {stale && (
+        <p className="mt-3 rounded-md bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+          The daily update has not run since {fmtAge(latest!.created_at)}. Prices and verdicts
+          below are out of date.
+        </p>
+      )}
+
       {needsAuth && (
         <div className="mt-3 rounded-md bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
-          You need to be signed in to run a deep dive.{' '}
+          You need to be signed in to start an update.{' '}
           <Link
             href={`/login?callbackUrl=${encodeURIComponent('/picks')}`}
             className="font-medium underline hover:text-amber-700"
@@ -181,15 +216,6 @@ export function DeepDiveButton() {
       {error && (
         <div className="mt-3 rounded-md bg-amber-50 border border-amber-200 p-3 text-sm">
           <p className="text-amber-900">{error}</p>
-          {error.toLowerCase().includes('cooldown') && (
-            <button
-              type="button"
-              onClick={() => onClick(true)}
-              className="mt-2 text-amber-900 underline hover:text-amber-700"
-            >
-              Run anyway
-            </button>
-          )}
         </div>
       )}
     </div>

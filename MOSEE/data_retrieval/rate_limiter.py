@@ -422,8 +422,24 @@ def get_ticker_object(ticker: str) -> yf.Ticker:
 
 @with_rate_limit
 def download_stock_data(ticker: str, start: str, end: str, progress: bool = False) -> pd.DataFrame:
-    """Download stock data with rate limiting. yfinance 1.0+ handles sessions internally."""
-    return yf.download(ticker, start=start, end=end, progress=progress)
+    """
+    Download stock data with rate limiting. yfinance 1.0+ handles sessions internally.
+
+    auto_adjust=False is EXPLICIT and load-bearing. yfinance changed the default to
+    True in 0.2.51, which back-adjusts every historical close for DIVIDENDS as well
+    as splits. Measured on this environment (yfinance 1.2.0): KO's Jan-2015 close
+    comes back as 29.39 adjusted versus 42.14 raw — a 30% understatement — because
+    eleven years of dividends have been subtracted out of the past.
+
+    That silently corrupts any drawdown-from-a-previous-high measurement, and the
+    error is proportional to dividend yield, so it biases hardest against exactly
+    the high-yielding quality names a capitulation screen is meant to surface.
+
+    Splits need no handling by the caller: Yahoo's Close is split-adjusted either
+    way, and auto_adjust only controls the dividend adjustment.
+    """
+    return yf.download(ticker, start=start, end=end, progress=progress,
+                       auto_adjust=False)
 
 
 def get_fast_info(ticker: str) -> dict:

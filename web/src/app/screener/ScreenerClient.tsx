@@ -13,10 +13,22 @@ const DOUBLER_MIN_CONFIDENCE = 50
 const DOUBLER_MAX_MOS = 1.0
 const STALE_DAYS = 45
 
-type Preset = 'doubler' | 'all'
+// Quality Capitulation: a separate screen, not a loosened Doubler. It hunts
+// price–fundamentals divergence and deliberately admits currently loss-making
+// companies, which the Doubler preset cannot see at all (implied_annual_return is
+// built on projected earnings). It gates on qc_low — the CONSERVATIVE end of the
+// normalisation interval — because for an owner who never sells, the right ranking
+// is by the branch you cannot exit from.
+const QC_MIN_SCORE = 45
+const QC_MIN_DRAWDOWN = 0.30
+const QC_MAX_DRAWDOWN = 0.85
+const QC_MIN_STATEMENT_YEARS = 6
+
+type Preset = 'doubler' | 'capitulation' | 'all'
 type SortField =
   | 'ticker' | 'price' | 'fair_value' | 'implied_return'
   | 'mos' | 'confidence' | 'verdict' | 'quality' | 'analysis_date'
+  | 'qc_low' | 'qc_drawdown'
 type SortDirection = 'asc' | 'desc'
 
 const GRADE_ORDER: Record<string, number> = { 'A+': 1, 'A': 2, 'B': 3, 'C': 4, 'D': 5, 'F': 6 }
@@ -50,6 +62,17 @@ function meetsDoubler(s: ScreenerRow): boolean {
     s.margin_of_safety != null &&
     s.margin_of_safety <= DOUBLER_MAX_MOS
   )
+}
+
+function meetsCapitulation(s: ScreenerRow): boolean {
+  // 'excluded' and 'insufficient_data' are deliberate refusals, not low scores —
+  // they never appear in the screen.
+  if (s.qc_status !== 'scored') return false
+  if (s.qc_low == null || s.qc_low < QC_MIN_SCORE) return false
+  if (s.qc_drawdown == null) return false
+  if (s.qc_drawdown < QC_MIN_DRAWDOWN || s.qc_drawdown > QC_MAX_DRAWDOWN) return false
+  if (s.qc_statement_years != null && s.qc_statement_years < QC_MIN_STATEMENT_YEARS) return false
+  return true
 }
 
 interface ScreenerClientProps {
@@ -109,6 +132,12 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
       setSelectedCapSize('')
       setSelectedCountry('')
       setSelectedIndustry('')
+    } else if (p === 'capitulation') {
+      // The QC gate is entirely separate from the adjustable return/MoS filters,
+      // so clear those rather than leaving stale numbers narrowing the screen.
+      resetFilters()
+      setSortField('qc_low')
+      setSortDirection('desc')
     } else {
       resetFilters()
     }
@@ -122,6 +151,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
     return stocks.filter(stock => {
       // Doubler preset is a hard gate on top of the adjustable filters.
       if (preset === 'doubler' && !meetsDoubler(stock)) return false
+      if (preset === 'capitulation' && !meetsCapitulation(stock)) return false
 
       if (minReturnFrac != null) {
         if (stock.implied_annual_return == null || stock.implied_annual_return < minReturnFrac) return false
@@ -193,6 +223,23 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
         case 'analysis_date':
           comparison = new Date(a.analysis_date || 0).getTime() - new Date(b.analysis_date || 0).getTime()
           break
+        case 'qc_low': {
+          // NULLs last in both directions — an unassessed row is not a zero.
+          const al = a.qc_low, bl = b.qc_low
+          if (al == null && bl == null) return 0
+          if (al == null) return 1
+          if (bl == null) return -1
+          comparison = al - bl
+          break
+        }
+        case 'qc_drawdown': {
+          const ad = a.qc_drawdown, bd = b.qc_drawdown
+          if (ad == null && bd == null) return 0
+          if (ad == null) return 1
+          if (bd == null) return -1
+          comparison = ad - bd
+          break
+        }
       }
       return sortDirection === 'asc' ? comparison : -comparison
     })
@@ -204,7 +251,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
     } else {
       setSortField(field)
       // Returns/confidence/fair value/quality read best high-to-low first.
-      const descByDefault: SortField[] = ['implied_return', 'confidence', 'fair_value', 'quality', 'analysis_date', 'price']
+      const descByDefault: SortField[] = ['implied_return', 'confidence', 'fair_value', 'quality', 'analysis_date', 'price', 'qc_low', 'qc_drawdown']
       setSortDirection(descByDefault.includes(field) ? 'desc' : 'asc')
     }
   }
@@ -216,6 +263,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   // Human-readable summary of what's active
   const activeFilterParts: string[] = []
   if (preset === 'doubler') activeFilterParts.push('Doubler preset')
+  if (preset === 'capitulation') activeFilterParts.push('Quality Capitulation preset')
   if (minReturn) activeFilterParts.push(`return ≥ ${minReturn}%/yr`)
   if (minConfidence) activeFilterParts.push(`confidence ≥ ${minConfidence}`)
   if (maxMoS) activeFilterParts.push(`MoS ≤ ${maxMoS}`)
@@ -261,6 +309,19 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           </span>
         </button>
         <button
+          onClick={() => applyPreset('capitulation')}
+          className={`flex flex-col items-start px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
+            preset === 'capitulation'
+              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+              : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+          }`}
+        >
+          <span className="font-semibold">Quality Capitulation</span>
+          <span className={`text-[11px] font-normal ${preset === 'capitulation' ? 'text-amber-50' : 'text-amber-800'}`}>
+            price fell further than earning power · qc ≥45 · drawdown 30–85%
+          </span>
+        </button>
+        <button
           onClick={() => applyPreset('all')}
           className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
             preset === 'all'
@@ -271,6 +332,23 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           All stocks
         </button>
       </div>
+
+      {/* What the QC screen is, and what it deliberately does not tell you. */}
+      {preset === 'capitulation' && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium">These are candidates, not conclusions.</p>
+          <p className="mt-1 text-amber-800">
+            Scores are out of <span className="font-medium">90</span>, not 100. The last 10 points —
+            whether the problem is temporary or permanent — are the judgement this whole strategy
+            consists of, and they are not scored mechanically. Ranking uses the{' '}
+            <span className="font-medium">conservative</span> end of the normalisation range.
+            A stock absent from this list may have been refused for missing data or excluded on
+            solvency rather than scored low. To complete a score, open a stock&apos;s{' '}
+            <span className="font-medium">Capitulation</span> tab and answer the three questions —
+            it then reads out of 100.
+          </p>
+        </div>
+      )}
 
       {/* Pre-migration banner: every row's implied return is null */}
       {allReturnsNull && (
@@ -372,9 +450,18 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
               <tr>
                 {renderSortHeader('ticker', 'Ticker')}
                 {renderSortHeader('price', 'Price')}
-                {renderSortHeader('fair_value', 'Fair Value')}
-                {renderSortHeader('implied_return', 'Implied Return/yr')}
-                {renderSortHeader('mos', 'MoS')}
+                {preset === 'capitulation' ? (
+                  <>
+                    {renderSortHeader('qc_low', 'QC (of 90)')}
+                    {renderSortHeader('qc_drawdown', 'Drawdown')}
+                  </>
+                ) : (
+                  <>
+                    {renderSortHeader('fair_value', 'Fair Value')}
+                    {renderSortHeader('implied_return', 'Implied Return/yr')}
+                    {renderSortHeader('mos', 'MoS')}
+                  </>
+                )}
                 {renderSortHeader('confidence', 'Confidence')}
                 {renderSortHeader('verdict', 'Verdict')}
                 {renderSortHeader('quality', 'Quality')}
@@ -398,23 +485,74 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-700">
                       {stock.current_price != null ? formatCurrency(stock.current_price) : <span className="text-gray-300">—</span>}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-700">
-                      {stock.valuation_base != null ? formatCurrency(stock.valuation_base) : <span className="text-gray-300">—</span>}
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm">
-                      {stock.implied_annual_return != null ? (
-                        <span className={stock.implied_annual_return >= DOUBLER_RETURN ? 'text-green-600 font-medium' : 'text-gray-700'}>
-                          {formatPercent(stock.implied_annual_return)}
-                        </span>
-                      ) : (
-                        <span className="text-gray-300">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm">
-                      <span className={stock.margin_of_safety != null && stock.margin_of_safety <= 1 ? 'text-green-600 font-medium' : 'text-orange-500'}>
-                        {formatMoS(stock.margin_of_safety)}
-                      </span>
-                    </td>
+                    {preset === 'capitulation' ? (
+                      <>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-sm">
+                          {stock.qc_total != null ? (
+                            // Assessed: the narrative points are in, so this is a
+                            // complete score out of 100.
+                            <span>
+                              <span className="font-medium text-gray-900">{stock.qc_total.toFixed(0)}</span>
+                              <span className="text-gray-400 text-xs ml-1">/100</span>
+                              {stock.qc_band && (
+                                <span className="text-emerald-700 text-xs ml-1">{stock.qc_band}</span>
+                              )}
+                            </span>
+                          ) : stock.qc_low != null ? (
+                            <span>
+                              <span className="font-medium text-gray-900">{stock.qc_low.toFixed(0)}</span>
+                              {stock.qc_mechanical != null && stock.qc_mechanical > stock.qc_low && (
+                                <span className="text-gray-400 text-xs ml-1">
+                                  –{stock.qc_mechanical.toFixed(0)}
+                                </span>
+                              )}
+                              {stock.qc_band && (
+                                <span className="text-gray-400 text-xs ml-1">{stock.qc_band}</span>
+                              )}
+                              {/* qc_total is null until a person does the narrative work. */}
+                              <span
+                                className="text-amber-600 text-xs ml-1"
+                                title="Temporary vs permanent impairment has not been assessed — the final 10 points are never scored mechanically. Open the stock's Capitulation tab to write it."
+                              >
+                                ·/90
+                              </span>
+                            </span>
+                          ) : <span className="text-gray-300">—</span>}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-sm">
+                          {stock.qc_drawdown != null ? (
+                            <span className="text-gray-700">
+                              −{(stock.qc_drawdown * 100).toFixed(0)}%
+                              {stock.qc_statement_years != null && (
+                                <span className="text-gray-400 text-xs ml-1">
+                                  {stock.qc_statement_years}y data
+                                </span>
+                              )}
+                            </span>
+                          ) : <span className="text-gray-300">—</span>}
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-700">
+                          {stock.valuation_base != null ? formatCurrency(stock.valuation_base) : <span className="text-gray-300">—</span>}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-sm">
+                          {stock.implied_annual_return != null ? (
+                            <span className={stock.implied_annual_return >= DOUBLER_RETURN ? 'text-green-600 font-medium' : 'text-gray-700'}>
+                              {formatPercent(stock.implied_annual_return)}
+                            </span>
+                          ) : (
+                            <span className="text-gray-300">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-sm">
+                          <span className={stock.margin_of_safety != null && stock.margin_of_safety <= 1 ? 'text-green-600 font-medium' : 'text-orange-500'}>
+                            {formatMoS(stock.margin_of_safety)}
+                          </span>
+                        </td>
+                      </>
+                    )}
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-700">
                       {stock.confidence_score != null ? (
                         <span>

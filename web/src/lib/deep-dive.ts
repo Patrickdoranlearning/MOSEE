@@ -1,13 +1,13 @@
 /**
- * Shared logic for the deep-dive trigger:
- *  - guards (no concurrent runs, monthly cooldown unless force=true)
+ * Shared logic for starting a market refresh on GitHub Actions:
+ *  - guards against concurrent runs
  *  - inserts a 'pending' mosee_analysis_runs row
- *  - dispatches the GitHub Actions workflow with that run id
+ *  - dispatches the workflow with that run id
  *  - rolls the row back to 'failed' if dispatch fails so the UI never gets stuck
  *
  * Used by:
  *  - POST /api/deep-dive/trigger  (auth'd users hitting the button)
- *  - POST /api/cron/deep-dive     (Vercel monthly cron)
+ *  - GET  /api/cron/deep-dive     (daily watchdog)
  */
 
 import {
@@ -20,8 +20,15 @@ import {
   type AnalysisRun,
 } from '@/lib/db'
 
-// One full deep-dive per month. Manual button respects this unless `force` is set.
-const COOLDOWN_DAYS = 28
+// GitHub's own schedule runs the refresh daily; the watchdog only steps in once a
+// day has clearly been missed.
+const WATCHDOG_STALE_HOURS = 36
+// After a failure, retry at the next daily check rather than hours later: a run that
+// was throttled should not be followed by another the same day.
+const WATCHDOG_RETRY_HOURS = 20
+
+// Both scheduled workflows are switched off together after 60 quiet days.
+const SCHEDULED_WORKFLOWS = ['market-refresh.yml', 'mark-outcomes.yml']
 
 export type TriggerResult =
   | { ok: true; run: AnalysisRun }
@@ -30,11 +37,9 @@ export type TriggerResult =
 export async function triggerDeepDive(args: {
   kind: 'manual' | 'scheduled'
   triggeredBy: string | null
-  force?: boolean
 }): Promise<TriggerResult> {
-  const repo = process.env.GITHUB_REPO          // e.g. "Patrickdoranlearning/MOSEE_2.0"
+  const repo = process.env.GITHUB_REPO          // e.g. "Patrickdoranlearning/MOSEE"
   const token = process.env.GITHUB_DISPATCH_TOKEN // PAT with `actions:write`
-  const workflow = process.env.GITHUB_WORKFLOW_FILE || 'weekly-analysis.yml'
 
   if (!repo || !token) {
     return {
@@ -58,18 +63,15 @@ export async function triggerDeepDive(args: {
     }
   }
 
-  // Cooldown unless explicitly forced.
-  if (!args.force) {
-    const latest = await getLatestRun()
-    if (latest?.finished_at) {
-      const ageDays = (Date.now() - new Date(latest.finished_at).getTime()) / 86_400_000
-      if (ageDays < COOLDOWN_DAYS) {
-        return {
-          ok: false,
-          status: 429,
-          error: `Last deep-dive finished ${Math.floor(ageDays)} days ago. Cooldown is ${COOLDOWN_DAYS} days; pass force=true to override.`,
-          run: latest,
-        }
+  const latest = args.kind === 'scheduled' ? await getLatestRun() : null
+  if (latest) {
+    const ageHours = (Date.now() - new Date(latest.created_at).getTime()) / 3_600_000
+    if (ageHours < (latest.status === 'failed' ? WATCHDOG_RETRY_HOURS : WATCHDOG_STALE_HOURS)) {
+      return {
+        ok: false,
+        status: 429,
+        error: `Last refresh started ${Math.floor(ageHours)}h ago (${latest.status}); not due a restart yet.`,
+        run: latest,
       }
     }
   }
@@ -81,24 +83,31 @@ export async function triggerDeepDive(args: {
     triggeredBy: args.triggeredBy,
   })
 
-  const dispatchUrl = `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`
+  const workflowUrl = (file: string) =>
+    `https://api.github.com/repos/${repo}/actions/workflows/${file}`
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+  }
 
   let resp: Response
   try {
-    resp = await fetch(dispatchUrl, {
+    // GitHub refuses to dispatch a workflow it has switched off. Enabling one that
+    // is already on is a no-op, and a failure here surfaces in the dispatch below.
+    await Promise.all(
+      SCHEDULED_WORKFLOWS.map(file => fetch(`${workflowUrl(file)}/enable`, { method: 'PUT', headers }))
+    )
+
+    resp = await fetch(`${workflowUrl(SCHEDULED_WORKFLOWS[0])}/dispatches`, {
       method: 'POST',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${token}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
+      headers,
       body: JSON.stringify({
         ref: process.env.GITHUB_REF || 'main',
         inputs: {
           run_id: run.id,
           run_kind: args.kind,
           triggered_by: args.triggeredBy ?? '',
-          full_market: 'true',
           debug_mode: 'false',
         },
       }),

@@ -27,6 +27,8 @@ from datetime import datetime
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from MOSEE.constants import price_history_start_date
+
 # Load environment variables from .env file if present
 try:
     from dotenv import load_dotenv
@@ -55,8 +57,11 @@ def run_on_demand(ticker: str) -> dict:
 
     log(f"Starting analysis for {ticker}...")
 
-    start_date = "2020-01-01"
+    # Price-history window: ONE shared lookback (MOSEE/constants.py), never a
+    # literal. All four entry scripts must agree — a differently-windowed
+    # on-demand run would upsert over the weekly row with a different drawdown.
     end_date = datetime.now().strftime("%Y-%m-%d")
+    start_date = price_history_start_date(end_date)
 
     # Fetch company metadata (name/industry/country) for the result row. Best
     # effort — the engine tolerates an empty dict.
@@ -68,8 +73,6 @@ def run_on_demand(ticker: str) -> dict:
             'industry': info.get('industry') or info.get('sector'),
             'country': info.get('country'),
             'cap': info.get('cap'),
-            'fiftyTwoWeekHigh': info.get('fiftyTwoWeekHigh'),
-            'fiftyTwoWeekLow': info.get('fiftyTwoWeekLow'),
         }
     except Exception as e:
         log(f"Warning: could not fetch ticker info: {e}")

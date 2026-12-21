@@ -6,7 +6,7 @@
  */
 
 import { sql } from '@vercel/postgres'
-import type { StockAnalysis, StockSummary, StockRawData, RawFinancialStatement, ScreenerRow, Verdict } from '@/types/mosee'
+import type { StockAnalysis, StockSummary, StockRawData, RawFinancialStatement, ScreenerRow, Verdict, QCAssessment } from '@/types/mosee'
 
 /**
  * Convert PostgreSQL NUMERIC fields (returned as strings) to JavaScript numbers.
@@ -293,7 +293,7 @@ export async function ensureDeepDiveSchema(): Promise<void> {
 
 /**
  * Mark abandoned runs as failed so the UI doesn't show ghosts forever.
- *  - 'running' for >20h is past our 18h workflow timeout — definitely dead.
+ *  - 'running' for >7h is past GitHub's 6h job limit — definitely dead.
  *  - 'pending' for >1h means dispatch silently failed or the runner never picked up.
  */
 export async function sweepStaleRuns(): Promise<number> {
@@ -303,7 +303,7 @@ export async function sweepStaleRuns(): Promise<number> {
         error_message = COALESCE(error_message, 'Marked failed by stale-run sweep'),
         finished_at = COALESCE(finished_at, now())
     WHERE
-      (status = 'running' AND COALESCE(started_at, created_at) < now() - interval '20 hours')
+      (status = 'running' AND COALESCE(started_at, created_at) < now() - interval '7 hours')
       OR
       (status = 'pending' AND created_at < now() - interval '1 hour')
   `
@@ -337,6 +337,33 @@ export async function getActiveRun(): Promise<AnalysisRun | null> {
     LIMIT 1
   `
   return (rows[0] as AnalysisRun | undefined) ?? null
+}
+
+export type DataCoverage = {
+  stocks_stored: number // stocks with at least one successful analysis
+  stocks_failing: number // last attempt failed (mostly delisted symbols)
+  stocks_priced: number // stocks with daily price history
+}
+
+/**
+ * How much of the universe is stored. Reads mosee_ticker_status and
+ * mosee_price_history, both created by MOSEE/db_client.py:init_database and written
+ * only by the Python runner. Null until the first run has created them.
+ */
+export async function getDataCoverage(): Promise<DataCoverage | null> {
+  try {
+    const { rows } = await sql`
+      SELECT
+        COUNT(*) FILTER (WHERE last_success_at IS NOT NULL)::int AS stocks_stored,
+        COUNT(*) FILTER (WHERE consecutive_failures > 0)::int AS stocks_failing,
+        (SELECT COUNT(DISTINCT ticker) FROM mosee_price_history)::int AS stocks_priced
+      FROM mosee_ticker_status
+    `
+    return rows[0] as DataCoverage
+  } catch (e) {
+    if ((e as { code?: string })?.code === '42P01') return null // undefined_table
+    throw e
+  }
 }
 
 export async function createPendingRun(args: {
@@ -433,9 +460,17 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
     'pad_mosee', 'dcf_mosee', 'book_mosee', 'confidence_score', 'implied_annual_return'
   ]
 
+  const qcFields = [
+    'qc_mechanical', 'qc_low', 'qc_total', 'qc_status', 'qc_band',
+    'qc_drawdown', 'qc_normalized_ebit', 'qc_net_debt_ebitda', 'qc_statement_years',
+  ]
+
   return rows.map(row => {
     const result = { ...row } as Record<string, unknown>
     if (!('implied_annual_return' in result)) result.implied_annual_return = null
+    // The fallback query above (pre-migration DB) selects none of the QC columns.
+    // Fill them explicitly so a row reads "not assessed" rather than undefined.
+    for (const f of qcFields) if (!(f in result)) result[f] = null
     for (const field of summaryNumericFields) {
       if (result[field] !== null && result[field] !== undefined) {
         const converted = Number(result[field])
@@ -606,7 +641,9 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
         ticker, company_name, industry, country, cap_size, analysis_date,
         current_price, market_cap, verdict, quality_grade, quality_score,
         margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
-        valuation_confidence, confidence_score, confidence_level, implied_annual_return
+        valuation_confidence, confidence_score, confidence_level, implied_annual_return,
+        qc_mechanical, qc_low, qc_total, qc_status, qc_band,
+        qc_drawdown, qc_normalized_ebit, qc_net_debt_ebitda, qc_statement_years
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
     `
@@ -627,7 +664,9 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
   const screenerNumericFields = [
     'current_price', 'market_cap', 'quality_score', 'margin_of_safety',
     'valuation_conservative', 'valuation_base', 'valuation_optimistic',
-    'confidence_score', 'implied_annual_return'
+    'confidence_score', 'implied_annual_return',
+    'qc_mechanical', 'qc_low', 'qc_total', 'qc_drawdown',
+    'qc_normalized_ebit', 'qc_net_debt_ebitda', 'qc_statement_years'
   ]
 
   return rows.map(row => {
@@ -641,4 +680,45 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
     }
     return result as unknown as ScreenerRow
   })
+}
+
+/**
+ * The most recent Quality Capitulation narrative assessment for a ticker.
+ *
+ * Returns null when none exists — which is the normal state and the reason
+ * qc_total is null for most rows. A missing assessment is not a failure; it means
+ * the judgement has not been made yet.
+ */
+export async function getQCAssessment(ticker: string): Promise<QCAssessment | null> {
+  try {
+    const res = await sql`
+      SELECT ticker, assessed_at, author, verdict, conviction, answers, notes,
+             drawdown_at_assessment, qc_mechanical_at_assessment
+      FROM mosee_qc_assessments
+      WHERE ticker = ${ticker}
+      ORDER BY assessed_at DESC
+      LIMIT 1
+    `
+    const row = res.rows[0] as Record<string, unknown> | undefined
+    if (!row) return null
+    return {
+      ticker: String(row.ticker),
+      assessed_at: row.assessed_at instanceof Date
+        ? row.assessed_at.toISOString().slice(0, 10)
+        : String(row.assessed_at).slice(0, 10),
+      author: (row.author as string) ?? null,
+      verdict: row.verdict as QCAssessment['verdict'],
+      conviction: row.conviction as QCAssessment['conviction'],
+      answers: (row.answers as Record<string, string>) ?? {},
+      notes: (row.notes as string) ?? null,
+      drawdown_at_assessment:
+        row.drawdown_at_assessment != null ? Number(row.drawdown_at_assessment) : null,
+      qc_mechanical_at_assessment:
+        row.qc_mechanical_at_assessment != null ? Number(row.qc_mechanical_at_assessment) : null,
+    }
+  } catch {
+    // The table may not exist yet on a pre-migration database. No assessment is
+    // the correct, honest answer there.
+    return null
+  }
 }

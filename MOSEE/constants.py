@@ -1,0 +1,68 @@
+"""
+MOSEE shared constants.
+
+Values that MUST have exactly one definition because more than one caller depends
+on them agreeing. A constant that is copy-pasted into several entry scripts is a
+divergence waiting to happen — see PRICE_LOOKBACK_YEARS below.
+"""
+
+from datetime import date, timedelta
+from typing import Optional
+
+
+# ---------------------------------------------------------------------------
+# Price-history window
+# ---------------------------------------------------------------------------
+# How far back price history is fetched, in years.
+#
+# This used to be a hardcoded "2020-01-01" literal in FOUR entry scripts
+# (run_weekly_analysis, run_on_demand, run_local_report, run_test_analysis).
+# That is a real hazard, not a style problem: run_single_analysis takes
+# start_date as a parameter, so the engine cannot defend itself. If the weekly
+# run and the on-demand run disagree about the window, an on-demand re-analyse
+# upserts over the weekly row with a differently-windowed drawdown and the
+# "single analysis engine" guarantee is silently broken.
+#
+# The window is a LOOKBACK, not a fixed date, so it does not quietly shrink as
+# the years pass (by 2030 the old literal would have been a 10-year window
+# labelled as five).
+#
+# 15 years is chosen so a "previous major high" can predate the 2020 COVID
+# trough and the 2021-22 peak — a drawdown measured against a window that only
+# starts in 2020 cannot see a 2018 high, which is exactly the measurement the
+# Quality Capitulation screen depends on.
+PRICE_LOOKBACK_YEARS = 15
+
+# Days per year used only to turn the lookback into a start date. Deliberately
+# 365.25 so leap years do not drift the window over long lookbacks.
+_DAYS_PER_YEAR = 365.25
+
+
+def price_history_start_date(end_date: Optional[str] = None,
+                             lookback_years: int = PRICE_LOOKBACK_YEARS) -> str:
+    """
+    Return the price-history start date (YYYY-MM-DD) for a given end date.
+
+    Args:
+        end_date: End of the window as 'YYYY-MM-DD'. Defaults to today.
+        lookback_years: Override the shared lookback (tests and one-off scripts
+            only — production paths should take the default so every dispatch
+            route agrees).
+
+    Returns:
+        'YYYY-MM-DD' start date.
+
+    Never raises on a malformed end_date; falls back to today so a bad argument
+    degrades the window rather than killing the run.
+    """
+    try:
+        if end_date:
+            parts = [int(p) for p in str(end_date).split("-")[:3]]
+            end = date(parts[0], parts[1], parts[2])
+        else:
+            end = date.today()
+    except (ValueError, IndexError, TypeError):
+        end = date.today()
+
+    start = end - timedelta(days=int(lookback_years * _DAYS_PER_YEAR))
+    return start.strftime("%Y-%m-%d")

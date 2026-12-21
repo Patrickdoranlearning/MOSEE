@@ -59,6 +59,18 @@ export interface ScreenerRow {
   confidence_score: number | null
   confidence_level: string | null
   implied_annual_return: number | null
+  // Quality Capitulation screen. qc_low is the conservative read and the screen's
+  // sort key; qc_total is null until a person supplies the temporary-vs-permanent
+  // judgment, so a ">80" band cannot be reached without the investigation.
+  qc_mechanical: number | null
+  qc_low: number | null
+  qc_total: number | null
+  qc_status: string | null
+  qc_band: string | null
+  qc_drawdown: number | null
+  qc_normalized_ebit: number | null
+  qc_net_debt_ebitda: number | null
+  qc_statement_years: number | null
 }
 
 // Lightweight stock summary for search and dashboard (no heavy JSON fields)
@@ -479,3 +491,54 @@ export function formatMoS(value: number | null | undefined): string {
   if (value > 10) return '>10x'
   return `${(value * 100).toFixed(0)}%`
 }
+
+// ---------------------------------------------------------------------------
+// Quality Capitulation — the narrative assessment.
+//
+// The screen scores 90 points mechanically and reserves 10 for the judgement it
+// refuses to make by machine: is the trouble temporary, or has the earning power
+// been destroyed? Those points are earned by writing the answer down, and
+// qc_total stays null until they are.
+// ---------------------------------------------------------------------------
+
+export type AssessmentVerdict = 'TEMPORARY' | 'UNCERTAIN' | 'PERMANENT'
+export type AssessmentConviction = 'HIGH' | 'MEDIUM' | 'LOW'
+
+export interface QCAssessment {
+  ticker: string
+  assessed_at: string
+  author: string | null
+  verdict: AssessmentVerdict
+  conviction: AssessmentConviction
+  answers: Record<string, string>
+  notes: string | null
+  drawdown_at_assessment: number | null
+  qc_mechanical_at_assessment: number | null
+}
+
+// The three questions, kept in one place so the form and the engine cannot drift.
+// Mirrors ASSESSMENT_QUESTIONS in MOSEE/qc_assessment.py.
+export const ASSESSMENT_QUESTIONS: {
+  key: string; stage: number; prompt: string; help: string
+}[] = [
+  {
+    key: 'collapse_reason',
+    stage: 3,
+    prompt: 'The shares collapsed because…',
+    help: 'Name the specific thing investors are afraid of. If you cannot state it in one sentence, you are not ready to judge whether it is temporary.',
+  },
+  {
+    key: 'temporary_case',
+    stage: 4,
+    prompt: 'Is that problem temporary or permanent — and what is your evidence?',
+    help: 'Regulation that lowers profit in one market is temporary; regulation that destroys the economic model is not. AI that reduces some labour is temporary; AI that removes demand for the product is not.',
+  },
+  {
+    key: 'permanent_loss_paths',
+    stage: 7,
+    prompt: 'How do I lose 50% permanently from here?',
+    help: 'List the scenarios. If permanent loss needs bankruptcy, huge dilution or the brand being destroyed — and those look improbable — the margin of safety is real. If the paths are easy to write, it is not.',
+  },
+]
+
+export const MIN_ANSWER_CHARS = 40
