@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List, Tuple
 from enum import Enum
 
+from MOSEE.constants import DISCOUNT_RATE
+
 
 # Minimum number of independent valuation methods required to (a) back a
 # DIRECTIONAL verdict, (b) lift confidence off SPECULATIVE, and (c) let business
@@ -631,7 +633,7 @@ def create_book_value_range(
 def create_owner_earnings_range(
     owner_earnings_per_share: float,
     growth_rate: float,
-    required_return: float = 0.10
+    required_return: float = DISCOUNT_RATE
 ) -> ValuationRange:
     """
     Create Buffett-style owner earnings valuation range.
@@ -729,7 +731,7 @@ def build_composite_valuation(
         dcf_range = create_dcf_range(
             base_cashflow=fcf_per_share * metrics['shares_outstanding'],
             growth_rate=metrics.get('earnings_growth', 0.05),
-            discount_rate=metrics.get('discount_rate', 0.10),
+            discount_rate=metrics.get('discount_rate', DISCOUNT_RATE),
             shares_outstanding=metrics['shares_outstanding']
         )
         ranges.append(dcf_range)
@@ -758,7 +760,7 @@ def build_composite_valuation(
         oe_range = create_owner_earnings_range(
             owner_earnings_per_share=metrics['owner_earnings_per_share'],
             growth_rate=metrics.get('earnings_growth', 0.05),
-            required_return=metrics.get('required_return', 0.10)
+            required_return=metrics.get('required_return', DISCOUNT_RATE)
         )
         ranges.append(oe_range)
 

@@ -9,6 +9,9 @@ divergence waiting to happen — see PRICE_LOOKBACK_YEARS below.
 from datetime import date, timedelta
 from typing import Optional
 
+# Annual base rate for projected cash flows and range scenarios.
+DISCOUNT_RATE = 0.10
+
 
 # ---------------------------------------------------------------------------
 # Price-history window

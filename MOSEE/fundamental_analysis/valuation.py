@@ -1,5 +1,8 @@
 import pandas as pd
 
+from MOSEE.constants import DISCOUNT_RATE
+
+
 def calculate_average_price(stock_data_df):
     """
     Calculate Average Price of stock over x years
@@ -24,14 +27,14 @@ def calculate_average_price(stock_data_df):
     return average_price
 
 
-def pad_valuation(net_income_dictionary, risk_free_rate=.04, years=10, detailed=False):
+def pad_valuation(net_income_dictionary, risk_free_rate=DISCOUNT_RATE, years=10, detailed=False):
     """
     Calculate the present value of projected cash flows based on average net income,
-    average growth rate, and risk-free discount rate.
+    average growth rate, and base discount rate.
 
     Args:
     - net_income_dictionary: dictionary containing net_income balances from cashflow statement
-    - risk_free_rate (float): Risk-free interest rate (annualized) used for discounting.
+    - risk_free_rate (float): Annual discount rate (legacy parameter name) used for discounting.
     - years int: Number of years to project
     - detailed (bool): If True, return (value, breakdown_dict) with year-by-year data.
 
@@ -76,14 +79,14 @@ def pad_valuation(net_income_dictionary, risk_free_rate=.04, years=10, detailed=
         }
     return value
 
-def pad_valuation_dividend(dividends_dic, risk_free_rate=.04, years=10, detailed=False):
+def pad_valuation_dividend(dividends_dic, risk_free_rate=DISCOUNT_RATE, years=10, detailed=False):
     """
     Calculate the present value of projected dividend cash flows based on average dividends,
-    average growth rate, and risk-free discount rate.
+    average growth rate, and base discount rate.
 
     Args:
     - dividends_dic: dictionary containing dividend data from cashflow statement
-    - risk_free_rate (float): Risk-free interest rate (annualized) used for discounting.
+    - risk_free_rate (float): Annual discount rate (legacy parameter name) used for discounting.
     - years int: Number of years to project
     - detailed (bool): If True, return (value, breakdown_dict) with year-by-year data.
 
@@ -129,14 +132,14 @@ def pad_valuation_dividend(dividends_dic, risk_free_rate=.04, years=10, detailed
     return value
 
 
-def dcf_valuation(net_income_dictionary, risk_free_rate=.04, detailed=False):
+def dcf_valuation(net_income_dictionary, risk_free_rate=DISCOUNT_RATE, detailed=False):
     """
     Calculate the present value of cash flows.
 
     Args:
     - net_income_dictionary : Dictionary from net_income_expected function
                               contains list containing expected cash flows. which were obtained using linear regression
-    - risk_free_rate (float): Risk-free interest rate (annualized).
+    - risk_free_rate (float): Annual discount rate (legacy parameter name).
     - detailed (bool): If True, return (value, breakdown_dict) with year-by-year data.
 
     Returns:

@@ -31,26 +31,15 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
     ? historicalEarnings[historicalEarnings.length - 1].net_income
     : 0
 
-  // Calculate total valuations from projections using actual year offsets
-  const discountRate = 0.04
-  const currentYear = new Date().getFullYear()
-  const calculatePresentValue = (projections: EarningsDataPoint[]) => {
-    return projections.reduce((total, proj) => {
-      const yearsFromNow = proj.year - currentYear
-      if (yearsFromNow <= 0) return total + proj.net_income // Already past, no discounting
-      const discountFactor = 1 / Math.pow(1 + discountRate, yearsFromNow)
-      return total + proj.net_income * discountFactor
-    }, 0)
-  }
-
-  const padValue = padProjections.length ? calculatePresentValue(padProjections) : null
-  const dcfValue = dcfProjections.length ? calculatePresentValue(dcfProjections) : null
-
-  // Get book value from valuation
-  const sharesOutstanding = stock.market_cap && stock.current_price
-    ? stock.market_cap / stock.current_price
-    : 0
-  const bookValue = stock.valuation_base == null ? null : stock.valuation_base * sharesOutstanding
+  // Show the engine's own totals; recomputing here let the discount rate drift.
+  const basis = metrics.valuation_basis as {
+    pad?: { total_present_value?: number | null } | null
+    dcf?: { total_present_value?: number | null } | null
+    book_value?: { latest?: { book_value?: number | null } | null } | null
+  } | null | undefined
+  const padValue = basis?.pad?.total_present_value ?? null
+  const dcfValue = basis?.dcf?.total_present_value ?? null
+  const bookValue = basis?.book_value?.latest?.book_value ?? null
 
   // If no earnings data available, show placeholder
   if (historicalEarnings.length === 0 && padProjections.length === 0) {
