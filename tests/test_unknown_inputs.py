@@ -303,3 +303,25 @@ def test_gain_tax_relief_is_bounded_for_both_sources():
     income = frame(Total_Unusual_Items=100., Pretax_Income=10., Tax_Provision=12.)
     income.loc['Tax Effect Of Unusual Items'] = [np.nan, 130., 25., -10.]
     assert fd._one_off_gains(income).tolist() == [60., 60., 75., 100.]
+
+
+def test_normal_roe_matches_equity_to_observed_income_years(inputs):
+    inputs['balance_sheet_statements'].loc['Stockholders Equity'] = [10., 20., 30., 40.]
+    metrics = analyze()['all_metrics']
+    assert metrics['mean_equity'] == 25
+    assert metrics['normal_roe'] == metrics['roe'] == 12 / 25
+    assert metrics['return_screen'] == dict(short_history=True, research_capped=False, survival_capped=True)
+    inputs['income_sheet_statements'].loc['Net Income'] = [np.nan, 12., 12., 12.]
+    assert analyze()['all_metrics']['normal_roe'] == 12 / 30
+
+
+def test_litigation_needs_same_year_sign_confirmation():
+    statement = frame(Gain_On_Litigation_Settlement=100., Tax_Rate_For_Calcs=.25)
+    statement.loc['Total Unusual Items'] = [np.nan, -20., 0., 100.]
+    skips = {}
+    assert fd._one_off_gains(statement, skips).tolist() == [0, 0, 0, 75]
+    assert skips == {'2021': 'missing unusual-items total',
+                     '2022': 'unusual-items total disagrees in sign',
+                     '2023': 'unusual-items total disagrees in sign'}
+    statement.loc['Gain On Sale Of Assets'] = 40.
+    assert fd._one_off_gains(statement).tolist() == [30, 30, 30, 75]

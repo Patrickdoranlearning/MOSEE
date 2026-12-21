@@ -476,7 +476,7 @@ def balance_sheet_data_dic(balance_sheet_statements):
 MAX_GAIN_TAX_RELIEF = 0.40
 
 
-def _one_off_gains(statement):
+def _one_off_gains(statement, litigation_skips=None):
     """Deduct only disclosed positive gains, in the statement's currency."""
     gains = pd.Series(0., index=statement.columns)
     for date, column in statement.items():
@@ -487,6 +487,13 @@ def _one_off_gains(statement):
         total = value('Total Unusual Items')
         if total is None:
             total = value('Total Unusual Items Excluding Goodwill')
+        litigation = value('Gain On Litigation Settlement')
+        # EDGAR settlement signs can be ambiguous. A corroborating positive
+        # total already includes the gain, so never add the component again.
+        if litigation and (not total or (litigation > 0) != (total > 0)):
+            if litigation_skips is not None:
+                litigation_skips[str(getattr(date, 'year', date))] = (
+                    'missing unusual-items total' if total is None else 'unusual-items total disagrees in sign')
         if total is not None and total > 0:
             gross = total
         elif (value('Extraordinary Item Net Of Tax') or 0) > 0:
@@ -497,7 +504,7 @@ def _one_off_gains(statement):
             sale = max(value(row) or 0 for row in (
                 'Gain On Sale Of Assets', 'Gain On Sale Of Business', 'Gain On Sale Of Ppe'))
             gross = max(0, sale) + sum(max(0, value(row) or 0) for row in (
-                'Gain On Sale Of Security', 'Gain On Litigation Settlement',
+                'Gain On Sale Of Security',
                 'Business Interruption Insurance Gain'))
             gross = max(gross, value('Special Income Charges') or 0)
         if gross <= 0:
@@ -638,7 +645,8 @@ def income_statement_data_dic(income_statement):
     income_data['interest_expense'] = interest_expense
     income_data['tax_expense'] = tax_expense
     income_data['common_income'] = common
-    income_data['one_off_gains'] = _one_off_gains(income_statement)
+    income_data['litigation_skips'] = {}
+    income_data['one_off_gains'] = _one_off_gains(income_statement, income_data['litigation_skips'])
     income_data['gross_margin'] = gross_margin
     income_data['operating_margin'] = operating_margin
     income_data['net_margin'] = net_margin

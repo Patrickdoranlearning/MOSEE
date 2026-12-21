@@ -667,6 +667,7 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
         ticker, company_name, industry, country, cap_size, analysis_date,
         current_price, market_cap, verdict, quality_grade, quality_score,
         margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
+        all_metrics->'return_screen' AS return_screen,
         valuation_confidence, confidence_score, confidence_level, implied_annual_return,
         qc_mechanical, qc_low, qc_total, qc_status, qc_band,
         qc_drawdown, qc_normalized_ebit, qc_net_debt_ebitda, qc_statement_years
@@ -680,6 +681,7 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
         ticker, company_name, industry, country, cap_size, analysis_date,
         current_price, market_cap, verdict, quality_grade, quality_score,
         margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
+        all_metrics->'return_screen' AS return_screen,
         valuation_confidence, confidence_score, confidence_level
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC

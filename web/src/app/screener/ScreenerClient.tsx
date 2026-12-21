@@ -5,12 +5,9 @@ import Link from 'next/link'
 import type { ScreenerRow, Verdict, QualityGrade } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
+import { DOUBLER_RETURN, DOUBLER_MAX_MOS, DOUBLER_MIN_CONFIDENCE, meetsDoubler, meetsMinimumReturn } from '@/types/mosee'
 import { compareValuation, formatCurrency, formatMoS, formatPercent, VERDICT_PRIORITY } from '@/types/mosee'
 
-// 1.1487^5 ≈ 2.0 — i.e. priced to double over 5 years.
-const DOUBLER_RETURN = 0.1487
-const DOUBLER_MIN_CONFIDENCE = 50
-const DOUBLER_MAX_MOS = 1.0
 const STALE_DAYS = 45
 
 // Quality Capitulation: a separate screen, not a loosened Doubler. It hunts
@@ -44,24 +41,6 @@ function daysSince(iso: string | null): number | null {
   const ms = Date.now() - new Date(iso).getTime()
   if (!Number.isFinite(ms)) return null
   return Math.floor(ms / 86_400_000)
-}
-
-function isHighOrMedium(conf: string | null): boolean {
-  if (!conf) return false
-  const c = conf.toUpperCase()
-  return c === 'HIGH' || c === 'MEDIUM'
-}
-
-function meetsDoubler(s: ScreenerRow): boolean {
-  return (
-    s.implied_annual_return != null &&
-    s.implied_annual_return >= DOUBLER_RETURN &&
-    s.confidence_score != null &&
-    s.confidence_score >= DOUBLER_MIN_CONFIDENCE &&
-    isHighOrMedium(s.valuation_confidence) &&
-    s.margin_of_safety != null &&
-    s.margin_of_safety <= DOUBLER_MAX_MOS
-  )
 }
 
 function meetsCapitulation(s: ScreenerRow): boolean {
@@ -154,9 +133,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
       if (preset === 'doubler' && !meetsDoubler(stock)) return false
       if (preset === 'capitulation' && !meetsCapitulation(stock)) return false
 
-      if (minReturnFrac != null) {
-        if (stock.implied_annual_return == null || stock.implied_annual_return < minReturnFrac) return false
-      }
+      if (minReturnFrac != null && !meetsMinimumReturn(stock, minReturnFrac)) return false
       if (minConfidenceNum != null) {
         if (stock.confidence_score == null || stock.confidence_score < minConfidenceNum) return false
       }

@@ -59,6 +59,11 @@ export interface ScreenerRow {
   confidence_score: number | null
   confidence_level: string | null
   implied_annual_return: number | null
+  return_screen: {
+    short_history: boolean
+    research_capped: boolean
+    survival_capped: boolean
+  } | null
   // Quality Capitulation screen. qc_low is the conservative read and the screen's
   // sort key; qc_total is null until a person supplies the temporary-vs-permanent
   // judgment, so a ">80" band cannot be reached without the investigation.
@@ -71,6 +76,40 @@ export interface ScreenerRow {
   qc_normalized_ebit: number | null
   qc_net_debt_ebitda: number | null
   qc_statement_years: number | null
+}
+
+// 1.1487^5 ≈ 2.0 — i.e. priced to double over 5 years.
+export const DOUBLER_RETURN = 0.1487
+export const DOUBLER_MIN_CONFIDENCE = 50
+export const DOUBLER_MAX_MOS = 1.0
+
+export function meetsMinimumReturn(s: ScreenerRow, minimum: number): boolean {
+  return (
+    s.return_screen?.short_history === false &&
+    s.return_screen.research_capped === false &&
+    s.return_screen.survival_capped === false &&
+    s.valuation_conservative != null && s.valuation_conservative > 0 &&
+    s.valuation_base != null && s.valuation_base > 0 &&
+    s.margin_of_safety != null &&
+    s.implied_annual_return != null && s.implied_annual_return >= minimum
+  )
+}
+
+function isHighOrMedium(conf: string | null): boolean {
+  if (!conf) return false
+  const c = conf.toUpperCase()
+  return c === 'HIGH' || c === 'MEDIUM'
+}
+
+export function meetsDoubler(s: ScreenerRow): boolean {
+  return (
+    meetsMinimumReturn(s, DOUBLER_RETURN) &&
+    s.confidence_score != null &&
+    s.confidence_score >= DOUBLER_MIN_CONFIDENCE &&
+    isHighOrMedium(s.valuation_confidence) &&
+    s.margin_of_safety != null &&
+    s.margin_of_safety <= DOUBLER_MAX_MOS
+  )
 }
 
 // Lightweight stock summary for search and dashboard (no heavy JSON fields)

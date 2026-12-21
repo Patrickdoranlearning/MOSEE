@@ -140,6 +140,7 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
             statements['cash_flow'] = {'depreciation': _fiscal_window(depreciation, year, NORMAL_WINDOW_YEARS)}
         result = calculate_normalized_earnings(statements)
         if result.normalized_net_income is not None:
+            audit['fiscal_years'] = window['ebit'].dropna().index.year.tolist()
             amount = _to_common(result.normalized_net_income, net, common)
             audit.update(through_cycle_common=amount, module_confidence=result.confidence,
                          normal_ebitda=result.normalized_ebitda)
@@ -165,6 +166,7 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
     else:
         method = 'short history'
     recent = _fiscal_window(history, year, FALLBACK_WINDOW_YEARS)
+    audit['fiscal_years'] = recent.dropna().index.year.tolist()
     fallback = _to_common(recent.mean(), net, common)
     return min(latest, fallback), method, int(recent.count())
 
@@ -492,9 +494,16 @@ def run_single_analysis(
         # so a missing/negative-equity company reads "unknown", not ROE 0.0 / D-E inf.
         stockholders_equity = latest_value(balance_sheet_dic['stockholders_equity'])
         net_income_latest = income_dic['net_income_latest']
-        normal_roe = calculate_roe(normal, stockholders_equity)
-        scored_income = min(normal, earnings_audit['latest_after_gains']) if income_known else None
-        roe = calculate_roe(scored_income, stockholders_equity)
+        equity = balance_sheet_dic['stockholders_equity']
+        mean_equity = None
+        if same_year and stockholders_equity is not None and stockholders_equity > 0:
+            matched = equity[equity.index.year.isin(earnings_audit.get('fiscal_years', []))].dropna()
+            if not matched.empty:
+                mean_equity = float(matched.mean())
+        normal_roe = calculate_roe(normal, mean_equity)
+        roe = normal_roe
+        if earnings_audit.get('guard') and roe is not None:
+            roe = min(roe, calculate_roe(earnings_audit['latest_after_gains'], stockholders_equity))
         invested_capital = invested_capital_dic['invested_capital_latest']
         ebit = income_dic['ebit_latest']
         roic = (calculate_roic(ebit * 0.75, invested_capital)
@@ -765,6 +774,8 @@ def run_single_analysis(
             'magic_formula_earnings_yield': earnings_yield,
             'normal_earnings_yield': earnings_equity,
             'normal_roe': normal_roe,
+            'mean_equity': mean_equity,
+            'litigation_skips': income_dic['litigation_skips'],
             'earnings_audit': earnings_audit,
             'latest_owner_earnings_per_share': per_share(latest_common_owner),
             'normal_earnings': normal,
@@ -1071,6 +1082,13 @@ def run_single_analysis(
             current_ebitda=current_ebitda, normal_ebitda=earnings_audit.get('normal_ebitda'),
             fcf_latest=cf_dic['fcf_latest'] if current_cash_flow else None,
             cash_latest=balance_sheet_dic['cash_onhand'] if same_year else None)
+
+        # Return screens apply the caps even when price alone already prevented BUY.
+        all_metrics['return_screen'] = {
+            'short_history': all_metrics['observed_income_years'] < MIN_YEARS_FOR_NORMALISATION,
+            'research_capped': normal_method == 'normalisation refused' or bool(earnings_audit.get('guard')),
+            'survival_capped': all_metrics['survival_checks']['overall'] != 'pass',
+        }
 
         # Generate intelligence report
         intel_report = generate_mosee_intelligence(
