@@ -479,6 +479,11 @@ def calculate_capitulation_metrics(metrics: Optional[Dict[str, Any]]) -> Capitul
     result.equity_value_decline = equity_value_decline(prices, shares)
 
     fs = m.get("financial_statements") if isinstance(m.get("financial_statements"), dict) else {}
+    from MOSEE.sectors import outside_model
+    if outside_model(m):
+        result.band_unavailable_reason = "sector not modelled"
+        return result
+
     band = historic_multiple_band(
         prices, shares,
         fs.get("income_statement"), fs.get("balance_sheet"),

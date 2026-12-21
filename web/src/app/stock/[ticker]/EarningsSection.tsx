@@ -43,14 +43,14 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
     }, 0)
   }
 
-  const padValue = calculatePresentValue(padProjections)
-  const dcfValue = calculatePresentValue(dcfProjections)
+  const padValue = padProjections.length ? calculatePresentValue(padProjections) : null
+  const dcfValue = dcfProjections.length ? calculatePresentValue(dcfProjections) : null
 
   // Get book value from valuation
   const sharesOutstanding = stock.market_cap && stock.current_price
     ? stock.market_cap / stock.current_price
     : 0
-  const bookValue = (stock.valuation_base || 0) * sharesOutstanding
+  const bookValue = stock.valuation_base == null ? null : stock.valuation_base * sharesOutstanding
 
   // If no earnings data available, show placeholder
   if (historicalEarnings.length === 0 && padProjections.length === 0) {

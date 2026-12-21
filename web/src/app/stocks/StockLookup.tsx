@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { TickerEntry, Verdict, QualityGrade } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
+import { compareValuation, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
 
 const PAGE_SIZE_OPTIONS = [50, 100, 200]
 
@@ -164,8 +164,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
           break
         }
         case 'mos':
-          comparison = (a.margin_of_safety ?? 999) - (b.margin_of_safety ?? 999)
-          break
+          return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
         case 'industry':
           comparison = (a.industry || '').localeCompare(b.industry || '')
           break

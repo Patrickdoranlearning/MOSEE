@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getStockRawData, getFinancialHistory } from '@/lib/db'
-import { formatCurrency, formatPercent, type RawFinancialStatement } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatPercent, type RawFinancialStatement } from '@/types/mosee'
 
 export const revalidate = 3600
 
@@ -528,16 +528,16 @@ export default async function DataPage({ params }: PageProps) {
               <tr className="border-b border-gray-50">
                 <td className="py-2 pr-4 font-medium text-gray-800">PAD</td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatCurrency(stock.valuation_conservative)}
+                  {formatValuation(stock.valuation_conservative)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatCurrency(stock.valuation_base)}
+                  {formatValuation(stock.valuation_base)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatCurrency(stock.valuation_optimistic)}
+                  {formatValuation(stock.valuation_optimistic)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.pad_mos)}
+                  {stock.pad_mos == null ? '—' : fmtNum(stock.pad_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {fmtNum(stock.pad_mosee)}
@@ -547,7 +547,7 @@ export default async function DataPage({ params }: PageProps) {
                 <td className="py-2 pr-4 font-medium text-gray-800">DCF</td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.dcf_mos)}
+                  {stock.dcf_mos == null ? '—' : fmtNum(stock.dcf_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {fmtNum(stock.dcf_mosee)}
@@ -557,7 +557,7 @@ export default async function DataPage({ params }: PageProps) {
                 <td className="py-2 pr-4 font-medium text-gray-800">Book</td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.book_mos)}
+                  {stock.book_mos == null ? '—' : fmtNum(stock.book_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {fmtNum(stock.book_mosee)}
@@ -575,13 +575,13 @@ export default async function DataPage({ params }: PageProps) {
           <div>
             <div className="text-sm text-gray-500">Buy Below</div>
             <div className="text-lg font-semibold text-green-700">
-              {formatCurrency(stock.buy_below_price)}
+              {formatValuation(stock.buy_below_price)}
             </div>
           </div>
           <div>
             <div className="text-sm text-gray-500">Margin of Safety</div>
             <div className={`text-lg font-semibold ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>
-              {stock.margin_of_safety != null ? `${(stock.margin_of_safety * 100).toFixed(0)}%` : 'N/A'}
+              {stock.margin_of_safety != null ? `${(stock.margin_of_safety * 100).toFixed(0)}%` : 'Not valued'}
             </div>
           </div>
           <div>

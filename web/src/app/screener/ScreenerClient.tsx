@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { ScreenerRow, Verdict, QualityGrade } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { formatCurrency, formatMoS, formatPercent, VERDICT_PRIORITY } from '@/types/mosee'
+import { compareValuation, formatCurrency, formatMoS, formatPercent, VERDICT_PRIORITY } from '@/types/mosee'
 
 // 1.1487^5 ≈ 2.0 — i.e. priced to double over 5 years.
 const DOUBLER_RETURN = 0.1487
@@ -184,8 +184,6 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   }, [stocks, preset, minReturnFrac, minConfidenceNum, maxMoSNum, selectedVerdict, selectedGrade, selectedCapSize, selectedCountry, selectedIndustry, textSearch])
 
   const sortedStocks = useMemo(() => {
-    // Sentinels push nulls to the bottom regardless of direction by flipping
-    // with the sort direction below.
     return [...filteredStocks].sort((a, b) => {
       let comparison = 0
       switch (sortField) {
@@ -196,8 +194,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           comparison = (a.current_price ?? -1) - (b.current_price ?? -1)
           break
         case 'fair_value':
-          comparison = (a.valuation_base ?? -1) - (b.valuation_base ?? -1)
-          break
+          return compareValuation(a.valuation_base, b.valuation_base, sortDirection)
         case 'implied_return': {
           // NULLs always last: keep them at the bottom for both directions.
           const ar = a.implied_annual_return
@@ -209,9 +206,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           break
         }
         case 'mos':
-          // Lower MoS ratio is better; nulls sort large so they land last on asc.
-          comparison = (a.margin_of_safety ?? 9999) - (b.margin_of_safety ?? 9999)
-          break
+          return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
         case 'confidence':
           comparison = (a.confidence_score ?? -1) - (b.confidence_score ?? -1)
           break

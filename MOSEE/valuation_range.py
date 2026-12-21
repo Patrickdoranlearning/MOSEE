@@ -701,6 +701,16 @@ def create_owner_earnings_range(
     )
 
 
+def available_methods(metrics):
+    """Count eligible inputs even when the sector gate prevents valuation."""
+    methods = {k for k in ('eps', 'book_value_per_share', 'owner_earnings_per_share')
+               if metrics.get(k) and metrics[k] > 0}
+    if (metrics.get('free_cash_flow') and metrics.get('shares_outstanding')
+            and metrics['free_cash_flow'] / metrics['shares_outstanding'] > 0):
+        methods.add('free_cash_flow')
+    return methods
+
+
 def build_composite_valuation(
     ticker: str,
     metrics: Dict[str, Any],
@@ -713,20 +723,19 @@ def build_composite_valuation(
     """
     ranges = []
     
-    # DCF-based range
-    if metrics.get('free_cash_flow') and metrics.get('shares_outstanding'):
+    methods = available_methods(metrics)
+    if 'free_cash_flow' in methods:
         fcf_per_share = metrics['free_cash_flow'] / metrics['shares_outstanding']
-        if fcf_per_share > 0:
-            dcf_range = create_dcf_range(
-                base_cashflow=fcf_per_share * metrics['shares_outstanding'],
-                growth_rate=metrics.get('earnings_growth', 0.05),
-                discount_rate=metrics.get('discount_rate', 0.10),
-                shares_outstanding=metrics['shares_outstanding']
-            )
-            ranges.append(dcf_range)
-    
+        dcf_range = create_dcf_range(
+            base_cashflow=fcf_per_share * metrics['shares_outstanding'],
+            growth_rate=metrics.get('earnings_growth', 0.05),
+            discount_rate=metrics.get('discount_rate', 0.10),
+            shares_outstanding=metrics['shares_outstanding']
+        )
+        ranges.append(dcf_range)
+
     # Earnings-based range
-    if metrics.get('eps') and metrics['eps'] > 0:
+    if 'eps' in methods:
         earnings_range = create_earnings_range(
             eps=metrics['eps'],
             growth_rate=metrics.get('earnings_growth', 0.05),
@@ -736,7 +745,7 @@ def build_composite_valuation(
         ranges.append(earnings_range)
     
     # Book value range
-    if metrics.get('book_value_per_share') and metrics['book_value_per_share'] > 0:
+    if 'book_value_per_share' in methods:
         book_range = create_book_value_range(
             book_value_per_share=metrics['book_value_per_share'],
             roe=metrics.get('roe', 0.10),
@@ -745,7 +754,7 @@ def build_composite_valuation(
         ranges.append(book_range)
     
     # Owner earnings range (Buffett method)
-    if metrics.get('owner_earnings_per_share') and metrics['owner_earnings_per_share'] > 0:
+    if 'owner_earnings_per_share' in methods:
         oe_range = create_owner_earnings_range(
             owner_earnings_per_share=metrics['owner_earnings_per_share'],
             growth_rate=metrics.get('earnings_growth', 0.05),

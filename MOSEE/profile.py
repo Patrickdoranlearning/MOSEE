@@ -117,15 +117,15 @@ class IntelligenceData:
     verdict: str = "INSUFFICIENT DATA"
     quality_score: float = 0
     quality_grade: str = "F"
-    margin_of_safety: float = 0
+    margin_of_safety: Optional[float] = 0
     has_margin_of_safety: bool = False
-    buy_below_price: float = 0
+    buy_below_price: Optional[float] = 0
     
     # Valuation range
-    valuation_conservative: float = 0
-    valuation_base: float = 0
-    valuation_optimistic: float = 0
-    valuation_confidence: str = "LOW"
+    valuation_conservative: Optional[float] = 0
+    valuation_base: Optional[float] = 0
+    valuation_optimistic: Optional[float] = 0
+    valuation_confidence: Optional[str] = "LOW"
     
     # Multi-lens perspectives (Graham, Buffett, Lynch, Fisher)
     perspectives: List[Dict[str, Any]] = field(default_factory=list)
@@ -140,13 +140,13 @@ class IntelligenceData:
             "verdict": self.verdict,
             "quality_score": round(self.quality_score, 1) if self.quality_score else 0,
             "quality_grade": self.quality_grade,
-            "margin_of_safety": round(self.margin_of_safety, 3) if self.margin_of_safety else 0,
+            "margin_of_safety": round(self.margin_of_safety, 3) if self.margin_of_safety is not None else None,
             "has_margin_of_safety": self.has_margin_of_safety,
-            "buy_below_price": round(self.buy_below_price, 2) if self.buy_below_price else 0,
+            "buy_below_price": round(self.buy_below_price, 2) if self.buy_below_price is not None else None,
             "valuation_range": {
-                "conservative": round(self.valuation_conservative, 2) if self.valuation_conservative else 0,
-                "base": round(self.valuation_base, 2) if self.valuation_base else 0,
-                "optimistic": round(self.valuation_optimistic, 2) if self.valuation_optimistic else 0,
+                "conservative": round(self.valuation_conservative, 2) if self.valuation_conservative is not None else None,
+                "base": round(self.valuation_base, 2) if self.valuation_base is not None else None,
+                "optimistic": round(self.valuation_optimistic, 2) if self.valuation_optimistic is not None else None,
                 "confidence": self.valuation_confidence
             },
             "perspectives": self.perspectives,
@@ -161,7 +161,9 @@ class IntelligenceData:
         # Handle both nested and flat structures
         if "valuation" in data:
             val_data = data["valuation"]
-            if isinstance(val_data, dict):
+            if val_data is None:
+                val_range = dict.fromkeys(('conservative', 'base', 'optimistic', 'confidence'))
+            elif isinstance(val_data, dict):
                 val_range = {
                     "conservative": val_data.get("composite_range", {}).get("conservative", 0),
                     "base": val_data.get("composite_range", {}).get("base", 0),
@@ -177,7 +179,7 @@ class IntelligenceData:
             buy_below_price = mos_data.get("buy_below", 0)
         else:
             # It's a float/number
-            margin_of_safety = float(mos_data) if mos_data else 0
+            margin_of_safety = float(mos_data) if mos_data is not None else None
             has_margin_of_safety = data.get("has_margin_of_safety", margin_of_safety < 0.7 if margin_of_safety else False)
             buy_below_price = data.get("buy_below_price", 0)
         

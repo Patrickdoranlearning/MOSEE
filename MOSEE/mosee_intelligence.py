@@ -21,7 +21,9 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 from enum import Enum
 
+from .sectors import outside_model
 from .valuation_range import (
+    available_methods,
     CompositeValuationRange,
     build_composite_valuation,
     ValueConfidence,
@@ -88,16 +90,16 @@ class MOSEEIntelligenceReport:
     current_price: float
     
     # Range-based valuation
-    valuation: CompositeValuationRange
+    valuation: Optional[CompositeValuationRange]
     
     # Quality assessment
     quality_score: float
     quality_grade: str
     
     # Margin of Safety
-    margin_of_safety: float
+    margin_of_safety: Optional[float]
     has_margin_of_safety: bool
-    buy_below_price: float
+    buy_below_price: Optional[float]
     
     # Multi-lens perspectives
     lenses: List[InvestmentLens]
@@ -105,7 +107,7 @@ class MOSEEIntelligenceReport:
     # Final verdict
     verdict: InvestmentVerdict
     recommendation: str
-    confidence: str
+    confidence: Optional[str]
     
     # Actionable insights
     strengths: List[str]
@@ -126,7 +128,7 @@ class MOSEEIntelligenceReport:
         return {
             "ticker": self.ticker,
             "current_price": self.current_price,
-            "valuation": self.valuation.to_dict(),
+            "valuation": self.valuation.to_dict() if self.valuation else None,
             # "quality" is now the price-free BUSINESS quality (Phase 2). The DB
             # quality_score/quality_grade columns read from here → they now store
             # business quality (semantic change, no DDL).
@@ -136,7 +138,7 @@ class MOSEEIntelligenceReport:
             },
             "composite_score": self.composite_score,
             "margin_of_safety": {
-                "ratio": round(self.margin_of_safety, 3),
+                "ratio": round(self.margin_of_safety, 3) if self.margin_of_safety is not None else None,
                 "has_mos": self.has_margin_of_safety,
                 "buy_below": self.buy_below_price
             },
@@ -154,6 +156,8 @@ class MOSEEIntelligenceReport:
     
     def summary(self) -> str:
         """Generate human-readable summary."""
+        if self.valuation is None:
+            return f"{self.ticker} — {self.verdict.value} — Not valued (sector not modelled)"
         lines = [
             f"{'='*60}",
             f"MOSEE INTELLIGENCE REPORT: {self.ticker}",
@@ -503,8 +507,8 @@ def _create_fisher_lens(metrics: Dict[str, Any]) -> InvestmentLens:
 def _determine_verdict(
     has_mos: bool,
     quality_score: float,
-    mos_ratio: float,
-    confidence: str,
+    mos_ratio: Optional[float],
+    confidence: Optional[str],
     mosee_score: float = None,
     years_to_payback: float = None,
     earnings_equity: float = None,
@@ -632,37 +636,16 @@ def _determine_verdict(
     gates.append({
         "gate": "Data Quality",
         "passed": True,
-        "detail": f"Confidence: {confidence} (not SPECULATIVE)"
+        "detail": ("Sufficient statement inputs" if is_unmodeled_financial
+                   else f"Confidence: {confidence} (not SPECULATIVE)")
     })
 
-    # Gate 0b: Sector Model Fit (Phase 1.6)
-    # Bank/insurer economics (net interest income, float, loan-loss reserves) are
-    # NOT represented by this engine's industrial-company lenses, and Phase 1.1's
-    # fabricated-zero balance-sheet rows make their lens/valuation scores
-    # meaningless. Cap the verdict at WATCHLIST (keeps them visible for a future
-    # financials lens) rather than emit a confident industrial-model verdict.
-    # This is NOT INSUFFICIENT DATA — the data exists; the MODEL does not fit.
-    # Placed after the SPECULATIVE check so a genuinely data-starved financial
-    # still reads INSUFFICIENT DATA.
     if is_unmodeled_financial:
-        _sector = industry or 'financial-sector'
-        gates.append({
-            "gate": "Sector Model Fit",
-            "passed": False,
-            "detail": f"Sector not modeled — {_sector} economics (NII, float, reserves) are not represented by this engine's industrial-company lenses"
-        })
-        rationale = {
-            "gates": gates,
-            "thresholds": thresholds,
-            "summary": (
-                f"WATCHLIST: Sector not modeled — {_sector} economics (net interest "
-                f"income, float, loan-loss reserves) are not represented by MOSEE's "
-                f"industrial-company lenses. Verdict capped at WATCHLIST pending a "
-                f"dedicated financials lens; the industrial-model lens scores are not "
-                f"meaningful for this business."
-            ),
+        detail = f"Sector not modelled — {industry or 'unsupported industry'}"
+        gates.append({"gate": "Sector Model Fit", "passed": False, "detail": detail})
+        return InvestmentVerdict.WATCHLIST, {
+            "gates": gates, "thresholds": thresholds, "summary": f"WATCHLIST: {detail}"
         }
-        return InvestmentVerdict.WATCHLIST, rationale
 
     # Gate 2: Earnings Power
     has_poor_earnings_power = False
@@ -904,6 +887,25 @@ def generate_mosee_intelligence(
         'industry_pe': metrics.get('industry_pe', 15)
     }
 
+    if outside_model(metrics):
+        # Preserve the data gate without pricing an unsupported business.
+        count = len(available_methods(valuation_metrics))
+        verdict, rationale = _determine_verdict(
+            False, quality_score, None,
+            "SPECULATIVE" if count < MIN_VALUATION_METHODS else None,
+            required_mos=required_mos, is_unmodeled_financial=True,
+            industry=metrics.get('industry'), num_valuation_methods=count,
+            dropped_methods=metrics.get('dropped_methods'))
+        return MOSEEIntelligenceReport(
+            ticker=ticker, current_price=current_price, valuation=None,
+            quality_score=quality_score, quality_grade=quality_grade,
+            margin_of_safety=None, has_margin_of_safety=False, buy_below_price=None,
+            lenses=[], verdict=verdict, recommendation=rationale["summary"],
+            confidence=None, strengths=[], concerns=["Sector not modelled"], action_items=[],
+            verdict_rationale=rationale, quality_breakdown=composite.to_dict(),
+            composite_score=composite_score,
+            business_quality_breakdown={**business_quality.to_dict(), "grade": quality_grade})
+
     valuation = build_composite_valuation(ticker, valuation_metrics, quality_score)
 
     # Calculate margin of safety
@@ -1046,18 +1048,6 @@ def generate_mosee_intelligence(
     if years_to_payback is not None and years_to_payback <= 15:
         strengths.append(f"Fast payback ({years_to_payback:.1f} years)")
 
-    # Phase 1.6: for an unmodeled financial, the strengths/concerns above are
-    # built from fabricated-zero-driven industrial-lens metrics and are not
-    # meaningful — suppress them and state the honest reason.
-    if metrics.get('is_unmodeled_financial'):
-        _sector = metrics.get('industry') or 'financial-sector'
-        strengths = []
-        concerns = [
-            f"Sector not modeled — {_sector} economics (net interest income, float, "
-            f"loan-loss reserves) are not represented by this engine's industrial "
-            f"lenses; the lens scores are not meaningful for this business"
-        ]
-
     # Generate action items
     action_items = _generate_action_items(verdict, buy_below, current_price, ticker)
 
@@ -1134,7 +1124,7 @@ def compute_implied_annual_return(
       - earnings_classification == 'Distressed'
       - the computed return exceeds the 40%/yr data-artifact ceiling
     """
-    if report is None:
+    if report is None or report.valuation is None:
         return None
 
     valuation = report.valuation

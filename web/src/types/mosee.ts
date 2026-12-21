@@ -493,9 +493,19 @@ export function formatPercent(value: number | null | undefined): string {
   return `${(value * 100).toFixed(1)}%`
 }
 
+export function formatValuation(value: number | null | undefined): string {
+  return value == null ? 'Not valued' : formatCurrency(value)
+}
+
+export function compareValuation(a: number | null | undefined, b: number | null | undefined, direction: 'asc' | 'desc'): number {
+  if (a == null) return b == null ? 0 : 1
+  if (b == null) return -1
+  return direction === 'asc' ? a - b : b - a
+}
+
 // Helper to format MoS ratio
 export function formatMoS(value: number | null | undefined): string {
-  if (value == null || !isFinite(value)) return 'N/A'
+  if (value == null || !isFinite(value)) return '—'
   if (value < 0) return 'N/A (Neg. Value)'
   if (value > 10) return '>10x'
   return `${(value * 100).toFixed(0)}%`

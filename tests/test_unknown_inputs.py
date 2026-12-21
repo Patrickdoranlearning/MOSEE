@@ -181,3 +181,38 @@ def test_missing_method_loses_agreement_credit_and_caps_valuation(inputs):
     assert build_composite_valuation('TEST', args, 100).composite_confidence == ValueConfidence.HIGH
     args['dropped_methods'] = {'Magic Formula earnings yield': ['total_debt']}
     assert build_composite_valuation('TEST', args, 100).composite_confidence == ValueConfidence.MEDIUM
+
+
+@pytest.mark.parametrize('industry', ['Banks - Regional', 'Insurance - Life', 'REIT - Retail',
+                                      'Real Estate - Diversified', 'Real Estate Services', 'Credit Services'])
+def test_unmodelled_row_survives_without_prices_or_valuation_legs(inputs, industry):
+    from MOSEE.profile import IntelligenceData
+    row = run_single_analysis('TEST', '2024-01-01', '2024-12-31', {'industry': industry})
+    intel = row['intelligence_report']
+    metrics = row['all_metrics']
+    assert intel['verdict'] == 'WATCHLIST'
+    assert 'sector not modelled' in intel['recommendation'].lower()
+    assert intel['valuation'] is None and row['implied_annual_return'] is None
+    assert intel['margin_of_safety'] == dict(ratio=None, has_mos=False, buy_below=None)
+    assert metrics['valuation_range_details'] is metrics['valuation_basis'] is None
+    assert not metrics['pad_projections'] and not metrics['dcf_projections']
+    assert not intel['action_items'] and not intel['perspectives']
+    for method in ('Market', 'PAD', 'DCF', 'Book', 'Pad Dividend'):
+        assert row[method + ' MoS'] is row[method + ' MOSEE'] is None
+    for method in ('PAD', 'DCF', 'Book', 'PAD Dividend'):
+        assert row[method + ' Value'] is None
+    qc = metrics['quality_capitulation']
+    assert not qc['legs'] and qc['qc_mechanical'] is None
+    assert qc['capitulation']['band_unavailable_reason'] == 'sector not modelled'
+    profile = IntelligenceData.from_dict(intel).to_dict()
+    assert profile['valuation_range']['base'] is profile['margin_of_safety'] is profile['buy_below_price'] is None
+
+
+def test_unmodelled_insufficient_data_and_software_control(inputs):
+    from MOSEE.mosee_intelligence import generate_mosee_intelligence
+    report = generate_mosee_intelligence('X', 1, {'industry': 'REIT - Retail'})
+    assert report.verdict == InvestmentVerdict.INSUFFICIENT_DATA
+    assert 'Not valued' in report.summary()
+    software = run_single_analysis('TEST', '2024-01-01', '2024-12-31', {'industry': 'Software - Application'})
+    assert software['intelligence_report']['valuation'] == analyze()['intelligence_report']['valuation']
+    assert software['intelligence_report']['margin_of_safety']['ratio'] is not None

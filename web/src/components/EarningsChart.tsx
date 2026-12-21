@@ -13,7 +13,7 @@ import {
   ResponsiveContainer,
   ReferenceLine
 } from 'recharts'
-import { formatCurrency } from '@/types/mosee'
+import { formatCurrency, formatValuation } from '@/types/mosee'
 
 interface EarningsDataPoint {
   year: number
@@ -288,9 +288,9 @@ interface EarningsKeyMetricsProps {
   netIncomeAverage: number
   growthRate: number
   latestEarnings: number
-  padValue: number
-  dcfValue: number
-  bookValue: number
+  padValue: number | null
+  dcfValue: number | null
+  bookValue: number | null
   marketCap: number
 }
 
@@ -332,15 +332,15 @@ export function EarningsKeyMetrics({
         <div className="space-y-2">
           <div className="flex justify-between items-center text-sm">
             <span className="text-gray-600">PAD (Compound Growth)</span>
-            <span className="font-medium">{formatCurrency(padValue)}</span>
+            <span className="font-medium">{formatValuation(padValue)}</span>
           </div>
           <div className="flex justify-between items-center text-sm">
             <span className="text-gray-600">DCF (Linear Regression)</span>
-            <span className="font-medium">{formatCurrency(dcfValue)}</span>
+            <span className="font-medium">{formatValuation(dcfValue)}</span>
           </div>
           <div className="flex justify-between items-center text-sm">
             <span className="text-gray-600">Book Value</span>
-            <span className="font-medium">{formatCurrency(bookValue)}</span>
+            <span className="font-medium">{formatValuation(bookValue)}</span>
           </div>
           <div className="border-t border-gray-200 mt-2 pt-2 flex justify-between items-center text-sm">
             <span className="text-gray-600">Current Market Cap</span>

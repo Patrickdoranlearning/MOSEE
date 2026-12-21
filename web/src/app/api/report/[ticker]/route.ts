@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { getStockAnalysis } from '@/lib/db'
-import { formatCurrency, formatMoS } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS } from '@/types/mosee'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -631,7 +631,7 @@ export async function GET(
     const mosRatio = stock.margin_of_safety
     const hasMoS = stock.has_margin_of_safety
 
-    let mosText = 'N/A'
+    let mosText = 'Not valued'
     if (mosRatio != null && isFinite(mosRatio)) {
       if (hasMoS) {
         mosText = `${(mosRatio * 100).toFixed(0)}% - Good MoS`
@@ -649,7 +649,7 @@ export async function GET(
         formatCurrency(stock.current_price),
         `${qualityGrade} (${qualityScore}/100)`,
         mosText,
-        formatCurrency(stock.buy_below_price)
+        formatValuation(stock.buy_below_price)
       ]],
       theme: 'grid',
       headStyles: {
@@ -665,7 +665,7 @@ export async function GET(
       },
       columnStyles: {
         1: { textColor: GRADE_COLORS[qualityGrade] || COLORS.dark },
-        2: { textColor: hasMoS ? COLORS.success : (mosRatio && mosRatio < 1 ? COLORS.warning : COLORS.danger) }
+        2: { textColor: mosRatio == null ? COLORS.muted : hasMoS ? COLORS.success : (mosRatio && mosRatio < 1 ? COLORS.warning : COLORS.danger) }
       },
       margin: { left: margin, right: margin }
     })
@@ -844,7 +844,7 @@ export async function GET(
     }
 
     const formatVsPrice = (value: number | null): string => {
-      if (!value || !currentPrice) return 'N/A'
+      if (!value || !currentPrice) return '—'
       const diff = ((currentPrice / value) - 1) * 100
       return `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`
     }
@@ -853,9 +853,9 @@ export async function GET(
       startY: yPos,
       head: [['Scenario', 'Value', 'vs Current Price']],
       body: [
-        ['Conservative', formatCurrency(stock.valuation_conservative), formatVsPrice(stock.valuation_conservative)],
-        ['Base Case', formatCurrency(stock.valuation_base), formatVsPrice(stock.valuation_base)],
-        ['Optimistic', formatCurrency(stock.valuation_optimistic), formatVsPrice(stock.valuation_optimistic)]
+        ['Conservative', formatValuation(stock.valuation_conservative), formatVsPrice(stock.valuation_conservative)],
+        ['Base Case', formatValuation(stock.valuation_base), formatVsPrice(stock.valuation_base)],
+        ['Optimistic', formatValuation(stock.valuation_optimistic), formatVsPrice(stock.valuation_optimistic)]
       ],
       theme: 'grid',
       headStyles: {
@@ -887,7 +887,7 @@ export async function GET(
     // Valuation confidence
     pdf.setFontSize(9)
     pdf.setTextColor(...COLORS.muted)
-    pdf.text(`Valuation Confidence: ${stock.valuation_confidence || 'N/A'}`, margin, yPos)
+    pdf.text(`Valuation Confidence: ${stock.valuation_confidence || '—'}`, margin, yPos)
     yPos += 10
 
     // --- CHART: Valuation Comparison ---

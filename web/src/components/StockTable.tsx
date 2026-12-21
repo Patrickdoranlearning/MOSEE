@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { PickRow, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
+import { PickRow, compareValuation, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
@@ -77,12 +77,8 @@ export function StockTable({ stocks, limit, compact = false }: StockTableProps) 
           comparison = moseeA - moseeB
           break
         }
-        case 'mos': {
-          const mosA = a.margin_of_safety ?? 999
-          const mosB = b.margin_of_safety ?? 999
-          comparison = mosA - mosB
-          break
-        }
+        case 'mos':
+          return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
         case 'industry':
           comparison = (a.industry || '').localeCompare(b.industry || '')
           break
@@ -191,7 +187,7 @@ export function StockTable({ stocks, limit, compact = false }: StockTableProps) 
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm text-green-600 font-medium`}>
                   <Link href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : 'N/A'}
+                    {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—'}
                   </Link>
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm`}>

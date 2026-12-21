@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import type { StockAnalysis } from '@/types/mosee'
-import { formatCurrency, formatMoS } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS } from '@/types/mosee'
 
 interface CompetitorAnalysisProps {
   stock: StockAnalysis
@@ -198,7 +198,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
                 <td className="py-3 pr-4 text-gray-600 sticky left-0 bg-white">Fair Value</td>
                 {allCompanies.map((s, i) => (
                   <td key={s.ticker} className={`text-center py-3 px-3 ${i === 0 ? 'bg-blue-50/50' : ''}`}>
-                    {formatCurrency(s.valuation_base)}
+                    {formatValuation(s.valuation_base)}
                   </td>
                 ))}
               </tr>

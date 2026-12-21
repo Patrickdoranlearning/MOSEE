@@ -76,13 +76,13 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
           value={
             data.valuationConservative != null && data.valuationOptimistic != null && shares
               ? `${formatCompact(data.valuationConservative * shares)} – ${formatCompact(data.valuationOptimistic * shares)}`
-              : 'N/A'
+              : '—'
           }
           small
         />
         <MetricTile
           label="Margin of Safety"
-          value={mosUpside != null ? `${mosUpside >= 0 ? '+' : ''}${mosUpside.toFixed(0)}%` : 'N/A'}
+          value={mosUpside != null ? `${mosUpside >= 0 ? '+' : ''}${mosUpside.toFixed(0)}%` : '—'}
           sublabel={data.buyBelowPrice ? `Buy below ${formatPrice(data.buyBelowPrice)}` : undefined}
           color={data.hasMarginOfSafety ? 'text-green-600' : mosUpside != null && mosUpside < 0 ? 'text-red-500' : 'text-orange-500'}
         />

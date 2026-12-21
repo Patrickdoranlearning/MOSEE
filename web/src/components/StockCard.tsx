@@ -55,7 +55,7 @@ export function StockCard({ stock }: StockCardProps) {
           <div>
             <p className="text-gray-500">Buy Below</p>
             <p className="font-semibold text-green-600">
-              {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : 'N/A'}
+              {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—'}
             </p>
           </div>
           <div>

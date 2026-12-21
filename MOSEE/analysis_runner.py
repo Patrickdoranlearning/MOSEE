@@ -20,39 +20,7 @@ from typing import Dict, Any, Optional
 import pandas as pd
 
 from MOSEE.financial_history import HISTORY_SOURCE
-
-
-# Financial-sector industries this engine does NOT model (Phase 1.6). Bank and
-# insurer economics (net interest income, float, loan-loss reserves, reserve
-# accounting) are not represented by MOSEE's industrial-company lenses, and the
-# fabricated-zero balance-sheet rows produce meaningless verdicts for them. The
-# *-suffixed families ('Banks - Regional', 'Insurance - Life', ...) match by
-# prefix; the rest match exactly. Exact list drawn from the 146 distinct CSV
-# `industry` values in data/ticker_data_enhanced.csv.
-_UNMODELED_FINANCIAL_EXACT = frozenset({
-    'Capital Markets',
-    'Financial Conglomerates',
-    'Financial Data & Stock Exchanges',
-    'Asset Management',
-    'Credit Services',
-    'Mortgage Finance',
-})
-
-
-def _is_unmodeled_financial(industry) -> bool:
-    """
-    True when the ticker's industry is a financial-sector industry MOSEE does not
-    model (banks, insurers, and the exact list above). Prefix match on 'Banks'
-    and 'Insurance' covers the dash-suffixed families regardless of the dash glyph
-    ('Banks - Regional', 'Banks—Diversified', ...). Unknown/missing industry →
-    False (fail open to today's behavior — the sector-gate risk mitigation).
-    """
-    if not industry or not isinstance(industry, str):
-        return False
-    name = industry.strip()
-    if name.startswith('Banks') or name.startswith('Insurance'):
-        return True
-    return name in _UNMODELED_FINANCIAL_EXACT
+from MOSEE.sectors import _is_unmodeled_financial
 
 
 def _derive_cap_size(market_cap_usd: float) -> str:
@@ -340,7 +308,8 @@ def run_single_analysis(
 
         # The legacy DCF and PAD totals use income. The composite DCF uses FCF.
         income_known = 'net_income' not in missing_critical_rows
-        if income_known:
+        unmodeled = _is_unmodeled_financial(ticker_info.get('industry'))
+        if income_known and not unmodeled:
             dcf_value, dcf_breakdown = dcf_valuation(net_income_dic, detailed=True)
             pad_value, pad_breakdown = pad_valuation(net_income_dic, detailed=True)
         else:
@@ -355,7 +324,10 @@ def run_single_analysis(
         # non-None here (skipped above otherwise); no fabricated rate is used.
         if stock_currency != 'USD':
             market_average_value = convert_value_to_usd(market_average_value, stock_currency, trading_to_usd_rate)
-        pad_dividend_valuation, pad_div_breakdown = pad_valuation_dividend(dividends_dic, detailed=True)
+        if unmodeled:
+            pad_dividend_valuation = pad_div_breakdown = None
+        else:
+            pad_dividend_valuation, pad_div_breakdown = pad_valuation_dividend(dividends_dic, detailed=True)
         book_valuation, book_breakdown = book_value(balance_sheet_dic, detailed=True)
 
         # Calculate per-share values
@@ -373,7 +345,7 @@ def run_single_analysis(
 
         # Graham Metrics
         graham_number = calculate_graham_number(eps, book_value_per_share)
-        graham_mos = mos_dollar(current_price, graham_number)
+        graham_mos = None if unmodeled else mos_dollar(current_price, graham_number)
 
         revenue = income_dic['revenue_latest']
         current_assets_latest = latest_value(balance_sheet_dic['current_assets'])
@@ -535,11 +507,11 @@ def run_single_analysis(
         # MoS Calculations
         # mos_dollar returns None when the value marker is NaN/Inf/<=0 — that
         # method's MoS/MOSEE is then stored as None (unknown), not a poison NaN.
-        market_mos = mos_dollar(current_price, market_average_value)
+        market_mos = None if unmodeled else mos_dollar(current_price, market_average_value)
         pad_mos = mos_dollar(stock_cap, pad_value)
         dcf_mos = mos_dollar(stock_cap, dcf_value)
         pad_dividend_mos = mos_dollar(stock_cap, pad_dividend_valuation)
-        book_mos = mos_dollar(stock_cap, book_valuation)
+        book_mos = None if unmodeled else mos_dollar(stock_cap, book_valuation)
 
         # MOSEE calculations — per-method, not blanket zeroing
         # MOSEE = earnings_equity × (1/MoS). Only valid when both MoS > 0 and earnings_equity > 0.
@@ -662,7 +634,7 @@ def run_single_analysis(
             # Phase 1.6 — financial-sector gate. When the industry is an unmodeled
             # financial (bank/insurer/etc.), the verdict is capped at WATCHLIST.
             'industry': ticker_info.get('industry'),
-            'is_unmodeled_financial': _is_unmodeled_financial(ticker_info.get('industry')),
+            'is_unmodeled_financial': unmodeled,
             # Critical metrics for earnings power check in verdict determination
             'earnings_equity': earnings_equity,
             'market_cap': stock_cap,
@@ -755,8 +727,8 @@ def run_single_analysis(
             })
 
         all_metrics['historical_earnings'] = historical_earnings
-        all_metrics['pad_projections'] = pad_projections if income_known else []
-        all_metrics['dcf_projections'] = dcf_projections if income_known else []
+        all_metrics['pad_projections'] = pad_projections if income_known and not unmodeled else []
+        all_metrics['dcf_projections'] = dcf_projections if income_known and not unmodeled else []
 
         # ===== SHAREHOLDER RETURNS: Dividends & Share Capital =====
         # Historical dividends paid (positive = cash returned to shareholders)
@@ -846,7 +818,7 @@ def run_single_analysis(
             )
 
         # ===== VALUATION BASIS DATA =====
-        all_metrics['valuation_basis'] = {
+        all_metrics['valuation_basis'] = None if unmodeled else {
             'pad': pad_breakdown,
             'dcf': dcf_breakdown,
             'pad_dividend': pad_div_breakdown,
@@ -972,7 +944,7 @@ def run_single_analysis(
         )
 
         # Store individual valuation range details for frontend transparency
-        all_metrics['valuation_range_details'] = intel_report.valuation.to_dict()
+        all_metrics['valuation_range_details'] = intel_report.valuation.to_dict() if intel_report.valuation else None
 
         # Transparency data: verdict rationale, quality breakdown, recommendation, confidence
         all_metrics['verdict_rationale'] = intel_report.verdict_rationale
@@ -1038,7 +1010,8 @@ def run_single_analysis(
         # unaffected either way.
         pad_per_share = per_share(pad_value)
         dcf_per_share = per_share(dcf_value)
-        pad_dividend_per_share = pad_dividend_valuation / shares_outstanding if shares_outstanding > 0 else 0
+        pad_dividend_per_share = None if unmodeled else (
+            pad_dividend_valuation / shares_outstanding if shares_outstanding > 0 else 0)
 
         # Cap size: prefer supplied metadata, otherwise derive from USD market cap.
         # Without this fallback an on-demand re-analyse (whose ticker_info carries
@@ -1058,17 +1031,17 @@ def run_single_analysis(
             'Pad Dividend MoS': pad_dividend_mos,
             'DCF MoS': dcf_mos,
             'Book MoS': book_mos,
-            'Average Market Price': market_average_value,
+            'Average Market Price': None if unmodeled else market_average_value,
             'Current Price': current_price,
             # Per-share valuations (profile.py contract)
             'PAD Value': pad_per_share,
             'PAD Dividend Value': pad_dividend_per_share,
             'DCF Value': dcf_per_share,
-            'Book Value': book_value_per_share,
+            'Book Value': None if unmodeled else book_value_per_share,
             # Totals retained for reference
             'PAD Value Total': pad_value,
             'DCF Value Total': dcf_value,
-            'Book Value Total': book_valuation,
+            'Book Value Total': None if unmodeled else book_valuation,
             'Market Cap': stock_cap,
             'Shares Outstanding': shares_outstanding,
             'Earnings per Dollar Equity': earnings_equity,

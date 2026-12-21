@@ -695,6 +695,14 @@ def calculate_quality_capitulation(
         result.exclusions.append(
             "probable structural decline: " + "; ".join(result.structural_decline_evidence))
 
+    from MOSEE.sectors import outside_model
+    if outside_model(m):
+        # A partial score would redistribute the missing valuation weight.
+        result.qc_status = "excluded"
+        result.reason = "sector not modelled"
+        result.exclusions.append(result.reason)
+        return result
+
     bq = m.get("business_quality_breakdown")
     if not isinstance(bq, dict) or not bq.get("dimensions"):
         result.qc_status = "insufficient_data"

@@ -65,7 +65,7 @@ export function FeaturedStockCard({ stock, rank }: FeaturedStockCardProps) {
           <div>
             <p className="text-gray-500 text-xs">Buy Below</p>
             <p className="font-semibold text-green-600">
-              {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : 'N/A'}
+              {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—'}
             </p>
           </div>
           <div>
