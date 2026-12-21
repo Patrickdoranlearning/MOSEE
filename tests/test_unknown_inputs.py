@@ -69,7 +69,12 @@ def test_same_year_debt_components_and_investments(inputs):
     metrics = analyze()['all_metrics']
     assert metrics['quality_capitulation']['normalisation']['net_debt'] == 30
     assert metrics['net_cash_per_share'] == -3
-    assert metrics['earnings_yield'] == 20 / (10 + 30)
+    assert metrics['normal_earnings_yield'] == 12 / 10
+    assert metrics['earnings_yield'] == metrics['magic_formula_earnings_yield'] == 20 / (10 + 30)
+    inputs['balance_sheet_statements'].loc['Total Debt'] = 250.
+    leveraged = analyze()['all_metrics']
+    assert leveraged['earnings_yield'] == 20 / (10 + 250 - 20) < metrics['earnings_yield']
+    assert leveraged['normal_earnings_yield'] == metrics['normal_earnings_yield']
 
 
 @pytest.mark.parametrize('statement,row,label', [
@@ -100,6 +105,7 @@ def test_blank_latest_is_unknown_and_penalized(inputs, statement, row, label):
         assert metrics['free_cash_flow'] is None and metrics['owner_earnings_yield'] is None
     if label == 'total_debt':
         assert metrics['debt_to_equity'] is None and metrics['earnings_yield'] is None
+        assert metrics['magic_formula_earnings_yield'] is None
         assert metrics['quality_capitulation']['normalisation']['debt_unknown']
     if label in {'total_liabilities', 'capex', 'total_debt', 'operating_cash_flow',
                  'cash_flow_net_income', 'depreciation', 'net_income'}:
@@ -157,13 +163,48 @@ def test_split_and_common_income_use_current_shares_throughout(inputs, monkeypat
 
     monkeypatch.setattr(indicators, 'calculate_graham_defensive_criteria', record)
     metrics = analyze()['all_metrics']
-    assert metrics['eps'] == 1.2
-    assert seen['eps_current'] == 1.2
+    assert metrics['latest_eps'] == 1.2
+    assert metrics['eps'] == seen['eps_current'] == .98
+    assert metrics['roe'] == 98 / 30
+    assert metrics['normal_earnings_yield'] == metrics['earnings_equity'] == 98 / 10
+    assert metrics['owner_earnings_per_share'] == (98 + 2 - 4) / 100
+    assert metrics['valuation_basis']['pad']['inputs']['net_income_average'] == 98
     assert seen['net_income_history'].tolist() == [.8, .9, 1., 1.2]
     income.iloc[-1, -1] = np.nan
     assert analyze()['all_metrics']['eps'] is None
     income.drop(index='Net Income Common Stockholders', inplace=True)
-    assert analyze()['all_metrics']['eps'] == 1.5
+    metrics = analyze()['all_metrics']
+    assert metrics['latest_eps'] == 1.5
+    assert metrics['eps'] == 1.225
+    income.loc['Net Income'] = [-150., -140., -130., 20.]
+    assert analyze()['all_metrics']['eps'] == -1
+
+
+def test_recovery_caps_scored_roe_and_valuation_confidence(inputs):
+    inputs['income_sheet_statements'] = pd.DataFrame({
+        'Net Income': [75.] * 5 + [20.], 'EBIT': 100., 'Total Revenue': 1000.,
+        'Interest Expense': 30., 'Tax Provision': 17.5, 'Gross Profit': 300.,
+    }, index=pd.date_range('2019-12-31', periods=6, freq='YE')).T
+    inputs['balance_sheet_statements'].loc['Stockholders Equity'] = 500.
+    result = analyze()
+    metrics = result['all_metrics']
+    assert metrics['normal_earnings'] == 52.5
+    assert metrics['normal_roe'] == 52.5 / 500
+    assert metrics['roe'] == metrics['latest_roe'] == 20 / 500
+    assert result['intelligence_report']['valuation']['confidence'] == 'LOW'
+
+
+def test_latest_loss_and_negative_cash_flow_remain_insufficient(inputs):
+    inputs['income_sheet_statements'] = pd.DataFrame({
+        'Net Income': [50.] * 11 + [-10.], 'EBIT': 100., 'Total Revenue': 1000.,
+        'Interest Expense': 10., 'Gross Profit': 300.,
+    }, index=pd.date_range('2013-12-31', periods=12, freq='YE')).T
+    inputs['cash_flow_statements'].loc['Operating Cash Flow'] = -5.
+    result = analyze()
+    metrics = result['all_metrics']
+    assert metrics['earnings_audit']['through_cycle_common'] == 50.
+    assert metrics['normal_earnings'] == -10.
+    assert result['intelligence_report']['verdict'] == 'INSUFFICIENT DATA'
 
 
 def test_missing_method_loses_agreement_credit_and_caps_valuation(inputs):

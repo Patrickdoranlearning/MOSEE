@@ -61,7 +61,6 @@ def classify_earnings_pattern(
         - has_negative_years: Whether any year had negative earnings
         - negative_year_count: Number of negative years
         - latest_positive: Whether the most recent year was positive
-        - normalized_earnings: Average earnings (used for cyclicals)
     """
     if not isinstance(net_income_series, pd.Series):
         return {
@@ -70,7 +69,6 @@ def classify_earnings_pattern(
             'has_negative_years': False,
             'negative_year_count': 0,
             'latest_positive': False,
-            'normalized_earnings': 0,
             'latest_is_outlier': False,
             'latest_ratio': None,
         }
@@ -83,7 +81,6 @@ def classify_earnings_pattern(
             'has_negative_years': False,
             'negative_year_count': 0,
             'latest_positive': len(clean) > 0 and float(clean.iloc[-1]) > 0,
-            'normalized_earnings': float(clean.median()) if len(clean) > 0 else 0,
             'latest_is_outlier': False,
             'latest_ratio': None,
         }
@@ -101,12 +98,6 @@ def classify_earnings_pattern(
 
     # Coefficient of variation (use absolute mean to handle mixed-sign earnings)
     cv = float(std_val / abs(mean_val)) if mean_val != 0 else float('inf')
-
-    # Normalized earnings: weighted average of recent years (mid-cycle proxy).
-    # With 20 years of data, a simple median lands on ~2016 values which
-    # badly underweights current earning power for growing companies.
-    # The weighted average uses the same decay as regression (0.8).
-    normalized_earnings = float(np.average(values, weights=weights))
 
     # Classification logic
     if negative_years > len(values) / 2:
@@ -151,7 +142,6 @@ def classify_earnings_pattern(
         'has_negative_years': negative_years > 0,
         'negative_year_count': negative_years,
         'latest_positive': latest_positive,
-        'normalized_earnings': normalized_earnings,
         'latest_is_outlier': latest_is_outlier,
         'latest_ratio': round(latest_ratio, 2) if latest_ratio is not None else None,
     }
@@ -546,7 +536,7 @@ def income_statement_data_dic(income_statement):
     tax_expense = _get_row_safe(income_statement, [
         'Tax Provision',
         'Income Tax Expense'
-    ])
+    ], default=None)
     
     # Filing EPS may predate a split. Use dollar amounts on the current
     # share basis. A blank current common-income cell remains unknown.
@@ -589,9 +579,10 @@ def income_statement_data_dic(income_statement):
         # interest_expense may be None (no genuine expense row — e.g. banks after
         # the Net Interest Income fallback removal); treat as 0 here so the
         # ticker degrades to missing-coverage instead of a Series-minus-None crash
-        _ie = interest_expense if isinstance(interest_expense, pd.Series) else 0
+        _ie = interest_expense.fillna(0) if isinstance(interest_expense, pd.Series) else 0
         # Avoid division by zero - replace inf with NaN before operating
-        tax_rate = (tax_expense / (ebit - _ie))
+        pretax = ebit - _ie
+        tax_rate = tax_expense / pretax.where(pretax > 0)
         tax_rate = tax_rate.replace([np.inf, -np.inf], np.nan).fillna(0.25)  # Default 25% if can't calculate
         tax_rate = tax_rate.clip(0, 0.5)  # Reasonable bounds
     else:
@@ -667,7 +658,8 @@ def cash_flow_data_dic(cash_flow_statement):
     return result
 
 
-def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8, income_statement=None):
+def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8, income_statement=None,
+                        normal_earnings=None):
     """
     This function will return the net_income statistics and projections.
 
@@ -682,6 +674,7 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
         Need to be previously downloaded.
     - years_projection int:
     - decay_rate float: weights the expected earnings to more recent years.
+    - normal_earnings: the runner's common earnings basis for projections.
         Values < 1.0 give MORE weight to recent years (recommended: 0.8).
         Year 0 (oldest) gets weight decay^N, year N (newest) gets weight 1.0.
     - income_statement: DataFrame, optional income statement from yfinance.
@@ -734,7 +727,6 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
         'has_negative_years': False,
         'negative_year_count': 0,
         'latest_positive': False,
-        'normalized_earnings': 0,
         'latest_is_outlier': False,
         'latest_ratio': None,
     }
@@ -794,12 +786,12 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
             MIN_GROWTH = -0.10  # -10% floor for declining businesses
             net_income_average_growth = max(MIN_GROWTH, min(MAX_SUSTAINABLE_GROWTH, net_income_average_growth))
 
+            normalized = net_income_average if normal_earnings is None else normal_earnings
             # PROJECTION STRATEGY based on earnings classification
             if classification in (EarningsClassification.CYCLICAL, EarningsClassification.TURNAROUND):
                 # CYCLICAL/TURNAROUND: Use normalized (average) earnings instead of
                 # linear extrapolation. Cyclical companies mean-revert; extrapolating
                 # a bad year forward is the #1 cause of absurd projections (PAH3.DE bug).
-                normalized = earnings_classification['normalized_earnings']
                 # Use modest growth from normalized base (mean-reversion assumption)
                 modest_growth = max(0, min(net_income_average_growth, 0.05))
                 expected_net_income = [
@@ -814,7 +806,7 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
 
             elif classification == EarningsClassification.DISTRESSED:
                 # DISTRESSED: Use normalized earnings with no growth
-                normalized = max(0, earnings_classification['normalized_earnings'])
+                normalized = max(0, normalized)
                 expected_net_income = [normalized] * years_projection
                 projection_method = 'normalized'
                 print(f"    [Distressed] Using flat normalized earnings: {normalized:.0f}")
@@ -822,7 +814,6 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
             elif r_squared is not None and r_squared < 0.3:
                 # POOR FIT: Regression doesn't explain the data well.
                 # Fall back to normalized earnings with capped growth.
-                normalized = earnings_classification['normalized_earnings']
                 modest_growth = max(0, min(net_income_average_growth, 0.05))
                 expected_net_income = [
                     normalized * ((1 + modest_growth) ** (i + 1))
@@ -833,8 +824,12 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
 
             else:
                 # STEADY: Linear regression is appropriate
-                future_time_points = [[max(numerical_years) + i + 1] for i in range(years_projection)]
-                expected_net_income = model.predict(future_time_points)
+                if normal_earnings is None:
+                    expected_net_income = model.predict([[len(y) + i] for i in range(years_projection)])
+                else:
+                    # Use a rate: the fitted dollar slope includes non-common earnings.
+                    slope = max(0, normal_earnings) * net_income_average_growth
+                    expected_net_income = normal_earnings + slope * np.arange(1, years_projection + 1)
                 projection_method = 'regression'
 
             # FLOOR: No projected net income below zero for valuation purposes.
@@ -845,7 +840,7 @@ def net_income_expected(cash_flow_statement, years_projection=10, decay_rate=0.8
         elif len(net_income_clean) == 1:
             net_income_average = float(net_income_clean.values[0])
             net_income_average_growth = 0
-            expected_net_income = [max(0, net_income_average)] * years_projection
+            expected_net_income = [max(0, net_income_average if normal_earnings is None else normal_earnings)] * years_projection
             projection_method = 'flat'
         else:
             net_income_average = 0

@@ -414,6 +414,10 @@ def _report(result):
         net_income_latest=metrics.get('net_income_latest'),
         country=result.get('country'), observed_income_years=metrics.get('observed_income_years'),
         research_cap=intel['verdict_rationale'].get('research_cap', False),
+        normal_earnings=metrics.get('normal_earnings'), latest_common_income=metrics.get('latest_common_income'),
+        earnings_audit=metrics.get('earnings_audit'), normal_roe=metrics.get('normal_roe'),
+        latest_roe=metrics.get('latest_roe'), scored_yield=metrics.get('earnings_yield'),
+        normal_method=metrics.get('normal_earnings_method'), normal_years=metrics.get('normal_years'),
         latest_eps=metrics.get('latest_eps'), eps=metrics.get('eps'),
         component_scores={c['name']: c['weighted_score']
                           for c in intel.get('quality_breakdown', {}).get('components', [])},

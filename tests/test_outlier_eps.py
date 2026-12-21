@@ -1,21 +1,101 @@
 """One freak year must never set the P/E valuation (EXOR 2024, NELLY 2025)."""
+import pandas as pd
 import pytest
 
-from MOSEE.analysis_runner import _current_eps
-
-INCOME = {'common_income_latest': 175.0}
-
-
-@pytest.mark.parametrize('pattern, expected', [
-    ({'latest_is_outlier': True, 'normalized_earnings': 75.0}, 7.5),
-    ({'latest_is_outlier': False, 'normalized_earnings': 75.0}, 17.5),
-    ({'latest_is_outlier': True, 'normalized_earnings': -5.0}, 17.5),
-    (None, 17.5),
-])
-def test_outlier_year_uses_normalized_earnings(pattern, expected):
-    assert _current_eps(INCOME, 10, pattern) == expected
+from MOSEE.analysis_runner import _earnings_basis
+from MOSEE.data_retrieval.fundamental_data import income_statement_data_dic
+from MOSEE.mosee_intelligence import generate_mosee_intelligence
+from MOSEE.valuation_range import create_earnings_range
 
 
-def test_unknown_income_stays_unknown_even_with_a_pattern():
-    pattern = {'latest_is_outlier': True, 'normalized_earnings': 75.0}
-    assert _current_eps({'common_income_latest': None}, 10, pattern) is None
+def statement(values, ebit=100):
+    return pd.DataFrame({'Net Income': values, 'EBIT': ebit, 'Total Revenue': 1000.,
+                         'Gross Profit': 300.},
+                        index=pd.date_range('2018-12-31', periods=len(values), freq='YE')).T
+
+
+def test_no_gain_inferred_from_a_spike():
+    # All EBIT estimates are 100, median conversion is 75/100.
+    income = income_statement_data_dic(statement([75.] * 5 + [175.]))
+    assert _earnings_basis(income) == (75, 'through cycle', 6)
+    income['common_income_latest'] = None
+    assert _earnings_basis(income)[0] is None
+
+
+def test_nelly_outlier_remains_at_least_as_cautious():
+    usd_per_sek = 16040896.55727148 / 168500000
+    reported = statement([-71.7, -1.5, 83.4, 168.5]) * 1e6 * usd_per_sek
+    amount, method, years = _earnings_basis(income_statement_data_dic(reported))
+    assert amount == pytest.approx(44675000 * usd_per_sek)
+    assert (method, years) == ('short history', 4)
+    value = create_earnings_range(amount / 29293399, .15, 48.13)
+    assert round(value.conservative, 2) == 1.75 <= 2.63
+
+
+@pytest.mark.parametrize('latest, expected', [(175, (4 * 75 + 175) / 5), (50, 50)])
+def test_refusal_caps_buy_even_with_six_observations(latest, expected):
+    income = income_statement_data_dic(statement([75.] * 5 + [latest], ebit=-1))
+    amount, method, years = _earnings_basis(income)
+    assert (amount, method, years) == (expected, 'normalisation refused', 5)
+    metrics = dict(earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
+                   owner_earnings_per_share=10, observed_income_years=6, normal_earnings_method=method)
+    report = generate_mosee_intelligence('X', 1, metrics)
+    assert report.verdict.value == 'WATCHLIST'
+    assert 'normalisation refused' in report.recommendation
+
+
+def test_growth_uses_a_decade_for_every_series(monkeypatch):
+    from MOSEE import analysis_runner as runner
+    growth = [1.08 ** year for year in range(20)]
+    frame = statement([75 * g for g in growth], ebit=[100 * g for g in growth])
+    frame.loc['Total Revenue'] = [1000 * g for g in growth]
+    frame.loc['Gross Profit'] = [300 * g for g in growth]
+    module = runner.calculate_normalized_earnings
+
+    def check(statements):
+        for series in statements['income_statement'].values():
+            assert series.index.equals(frame.columns[-10:])
+        return module(statements)
+
+    monkeypatch.setattr(runner, 'calculate_normalized_earnings', check)
+    income = income_statement_data_dic(frame)
+    amount, method, years = _earnings_basis(income)
+    assert (method, years) == ('through cycle', 10)
+    assert income['net_income'].median() < 75 * growth[10] <= amount <= 75 * growth[-1]
+
+
+def test_fallback_does_not_reach_past_a_gap():
+    frame = statement([1000., 1000., 10., 20., float('nan'), 40., 50.], ebit=-1)
+    amount, method, years = _earnings_basis(income_statement_data_dic(frame))
+    assert method == 'normalisation refused'
+    assert years == 4 and amount == (10 + 20 + 40 + 50) / 4
+
+
+def test_recovery_interest_guard_and_research_cap():
+    frame = statement([75.] * 5 + [20.])
+    frame.loc['Interest Expense'] = 30.
+    frame.loc['Tax Provision'] = 17.5
+    audit = {}
+    amount, _, _ = _earnings_basis(income_statement_data_dic(frame), audit=audit)
+    assert audit['through_cycle_common'] == 75
+    assert amount == (100 - 30) * (1 - 17.5 / 70) == 52.5
+    metrics = dict(earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
+                   owner_earnings_per_share=10, observed_income_years=6)
+    assert generate_mosee_intelligence('X', 1, metrics).verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')
+    report = generate_mosee_intelligence('X', 1, dict(metrics, earnings_audit=audit))
+    assert report.verdict.value == 'WATCHLIST'
+    assert report.confidence == audit['module_confidence'] == 'LOW'
+    assert 'normal earnings above latest year: research only' in report.recommendation
+    frame.loc['Interest Expense', frame.columns[-1]] = float('nan')
+    income = income_statement_data_dic(frame)
+    assert _earnings_basis(income)[0] == 20
+    assert _earnings_basis(income, total_debt=0)[0] == 75
+
+
+@pytest.mark.parametrize('latest', [-10., 0.])
+def test_nonpositive_latest_overrides_positive_through_cycle(latest):
+    income = income_statement_data_dic(statement([50.] * 9 + [latest]))
+    audit = {}
+    amount, _, _ = _earnings_basis(income, total_debt=0, audit=audit)
+    assert audit['through_cycle_common'] == 50.
+    assert amount == latest

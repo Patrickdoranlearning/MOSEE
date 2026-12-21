@@ -3,17 +3,17 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
-from MOSEE.analysis_runner import _current_eps
+from MOSEE.analysis_runner import _to_common
 from MOSEE.data_retrieval.fundamental_data import get_shares_outstanding
 from MOSEE.financial_history import HISTORY_SOURCE
 from MOSEE.scoring.quality_capitulation import calculate_quality_capitulation
 from scripts import bootstrap_warehouse as bootstrap
 
 
-@pytest.mark.parametrize('net, common, expected', [(100, 80, 4), (0, 80, 5), (100, -1, 5), (None, 80, 5)])
-def test_outlier_uses_common_fraction(net, common, expected):
-    assert _current_eps(dict(net_income_latest=net, common_income_latest=common), 10,
-                        dict(latest_is_outlier=True, normalized_earnings=50)) == expected
+@pytest.mark.parametrize('net, common, expected', [(100, 80, 40), (0, 80, 50), (100, -1, -51), (None, 80, None)])
+def test_normal_earnings_use_common_fraction(net, common, expected):
+    assert _to_common(50, net, common) == expected
+    assert _to_common(-50, 100, 80) == -40
 
 
 @pytest.mark.parametrize('shares, implied, quoted, expected', [

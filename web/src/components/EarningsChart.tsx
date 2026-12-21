@@ -26,7 +26,7 @@ interface EarningsChartProps {
   historicalEarnings: EarningsDataPoint[]
   padProjections: EarningsDataPoint[]
   dcfProjections: EarningsDataPoint[]
-  netIncomeAverage: number
+  earningsBase: number | null
   growthRate: number
 }
 
@@ -80,7 +80,7 @@ export function EarningsChart({
   historicalEarnings,
   padProjections,
   dcfProjections,
-  netIncomeAverage,
+  earningsBase,
   growthRate
 }: EarningsChartProps) {
   // Combine all data for the chart
@@ -151,14 +151,14 @@ export function EarningsChart({
             formatter={(value) => <span className="text-sm text-gray-600">{value}</span>}
           />
 
-          {/* Reference line for average */}
-          {netIncomeAverage > 0 && (
+          {/* Reference line for valuation earnings */}
+          {earningsBase != null && earningsBase > 0 && (
             <ReferenceLine
-              y={netIncomeAverage}
+              y={earningsBase}
               stroke="#9ca3af"
               strokeDasharray="5 5"
               label={{
-                value: `Avg: ${formatCurrency(netIncomeAverage)}`,
+                value: `Basis: ${formatCurrency(earningsBase)}`,
                 position: 'right',
                 fontSize: 11,
                 fill: '#6b7280'
@@ -253,24 +253,22 @@ export function EarningsChart({
         <div className="bg-green-50 rounded-lg p-4">
           <h4 className="font-medium text-green-800 mb-2">PAD Valuation</h4>
           <p className="text-green-700 text-xs leading-relaxed">
-            Projects future earnings using average net income ({formatCurrency(netIncomeAverage)})
+            Projects future earnings using the earnings basis ({formatCurrency(earningsBase)})
             with compound growth rate ({(growthRate * 100).toFixed(1)}% per year).
-            Discounts future cash flows at 4% risk-free rate.
           </p>
           <p className="text-green-600 text-xs mt-1 italic">
             Shaded range: conservative (90% base, 70% growth) to optimistic (110% base, 120% growth).
           </p>
           <p className="text-green-600 text-xs mt-2 font-mono">
-            Value = &Sigma; (AvgIncome &times; (1+growth)^n) / (1+r)^n
+            Value = &Sigma; (Earnings &times; (1+growth)^n) / (1+r)^n
           </p>
         </div>
 
         <div className="bg-orange-50 rounded-lg p-4">
           <h4 className="font-medium text-orange-800 mb-2">DCF Valuation</h4>
           <p className="text-orange-700 text-xs leading-relaxed">
-            Uses weighted linear regression on historical earnings to predict
-            future cash flows. More recent years weighted higher (1.25x decay).
-            Discounts at 4% risk-free rate.
+            Projects income from the same earnings basis. The engine limits growth
+            for cyclical businesses and weak regression fits.
           </p>
           <p className="text-orange-600 text-xs mt-1 italic">
             Shaded range widens over time to reflect increasing forecast uncertainty (10-28% band).
@@ -285,9 +283,9 @@ export function EarningsChart({
 }
 
 interface EarningsKeyMetricsProps {
-  netIncomeAverage: number
+  earningsBase: number | null
   growthRate: number
-  latestEarnings: number
+  latestEarnings: number | null
   padValue: number | null
   dcfValue: number | null
   bookValue: number | null
@@ -295,7 +293,7 @@ interface EarningsKeyMetricsProps {
 }
 
 export function EarningsKeyMetrics({
-  netIncomeAverage,
+  earningsBase,
   growthRate,
   latestEarnings,
   padValue,
@@ -303,15 +301,15 @@ export function EarningsKeyMetrics({
   bookValue,
   marketCap
 }: EarningsKeyMetricsProps) {
-  const yearsToPayback = netIncomeAverage > 0 ? marketCap / netIncomeAverage : null
+  const yearsToPayback = earningsBase != null && earningsBase > 0 ? marketCap / earningsBase : null
 
   return (
     <div className="space-y-4">
       {/* Core Earnings Info */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-blue-50 rounded-lg p-4">
-          <div className="text-xs text-blue-600 uppercase tracking-wide mb-1">Average Net Income</div>
-          <div className="text-xl font-bold text-blue-900">{formatCurrency(netIncomeAverage)}</div>
+          <div className="text-xs text-blue-600 uppercase tracking-wide mb-1">Earnings Basis</div>
+          <div className="text-xl font-bold text-blue-900">{formatCurrency(earningsBase)}</div>
           <div className="text-xs text-blue-600 mt-1">
             Based on {growthRate >= 0 ? 'growing' : 'declining'} at {(Math.abs(growthRate) * 100).toFixed(1)}%/yr
           </div>
@@ -358,7 +356,7 @@ export function EarningsKeyMetrics({
           <div className={`text-xs uppercase tracking-wide mb-1 ${
             yearsToPayback <= 10 ? 'text-green-600' :
             yearsToPayback <= 20 ? 'text-yellow-600' : 'text-red-600'
-          }`}>Years to Payback (at avg earnings)</div>
+          }`}>Years to Payback (at valuation earnings)</div>
           <div className={`text-2xl font-bold ${
             yearsToPayback <= 10 ? 'text-green-900' :
             yearsToPayback <= 20 ? 'text-yellow-900' : 'text-red-900'

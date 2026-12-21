@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { EarningsChart, EarningsKeyMetrics } from '@/components/EarningsChart'
-import { formatCurrency, StockAnalysis } from '@/types/mosee'
+import { formatCurrency, formatPercent, StockAnalysis } from '@/types/mosee'
 
 interface EarningsSectionProps {
   stock: StockAnalysis
@@ -23,13 +23,19 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
   const historicalEarnings: EarningsDataPoint[] = (metrics.historical_earnings as EarningsDataPoint[]) || []
   const padProjections: EarningsDataPoint[] = (metrics.pad_projections as EarningsDataPoint[]) || []
   const dcfProjections: EarningsDataPoint[] = (metrics.dcf_projections as EarningsDataPoint[]) || []
-  const netIncomeAverage = (metrics.net_income_average as number) || 0
+  const hasBasis = 'normal_earnings' in metrics
+  const earningsBase = (hasBasis ? metrics.normal_earnings : metrics.net_income_average) as number | null
+  const comparisons = [
+    ['Common earnings', metrics.normal_earnings, metrics.latest_common_income, formatCurrency],
+    ['EPS', metrics.eps, metrics.latest_eps, formatCurrency],
+    ['ROE', hasBasis ? metrics.normal_roe : metrics.roe, metrics.latest_roe, formatPercent],
+    ['Earnings yield', hasBasis ? metrics.normal_earnings_yield : metrics.earnings_yield, metrics.latest_earnings_yield, formatPercent],
+    ['Owner earnings per share', metrics.owner_earnings_per_share, metrics.latest_owner_earnings_per_share, formatCurrency],
+  ] as const
   const growthRate = (metrics.net_income_growth_rate as number) || 0
 
-  // Get latest earnings from historical data
-  const latestEarnings = historicalEarnings.length > 0
-    ? historicalEarnings[historicalEarnings.length - 1].net_income
-    : 0
+  const latestEarnings = hasBasis ? metrics.latest_common_income as number | null
+    : historicalEarnings.at(-1)?.net_income ?? null
 
   // Show the engine's own totals; recomputing here let the discount rate drift.
   const basis = metrics.valuation_basis as {
@@ -82,17 +88,31 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
         </div>
       </div>
 
+      <table className="w-full text-sm text-right mb-6">
+        <thead><tr>
+          <th className="text-left">USD</th><th>{hasBasis ? 'Normal' : 'Model'}</th><th>Latest</th>
+        </tr></thead>
+        <tbody>
+          {comparisons.map(([label, normal, latest, format]) => (
+            <tr key={label}>
+              <th scope="row" className="text-left font-normal">{label}</th>
+              <td>{format(typeof normal === 'number' ? normal : null)}</td>
+              <td>{format(typeof latest === 'number' ? latest : null)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {showChart ? (
         <EarningsChart
           historicalEarnings={historicalEarnings}
           padProjections={padProjections}
           dcfProjections={dcfProjections}
-          netIncomeAverage={netIncomeAverage}
+          earningsBase={earningsBase}
           growthRate={growthRate}
         />
       ) : (
         <EarningsKeyMetrics
-          netIncomeAverage={netIncomeAverage}
+          earningsBase={earningsBase}
           growthRate={growthRate}
           latestEarnings={latestEarnings}
           padValue={padValue}
@@ -103,28 +123,12 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
       )}
 
       {/* Additional Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
+      <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
         <div className="text-center">
           <div className="text-xs text-gray-500 uppercase tracking-wide">P/E Ratio</div>
           <div className="text-lg font-semibold text-gray-900">
             {metrics.pe_ratio && typeof metrics.pe_ratio === 'number'
               ? metrics.pe_ratio.toFixed(1)
-              : 'N/A'}
-          </div>
-        </div>
-        <div className="text-center">
-          <div className="text-xs text-gray-500 uppercase tracking-wide">EPS</div>
-          <div className="text-lg font-semibold text-gray-900">
-            {metrics.eps && typeof metrics.eps === 'number'
-              ? formatCurrency(metrics.eps)
-              : 'N/A'}
-          </div>
-        </div>
-        <div className="text-center">
-          <div className="text-xs text-gray-500 uppercase tracking-wide">ROE</div>
-          <div className="text-lg font-semibold text-gray-900">
-            {metrics.roe && typeof metrics.roe === 'number'
-              ? `${(metrics.roe * 100).toFixed(1)}%`
               : 'N/A'}
           </div>
         </div>

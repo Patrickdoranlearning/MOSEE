@@ -909,6 +909,7 @@ def generate_mosee_intelligence(
         required_mos = min(required_mos, 0.50)  # 50% discount required
 
     # Build range-based valuation
+    book_roe = metrics.get('normal_roe', metrics.get('roe'))
     valuation_metrics = {
         'eps': metrics.get('eps', 0),
         'book_value_per_share': metrics.get('book_value_per_share', 0),
@@ -918,7 +919,7 @@ def generate_mosee_intelligence(
         # 0.0 lands on max(0.5, 1.0 + 0*5) = 1.0. Unknown ROE must never inflate
         # fair value above the roe=0.0 result — 0.0 is the conservative, non-
         # fabricating default (identical to the pre-Phase-1 roe==0.0 behaviour).
-        'roe': metrics.get('roe') if metrics.get('roe') is not None else 0.0,
+        'roe': book_roe if book_roe is not None else 0.0,
         'earnings_growth': metrics.get('earnings_growth', 0),
         'free_cash_flow': metrics.get('free_cash_flow'),
         'average_free_cash_flow': metrics.get('average_free_cash_flow'),
@@ -949,6 +950,11 @@ def generate_mosee_intelligence(
             business_quality_breakdown={**business_quality.to_dict(), "grade": quality_grade})
 
     valuation = build_composite_valuation(ticker, valuation_metrics, quality_score)
+    audit = metrics.get('earnings_audit', {})
+    if audit.get('guard'):
+        grades = list(ValueConfidence)  # strongest first
+        valuation.composite_confidence = max(valuation.composite_confidence,
+                                             ValueConfidence(audit['module_confidence']), key=grades.index)
 
     # Calculate margin of safety
     mos_ratio = valuation.margin_of_safety(current_price)
@@ -996,6 +1002,10 @@ def generate_mosee_intelligence(
     years = metrics.get('observed_income_years')
     research_reason = ("short history: research only"
                        if years is not None and years < MIN_YEARS_FOR_NORMALISATION else None)
+    if metrics.get('normal_earnings_method') == 'normalisation refused':
+        research_reason = "normalisation refused: research only"
+    if audit.get('guard'):
+        research_reason = "normal earnings above latest year: research only"
     verdict, verdict_rationale = _determine_verdict(
         has_mos,
         quality_score,
@@ -1009,7 +1019,7 @@ def generate_mosee_intelligence(
         industry=metrics.get('industry'),
         num_valuation_methods=valuation.method_count,
         burns_cash=valuation.burns_cash,
-        profitable=_finite_positive(metrics.get('net_income_latest')),
+        profitable=_finite_positive(metrics.get('normal_earnings', metrics.get('net_income_latest'))),
         averaged_fcf=valuation.averaged_fcf,
         research_reason=research_reason,
         dropped_methods=metrics.get('dropped_methods'),

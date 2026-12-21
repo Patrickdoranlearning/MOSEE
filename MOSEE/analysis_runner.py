@@ -21,6 +21,9 @@ import math
 import pandas as pd
 
 from MOSEE.financial_history import HISTORY_SOURCE
+from MOSEE.fundamental_analysis.normalized_earnings import (
+    MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
+)
 from MOSEE.sectors import _is_unmodeled_financial
 
 
@@ -86,6 +89,7 @@ def _book_retention_reason(balance, bs, income, capital):
 
 
 NORMAL_WINDOW_YEARS = 10
+FALLBACK_WINDOW_YEARS = 5
 
 
 def _fiscal_window(series, latest_year, years):
@@ -99,25 +103,63 @@ def _observed_income_years(series):
     return len({d.year for d, v in series.items() if pd.notna(v) and math.isfinite(v)})
 
 
-def _current_eps(income, shares, earnings_pattern=None):
-    """
-    Common earnings over CURRENT shares, so a split after the filing cannot distort it.
-
-    One freak year must not set the value: when classify_earnings_pattern flags the
-    latest year as an outlier (e.g. EXOR 2024), its normalized earnings are used.
-    """
+def _current_eps(income, shares):
+    """Reported common earnings on today's share basis."""
     latest = income.get('common_income_latest', income.get('net_income_latest'))
-    if pd.isna(latest) or not shares > 0:
+    return latest / shares if pd.notna(latest) and shares > 0 else None
+
+
+def _to_common(amount, net, common):
+    if pd.isna(net) or pd.isna(common):
         return None
-    pattern = earnings_pattern or {}
-    normalized = pattern.get('normalized_earnings') or 0
-    if pattern.get('latest_is_outlier') and normalized > 0:
-        net = income.get('net_income_latest')
-        if pd.notna(net) and net > 0 and latest > 0:
-            normalized *= latest / net
-        print(f"    [Outlier] Normalizing EPS: ${latest / shares:.2f} -> ${normalized / shares:.2f}")
-        return normalized / shares
-    return latest / shares
+    if net > 0 and common > 0:
+        return amount * (common / net)
+    # A sign-changing ratio could turn a loss into a profit.
+    return amount - max(0, net - common)
+
+
+def _earnings_basis(income, total_debt=None, audit=None):
+    if audit is None:
+        audit = {}
+    net = income['net_income_latest']
+    common = income['common_income_latest']
+    if net is None or common is None:
+        return None, 'unknown', 0
+    history = income['net_income']
+    year = history.index.max().year
+    latest = common if history.iloc[-1] == net else min(common, _to_common(history.iloc[-1], net, common))
+    audit['latest_after_gains'] = latest
+    years = _observed_income_years(history)
+    if years >= MIN_YEARS_FOR_NORMALISATION:
+        window = {key: _fiscal_window(series, year, NORMAL_WINDOW_YEARS)
+                  for key, series in dict(income, net_income=history).items()
+                  if isinstance(series, pd.Series)}
+        result = calculate_normalized_earnings({'income_statement': window})
+        if result.normalized_net_income is not None:
+            amount = _to_common(result.normalized_net_income, net, common)
+            audit.update(through_cycle_common=amount, module_confidence=result.confidence)
+            if amount > latest:
+                interest = income.get('interest_expense_latest')
+                if pd.isna(interest) and total_debt == 0:
+                    interest = 0.
+                if latest <= 0 or pd.isna(interest):
+                    amount = latest
+                    audit['guard'] = 'nonpositive latest' if latest <= 0 else 'unknown interest'
+                else:
+                    rate = income['tax_rate']
+                    tax = rate.iloc[-1] if isinstance(rate, pd.Series) else rate
+                    ceiling = _to_common((result.normalized_ebit - interest) * (1 - tax), net, common)
+                    audit.update(guard='interest ceiling', interest_ceiling=ceiling,
+                                 normal_ebit=result.normalized_ebit, interest=interest, tax_rate=tax)
+                    amount = min(amount, ceiling)
+            return amount, 'through cycle', result.years_used
+        method = 'normalisation refused'
+        audit['refusal'] = result.notes[-1]
+    else:
+        method = 'short history'
+    recent = _fiscal_window(history, year, FALLBACK_WINDOW_YEARS)
+    fallback = _to_common(recent.mean(), net, common)
+    return min(latest, fallback), method, int(recent.count())
 
 
 def run_single_analysis(
@@ -330,17 +372,21 @@ def run_single_analysis(
         }
 
         # Calculate base metrics
-        # Pass income_statement to get accurate net income (cash flow's "Net Income From
-        # Continuing Operations" can be pretax for some companies like DTE.DE)
-        net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement)
         balance_sheet_dic = balance_sheet_data_dic(balance_sheet)
         dividends_dic = dividends_expected_dic(cash_flow)
         stock_buybacks_dic = stock_buybacks_expected(cash_flow)
 
         # Income statement metrics
-        income_dic = {}
-        if income_statement is not None and not income_statement.empty:
-            income_dic = income_statement_data_dic(income_statement)
+        income_dic = income_statement_data_dic(income_statement)
+        total_debt_latest = latest_value(balance_sheet_dic['total_debt'])
+        earnings_audit = {}
+        # A stale balance sheet cannot verify zero debt in the income year.
+        same_year = balance_sheet.columns[-1].year == income_statement.columns[-1].year
+        normal, normal_method, normal_years = _earnings_basis(
+            income_dic, total_debt_latest if same_year else None, earnings_audit)
+        net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement,
+                                             normal_earnings=normal)
+        valuation_income = dict(net_income_dic, net_income_average=normal)
 
         # Cash flow metrics
         cf_dic = cash_flow_data_dic(cash_flow)
@@ -359,11 +405,11 @@ def run_single_analysis(
             missing_critical_rows.append('cash_flow_net_income')
 
         # The legacy DCF and PAD totals use income. The composite DCF uses FCF.
-        income_known = 'net_income' not in missing_critical_rows
+        income_known = normal is not None
         unmodeled = _is_unmodeled_financial(ticker_info.get('industry'))
         if income_known and not unmodeled:
             dcf_value, dcf_breakdown = dcf_valuation(net_income_dic, detailed=True)
-            pad_value, pad_breakdown = pad_valuation(net_income_dic, detailed=True)
+            pad_value, pad_breakdown = pad_valuation(valuation_income, detailed=True)
         else:
             dcf_value = pad_value = None
             dcf_breakdown = pad_breakdown = {'unavailable': 'missing current net income'}
@@ -387,11 +433,8 @@ def run_single_analysis(
             return value / shares_outstanding if value is not None and shares_outstanding > 0 else None
 
         book_value_per_share = per_share(book_valuation)
-        eps = _current_eps(income_dic, shares_outstanding,
-                           net_income_dic.get('earnings_classification') if income_known else None)
-
-        # Earnings/Equity
-        earnings_equity = get_earnings_equity(net_income_dic, stock_cap) if income_known else None
+        eps = per_share(normal)
+        earnings_equity = get_earnings_equity(valuation_income, stock_cap) if income_known else None
 
         # ========== BOOK INTELLIGENCE METRICS ==========
 
@@ -444,12 +487,13 @@ def run_single_analysis(
         # so a missing/negative-equity company reads "unknown", not ROE 0.0 / D-E inf.
         stockholders_equity = latest_value(balance_sheet_dic['stockholders_equity'])
         net_income_latest = income_dic['net_income_latest']
-        roe = calculate_roe(net_income_latest, stockholders_equity)
+        normal_roe = calculate_roe(normal, stockholders_equity)
+        scored_income = min(normal, earnings_audit['latest_after_gains']) if income_known else None
+        roe = calculate_roe(scored_income, stockholders_equity)
         invested_capital = invested_capital_dic['invested_capital_latest']
         ebit = income_dic['ebit_latest']
         roic = (calculate_roic(ebit * 0.75, invested_capital)
                 if ebit is not None and invested_capital is not None else None)
-        total_debt_latest = latest_value(balance_sheet_dic['total_debt'])
         # None (not 0) when absent: a missing interest expense is unknown, not
         # "no debt" — defaulting to 0 falsely awarded max interest-coverage points.
         interest_expense = income_dic.get('interest_expense_latest', None)
@@ -474,7 +518,12 @@ def run_single_analysis(
         )
         equity_note = 'negative equity from buybacks' if negative_equity_from_buybacks else None
 
-        owner_earnings_latest = owners_earnings_dic['owners_earnings_latest']
+        reported_owner = owners_earnings_dic['owners_earnings_latest']
+        owner_earnings_latest = latest_common_owner = None
+        if income_known and reported_owner is not None:
+            adjustment = latest_value(owners_earnings_dic['depreciation']) - owners_earnings_dic['avg_capex']
+            owner_earnings_latest = normal + adjustment
+            latest_common_owner = income_dic['common_income_latest'] + adjustment
         owner_earnings_per_share = per_share(owner_earnings_latest)
         owner_earnings_yield = (owner_earnings_latest / stock_cap
                                 if owner_earnings_latest is not None and stock_cap > 0 else None)
@@ -487,18 +536,17 @@ def run_single_analysis(
             # Debt also affects ROIC persistence. Losing a weak year can
             # otherwise raise the value of the remaining methods.
             'Magic Formula earnings yield': ('total_debt', 'ebit'),
-            'Owner Earnings (Buffett)': ('cash_flow_net_income', 'depreciation', 'capex'),
+            'Owner Earnings (Buffett)': ('cash_flow_net_income', 'depreciation', 'capex', 'net_income', 'common_income'),
         }.items():
             missing = [field for field in fields if field in missing_critical_rows]
             if missing:
                 dropped_methods[method] = missing
         if not income_known:
-            dropped_methods['Income DCF and PAD'] = ['net_income']
-        if eps is None:
-            dropped_methods['Quality-Adjusted P/E'] = [
+            dropped_methods['Income DCF and PAD'] = [
                 'common_income' if 'common_income' in missing_critical_rows else 'net_income']
+        if eps is None:
+            dropped_methods['Quality-Adjusted P/E'] = dropped_methods.get('Income DCF and PAD', ['shares'])
 
-        # Lynch Metrics
         # Keep earnings_growth as-is (0 stays 0). Imputing a phantom 5% growth
         # for data-poor stocks doubles fair value in the owner-earnings perpetuity.
         # Use the SIGNED growth rate (not abs()) so a declining-earnings company
@@ -695,7 +743,7 @@ def run_single_analysis(
             # Critical metrics for earnings power check in verdict determination
             'earnings_equity': earnings_equity,
             'market_cap': stock_cap,
-            'net_income': net_income_dic.get('net_income_average', 0) if income_known else None,
+            'net_income': normal,
             # History metadata — how much data backs the analysis
             'years_of_history': max_years,
             'data_source': data_source,
@@ -704,7 +752,19 @@ def run_single_analysis(
             'dropped_methods': dropped_methods,
             'income_years': income_years,
             'observed_income_years': _observed_income_years(income_dic['net_income']),
-            'latest_eps': per_share(income_dic['common_income_latest']),
+            'latest_eps': _current_eps(income_dic, shares_outstanding),
+            'latest_common_income': income_dic['common_income_latest'],
+            'latest_roe': calculate_roe(income_dic['common_income_latest'], stockholders_equity),
+            'latest_earnings_yield': (income_dic['common_income_latest'] / stock_cap
+                                      if income_dic['common_income_latest'] is not None and stock_cap > 0 else None),
+            'magic_formula_earnings_yield': earnings_yield,
+            'normal_earnings_yield': earnings_equity,
+            'normal_roe': normal_roe,
+            'earnings_audit': earnings_audit,
+            'latest_owner_earnings_per_share': per_share(latest_common_owner),
+            'normal_earnings': normal,
+            'normal_earnings_method': normal_method,
+            'normal_years': normal_years,
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
             # Shareholder return metrics
@@ -724,26 +784,25 @@ def run_single_analysis(
                     'net_income': float(value) if not pd.isna(value) else 0
                 })
 
-        # PAD projected earnings (compound growth from average)
+        # PAD projections use the same common earnings as the engine total.
         net_income_avg = net_income_dic.get('net_income_average', 0)
         growth_rate = net_income_dic.get('net_income_average_growth', 0)
         projection_method = net_income_dic.get('projection_method', 'flat')
-        earnings_cls = net_income_dic.get('earnings_classification', {})
         current_year = datetime.now().year
         pad_projections = []
 
         # Use the same logic as the projection engine:
         # For cyclical/turnaround/poor-fit, use normalized earnings with modest growth
+        projection_base = normal if income_known else 0
         if projection_method == 'normalized':
-            normalized_base = earnings_cls.get('normalized_earnings', net_income_avg)
             modest_growth = max(0, min(growth_rate, 0.05))
             cons_growth_n = modest_growth * 0.5
             opt_growth_n = min(modest_growth * 1.5, 0.08)
             for i in range(10):
                 projected_year = current_year + i + 1
-                projected_income = normalized_base * ((1 + modest_growth) ** (i + 1))
-                cons_income = (normalized_base * 0.85) * ((1 + cons_growth_n) ** (i + 1))
-                opt_income = (normalized_base * 1.15) * ((1 + opt_growth_n) ** (i + 1))
+                projected_income = projection_base * ((1 + modest_growth) ** (i + 1))
+                cons_income = (projection_base * 0.85) * ((1 + cons_growth_n) ** (i + 1))
+                opt_income = (projection_base * 1.15) * ((1 + opt_growth_n) ** (i + 1))
                 pad_projections.append({
                     'year': projected_year,
                     'net_income': max(0, float(projected_income)) if not pd.isna(projected_income) else 0,
@@ -760,9 +819,9 @@ def run_single_analysis(
                 opt_growth = growth_rate * 0.5    # slower decline
             for i in range(10):
                 projected_year = current_year + i + 1
-                projected_income = net_income_avg * ((1 + growth_rate) ** (i + 1))
-                cons_income = (net_income_avg * 0.9) * ((1 + cons_growth) ** (i + 1))
-                opt_income = (net_income_avg * 1.1) * ((1 + opt_growth) ** (i + 1))
+                projected_income = projection_base * ((1 + growth_rate) ** (i + 1))
+                cons_income = (projection_base * 0.9) * ((1 + cons_growth) ** (i + 1))
+                opt_income = (projection_base * 1.1) * ((1 + opt_growth) ** (i + 1))
                 pad_projections.append({
                     'year': projected_year,
                     'net_income': max(0, float(projected_income)) if not pd.isna(projected_income) else 0,
