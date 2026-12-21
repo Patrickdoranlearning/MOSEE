@@ -1,10 +1,10 @@
 'use client'
 
-import { StockSummary, Verdict, VERDICT_COLORS, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
+import { DashboardRow, Verdict, VERDICT_COLORS, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
 import { VerdictDistributionBar } from './VerdictDistributionBar'
 
 interface MarketPulseProps {
-  analyses: StockSummary[]
+  analyses: DashboardRow[]
 }
 
 // Breakpoints MUST match _calculate_quality_grade in MOSEE/mosee_intelligence.py
@@ -39,7 +39,7 @@ export function MarketPulse({ analyses }: MarketPulseProps) {
   const avgGrade = avgQuality != null ? getGradeForScore(avgQuality) : null
 
   // Best MOSEE score
-  let bestMosee: StockSummary | null = null
+  let bestMosee: DashboardRow | null = null
   let bestMoseeScore = -Infinity
   for (const a of analyses) {
     const score = a.pad_mosee ?? a.dcf_mosee ?? a.book_mosee ?? -Infinity

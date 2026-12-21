@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
 import { auth } from '@/auth'
-import { runPythonScript } from '@/lib/python'
+import { pythonUnavailable, runPythonScript } from '@/lib/python'
 
 const KB_DIR = path.resolve(process.cwd(), '..', 'knowledge_base')
 
@@ -61,6 +61,13 @@ function listKBFiles(): KBFile[] {
  * List all knowledge base files, or read a specific file.
  */
 export async function GET(request: NextRequest) {
+  // The documents are third-party texts (Berkshire letters, book notes), so
+  // they are for signed-in users only, not the open internet.
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { searchParams } = new URL(request.url)
   const filePath = searchParams.get('file')
 
@@ -110,6 +117,8 @@ export async function POST(request: NextRequest) {
   if (!session?.user?.id) {
     return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
   }
+  const unavailable = pythonUnavailable('knowledge')
+  if (unavailable) return unavailable
 
   let body
   try {
@@ -164,6 +173,8 @@ export async function DELETE(request: NextRequest) {
   if (!session?.user?.id) {
     return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
   }
+  const unavailable = pythonUnavailable('knowledge')
+  if (unavailable) return unavailable
 
   const { searchParams } = new URL(request.url)
   const filePath = searchParams.get('file')

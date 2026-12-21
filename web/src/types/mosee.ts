@@ -101,6 +101,15 @@ export interface StockSummary {
   strengths: string[]
 }
 
+export type PickRow = Pick<StockSummary,
+  | 'ticker' | 'company_name' | 'industry' | 'country' | 'cap_size'
+  | 'current_price' | 'verdict' | 'quality_grade' | 'margin_of_safety'
+  | 'has_margin_of_safety' | 'buy_below_price' | 'pad_mosee' | 'dcf_mosee' | 'book_mosee'
+>
+
+export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
+export type TopPick = Omit<DashboardRow, 'country' | 'cap_size'> & Pick<StockSummary, 'strengths'>
+
 export interface Perspective {
   philosopher: string
   score: number

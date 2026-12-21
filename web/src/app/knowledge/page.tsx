@@ -37,6 +37,7 @@ export default function KnowledgeBasePage() {
   const [editCategory, setEditCategory] = useState('book_principles')
   const [editFilename, setEditFilename] = useState('')
   const [editContent, setEditContent] = useState('')
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   // View modal state
@@ -86,6 +87,7 @@ export default function KnowledgeBasePage() {
 
   async function handleSave() {
     if (!editFilename.trim() || !editContent.trim()) return
+    setSaveError(null)
     setSaving(true)
     try {
       const res = await fetch('/api/knowledge-base', {
@@ -104,6 +106,8 @@ export default function KnowledgeBasePage() {
         setEditFilename('')
         setEditContent('')
         fetchFiles()
+      } else if (res.status === 503) {
+        setSaveError(data.error)
       }
     } catch {
       // ignore
@@ -115,7 +119,12 @@ export default function KnowledgeBasePage() {
   async function handleDelete(filePath: string) {
     if (!confirm(`Delete ${filePath}?`)) return
     try {
-      await fetch(`/api/knowledge-base?file=${encodeURIComponent(filePath)}`, { method: 'DELETE' })
+      const res = await fetch(`/api/knowledge-base?file=${encodeURIComponent(filePath)}`, { method: 'DELETE' })
+      if (res.status === 503) {
+        const data = await res.json()
+        setRebuildMessage(`Error: ${data.error}`)
+        return
+      }
       fetchFiles()
     } catch {
       // ignore
@@ -144,6 +153,7 @@ export default function KnowledgeBasePage() {
       setEditCategory(parts[0])
       setEditFilename(parts.slice(1).join('/').replace(/\.txt$/, '').replace(/\.md$/, ''))
       setEditContent(data.content || '')
+      setSaveError(null)
       setShowEditor(true)
     } catch {
       // ignore
@@ -182,6 +192,7 @@ export default function KnowledgeBasePage() {
                 setEditFilename('')
                 setEditContent('')
                 setEditCategory('book_principles')
+                setSaveError(null)
                 setShowEditor(true)
               }}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
@@ -364,6 +375,7 @@ export default function KnowledgeBasePage() {
                 </p>
               </div>
             </div>
+            {saveError && <p role="alert" className="px-6 py-2 text-sm text-red-700">{saveError}</p>}
             <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
               <button
                 onClick={() => setShowEditor(false)}

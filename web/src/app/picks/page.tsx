@@ -1,4 +1,4 @@
-import { getAllAnalyses } from '@/lib/db'
+import { getPickRows } from '@/lib/db'
 import { PicksFilter } from './PicksFilter'
 import { DeepDiveButton } from './DeepDiveButton'
 
@@ -6,16 +6,15 @@ import { DeepDiveButton } from './DeepDiveButton'
 export const revalidate = 3600
 
 export default async function PicksPage() {
-  let picks: Awaited<ReturnType<typeof getAllAnalyses>> = []
+  let picks: Awaited<ReturnType<typeof getPickRows>>['picks'] = []
+  let analysisDate: string | undefined
   let error: string | null = null
 
   try {
-    picks = await getAllAnalyses()
+    ;({ picks, analysisDate } = await getPickRows())
   } catch (e) {
     error = e instanceof Error ? e.message : 'Failed to load analysis data'
   }
-
-  const analysisDate = picks[0]?.analysis_date
 
   // Extract unique values for filters
   const verdicts = [...new Set(picks.map(p => p.verdict))]

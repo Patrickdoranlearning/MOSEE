@@ -2,12 +2,13 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { StockAnalysis, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
+import { PickRow, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
 interface StockTableProps {
-  stocks: StockAnalysis[]
+  stocks: PickRow[]
+  limit?: number
   compact?: boolean
 }
 
@@ -46,7 +47,7 @@ function getMOSEEColor(value: number | null | undefined): string {
   return 'text-orange-500'
 }
 
-export function StockTable({ stocks, compact = false }: StockTableProps) {
+export function StockTable({ stocks, limit, compact = false }: StockTableProps) {
   const [sortField, setSortField] = useState<SortField>('verdict')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
 
@@ -161,10 +162,10 @@ export function StockTable({ stocks, compact = false }: StockTableProps) {
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
-          {sortedStocks.map((stock) => {
+          {sortedStocks.slice(0, limit).map((stock) => {
             const moseeScore = stock.pad_mosee ?? stock.dcf_mosee ?? stock.book_mosee
             return (
-              <tr key={stock.id} className="hover:bg-gray-50 cursor-pointer">
+              <tr key={stock.ticker} className="hover:bg-gray-50 cursor-pointer">
                 <td className={`${cellPad} whitespace-nowrap`}>
                   <Link href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
                     <div className="font-medium text-gray-900">{stock.ticker}</div>

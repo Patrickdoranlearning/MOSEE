@@ -1,6 +1,16 @@
+import { NextResponse } from 'next/server'
 import { spawn } from 'child_process'
 import path from 'path'
 import fs from 'fs'
+
+// Vercel functions have neither a Python runtime nor persistent local writes.
+export function pythonUnavailable(feature: 'analysis' | 'knowledge' = 'analysis') {
+  if (!process.env.VERCEL) return null
+  const error = feature === 'knowledge'
+    ? "The knowledge base is read-only on the website. You can still browse saved documents."
+    : "Live analysis isn't available on the website yet. Stocks are updated in the scheduled analysis run."
+  return NextResponse.json({ status: 'error', error }, { status: 503 })
+}
 
 // Resolve the Python interpreter that has MOSEE's dependencies installed.
 // Bare 'python' breaks whenever the dev shell's active environment lacks

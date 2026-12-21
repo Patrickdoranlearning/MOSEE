@@ -1,17 +1,18 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { StockAnalysis, Verdict } from '@/types/mosee'
+import { PickRow, Verdict } from '@/types/mosee'
 import { StockTable } from '@/components/StockTable'
 
 interface PicksFilterProps {
-  stocks: StockAnalysis[]
+  stocks: PickRow[]
   verdicts: Verdict[]
   industries: string[]
   countries: string[]
 }
 
 export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFilterProps) {
+  const [visibleCount, setVisibleCount] = useState(50)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedVerdict, setSelectedVerdict] = useState<string>('')
   const [selectedIndustry, setSelectedIndustry] = useState<string>('')
@@ -180,14 +181,19 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
 
       {/* Results Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <StockTable stocks={quickFilteredStocks} />
+        <StockTable stocks={quickFilteredStocks} limit={visibleCount} />
       </div>
 
       {/* Summary */}
       {stocks.length > 0 && (
         <div className="mt-4 text-sm text-gray-500 text-center">
-          Showing {quickFilteredStocks.length} of {stocks.length} stocks
-          {hasActiveFilters && ' (filtered)'}
+          Showing {Math.min(visibleCount, quickFilteredStocks.length)} of {quickFilteredStocks.length} stocks
+          {hasActiveFilters && ` (filtered from ${stocks.length})`}
+          {visibleCount < quickFilteredStocks.length && (
+            <button className="ml-4 text-blue-600 hover:underline" onClick={() => setVisibleCount(n => n + 50)}>
+              Show more
+            </button>
+          )}
         </div>
       )}
     </div>

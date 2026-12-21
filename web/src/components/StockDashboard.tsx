@@ -1,16 +1,15 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { StockSummary, Verdict, QualityGrade } from '@/types/mosee'
+import { DashboardRow, Verdict, QualityGrade } from '@/types/mosee'
 import { StockTable } from './StockTable'
 import { StockCard } from './StockCard'
 import { DashboardFilters } from './DashboardFilters'
-import type { StockAnalysis } from '@/types/mosee'
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100]
 
 interface StockDashboardProps {
-  stocks: StockSummary[]
+  stocks: DashboardRow[]
 }
 
 export function StockDashboard({ stocks }: StockDashboardProps) {
@@ -158,12 +157,12 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
           </div>
         ) : viewMode === 'table' ? (
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <StockTable stocks={paginatedStocks as unknown as StockAnalysis[]} compact />
+            <StockTable stocks={paginatedStocks} compact />
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {paginatedStocks.map((stock) => (
-              <StockCard key={stock.id} stock={stock as unknown as StockAnalysis} />
+              <StockCard key={stock.ticker} stock={stock} />
             ))}
           </div>
         )}

@@ -1,5 +1,5 @@
 /**
- * Middleware — Protect Wealth Tree routes.
+ * Middleware — Protect Wealth Tree and Knowledge Base pages.
  * Unauthenticated users are redirected to /login.
  */
 
@@ -10,6 +10,7 @@ export default auth((req) => {
   const { pathname } = req.nextUrl
   const isProtected =
     pathname.startsWith('/wealth-tree') ||
+    pathname.startsWith('/knowledge') ||
     pathname.startsWith('/api/wealth-tree')
 
   if (isProtected && !req.auth) {
@@ -20,5 +21,5 @@ export default auth((req) => {
 })
 
 export const config = {
-  matcher: ['/wealth-tree/:path*', '/api/wealth-tree/:path*'],
+  matcher: ['/wealth-tree/:path*', '/knowledge/:path*', '/api/wealth-tree/:path*'],
 }
