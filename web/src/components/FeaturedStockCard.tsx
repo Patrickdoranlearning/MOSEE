@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { StockSummary, formatCurrency, formatMoS } from '@/types/mosee'
+import { TopPick, formatCurrency, formatMoS } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
 interface FeaturedStockCardProps {
-  stock: StockSummary
+  stock: TopPick
   rank: number
 }
 

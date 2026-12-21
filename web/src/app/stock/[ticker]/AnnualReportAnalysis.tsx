@@ -261,6 +261,8 @@ export function AnnualReportAnalysis({ ticker }: Props) {
         </div>
       )}
 
+      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+
       {/* Disclaimer */}
       <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
         <p className="text-xs text-gray-400">

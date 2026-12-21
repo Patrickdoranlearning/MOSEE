@@ -6,7 +6,7 @@
  */
 
 import { sql } from '@vercel/postgres'
-import type { StockAnalysis, StockSummary, StockRawData, RawFinancialStatement, ScreenerRow, Verdict } from '@/types/mosee'
+import type { StockAnalysis, StockSummary, DashboardRow, PickRow, TopPick, StockRawData, RawFinancialStatement, ScreenerRow, Verdict } from '@/types/mosee'
 
 /**
  * Convert PostgreSQL NUMERIC fields (returned as strings) to JavaScript numbers.
@@ -33,46 +33,72 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
   return result as unknown as StockAnalysis
 }
 
-/**
- * Get the latest analysis for every ticker.
- * Results are sorted by verdict priority (best picks first).
- */
-export async function getAllAnalyses(): Promise<StockAnalysis[]> {
-  const { rows } = await sql`
-    SELECT * FROM (
-      SELECT DISTINCT ON (ticker) *
+// Only interpolate column names from the fixed lists below. Older databases
+// may lack a display field. Retry undefined-column errors with nulls for those
+// fields, keeping ticker, analysis_date and verdict mandatory for ranking.
+async function queryListings(columns: string[], order: string, params: number[] = []) {
+  const select = (fields: string[]) => sql.query(`
+    SELECT ticker, verdict, ${columns.join(', ')} FROM (
+      SELECT DISTINCT ON (ticker) ticker, verdict, ${fields.join(', ')}
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
     ) latest
-    ORDER BY
-      CASE verdict
-        WHEN 'STRONG BUY' THEN 1
-        WHEN 'BUY' THEN 2
-        WHEN 'ACCUMULATE' THEN 3
-        WHEN 'WATCHLIST' THEN 4
-        WHEN 'HOLD' THEN 5
-        WHEN 'REDUCE' THEN 6
-        WHEN 'SELL' THEN 7
-        WHEN 'AVOID' THEN 8
-        ELSE 9
-      END,
-      quality_score DESC NULLS LAST
-  `
+    ${order}
+  `, params)
 
-  return rows.map(row => convertNumericFields(row as Record<string, unknown>))
+  try {
+    return await select(columns)
+  } catch (error) {
+    if ((error as { code?: string })?.code !== '42703') throw error
+    const { rows } = await sql`
+      SELECT attname FROM pg_attribute
+      WHERE attrelid = 'mosee_stock_analyses'::regclass AND NOT attisdropped
+    `
+    const available = new Set(rows.map(row => row.attname))
+    return select(columns.map(name => available.has(name) ? name : `NULL AS ${name}`))
+  }
 }
 
-/**
- * Get top stock picks with the best verdicts.
- * @param limit - Maximum number of results to return
- */
-export async function getTopPicks(limit: number = 10): Promise<StockAnalysis[]> {
-  const { rows } = await sql`
-    SELECT * FROM (
-      SELECT DISTINCT ON (ticker) *
-      FROM mosee_stock_analyses
-      ORDER BY ticker, analysis_date DESC
-    ) latest
+const cardColumns = [
+  'company_name', 'industry', 'current_price', 'quality_grade', 'quality_score',
+  'margin_of_safety', 'has_margin_of_safety', 'buy_below_price', 'pad_mosee', 'dcf_mosee', 'book_mosee',
+]
+
+const listingOrder = `
+  ORDER BY
+    CASE verdict
+      WHEN 'STRONG BUY' THEN 1
+      WHEN 'BUY' THEN 2
+      WHEN 'ACCUMULATE' THEN 3
+      WHEN 'WATCHLIST' THEN 4
+      WHEN 'HOLD' THEN 5
+      WHEN 'REDUCE' THEN 6
+      WHEN 'SELL' THEN 7
+      WHEN 'AVOID' THEN 8
+      ELSE 9
+    END,
+    quality_score DESC NULLS LAST
+`
+
+export async function getStockListings(): Promise<DashboardRow[]> {
+  const { rows } = await queryListings([...cardColumns, 'country', 'cap_size'], listingOrder)
+  return rows.map(row => convertNumericFields(row))
+}
+
+export async function getPickRows() {
+  const columns = [...cardColumns, 'country', 'cap_size', 'analysis_date']
+  const { rows } = await queryListings(columns, listingOrder)
+  const picks: PickRow[] = rows.map(row => {
+    const stock = { ...row }
+    delete stock.analysis_date
+    delete stock.quality_score
+    return convertNumericFields(stock)
+  })
+  return { picks, analysisDate: rows[0]?.analysis_date as string | undefined }
+}
+
+export async function getTopPicks(limit: number = 10): Promise<TopPick[]> {
+  const { rows } = await queryListings([...cardColumns, 'strengths'], `
     WHERE verdict IN ('STRONG BUY', 'BUY', 'ACCUMULATE')
     ORDER BY
       CASE verdict
@@ -86,10 +112,10 @@ export async function getTopPicks(limit: number = 10): Promise<StockAnalysis[]> 
       -- verdict+quality tier, surface the most-discounted stock first (ASC), not
       -- the most expensive. NULLS LAST so unknown-MoS rows never lead the picks.
       margin_of_safety ASC NULLS LAST
-    LIMIT ${limit}
-  `
+    LIMIT $1
+  `, [limit])
 
-  return rows.map(row => convertNumericFields(row as Record<string, unknown>))
+  return rows.map(row => convertNumericFields(row))
 }
 
 /**

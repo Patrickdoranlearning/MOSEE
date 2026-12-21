@@ -2,10 +2,10 @@
 
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { StockSummary, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
+import { DashboardRow, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
 
 interface HeroSearchProps {
-  stocks: StockSummary[]
+  stocks: DashboardRow[]
   stats: { totalAnalyzed: number; buyCount: number; analysisDate: string | null } | null
 }
 
@@ -119,7 +119,7 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
             >
               {results.map((stock, i) => (
                 <button
-                  key={stock.id}
+                  key={stock.ticker}
                   className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${
                     i === selectedIndex ? 'bg-blue-50' : 'hover:bg-gray-50'
                   }`}

@@ -57,6 +57,7 @@ interface ScreenerClientProps {
 }
 
 export function ScreenerClient({ stocks }: ScreenerClientProps) {
+  const [visibleCount, setVisibleCount] = useState(50)
   const [preset, setPreset] = useState<Preset>('all')
   const [textSearch, setTextSearch] = useState('')
   const [minReturn, setMinReturn] = useState('')          // percent, e.g. "14.87"
@@ -353,7 +354,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
 
       {/* Result count + active filter summary */}
       <div className="text-sm text-gray-500 mb-3">
-        Showing <span className="font-medium text-gray-700">{sortedStocks.length.toLocaleString()}</span> of {stocks.length.toLocaleString()} analyzed stocks
+        Matching <span className="font-medium text-gray-700">{sortedStocks.length.toLocaleString()}</span> of {stocks.length.toLocaleString()} analyzed stocks
         {activeFilterParts.length > 0 && (
           <span className="text-gray-400"> · {activeFilterParts.join(' · ')}</span>
         )}
@@ -382,7 +383,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {sortedStocks.map(stock => {
+              {sortedStocks.slice(0, visibleCount).map(stock => {
                 const age = daysSince(stock.analysis_date)
                 const stale = age != null && age > STALE_DAYS
                 return (
@@ -452,6 +453,12 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
             </tbody>
           </table>
         </div>
+
+        {visibleCount < sortedStocks.length && (
+          <button className="block mx-auto py-4 text-sm text-blue-600 hover:underline" onClick={() => setVisibleCount(n => n + 50)}>
+            Show more ({visibleCount} of {sortedStocks.length})
+          </button>
+        )}
 
         {sortedStocks.length === 0 && (
           <div className="text-center py-12 text-gray-500 text-sm">

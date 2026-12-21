@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { StockAnalysis, formatCurrency, formatMoS } from '@/types/mosee'
+import { TopPick, formatCurrency, formatMoS } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
 interface StockCardProps {
-  stock: StockAnalysis
+  stock: Omit<TopPick, 'strengths'>
 }
 
 // Helper to get color based on MOSEE score quality

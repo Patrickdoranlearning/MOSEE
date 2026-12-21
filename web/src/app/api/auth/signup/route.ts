@@ -1,12 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash, timingSafeEqual } from 'crypto'
 import bcrypt from 'bcryptjs'
 import { getUserByEmail, createUser } from '@/lib/auth-db'
 
+// Hash both sides so timingSafeEqual gets equal-length buffers.
+function inviteCodeMatches(given: unknown, expected: string): boolean {
+  if (typeof given !== 'string') return false
+  const digest = (v: string) => createHash('sha256').update(v.trim()).digest()
+  return timingSafeEqual(digest(given), digest(expected))
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, name } = await request.json()
+    const { email, password, name, inviteCode } = await request.json()
 
-    if (!email || !password) {
+    // Signup is invite-only. A missing code setting closes signup rather than
+    // opening it. Checked first so strangers can't probe which emails exist.
+    const expectedCode = process.env.SIGNUP_INVITE_CODE?.trim()
+    if (!expectedCode) {
+      return NextResponse.json(
+        { error: 'Sign-up is currently closed' },
+        { status: 403 }
+      )
+    }
+    if (!inviteCodeMatches(inviteCode, expectedCode)) {
+      return NextResponse.json(
+        { error: 'That invite code is not valid' },
+        { status: 403 }
+      )
+    }
+
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }

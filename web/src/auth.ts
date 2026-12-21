@@ -67,7 +67,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, account }) {
       // Handle OAuth sign-in: create/link user in our DB
-      if (account?.provider === 'google' && user.email) {
+      if (account?.provider === 'google') {
+        // Signup is invite-only: Google may sign in existing accounts, never
+        // create one (that would bypass the invite code).
+        if (!user.email || !(await getUserByEmail(user.email))) return '/signup'
         await findOrCreateOAuthUser(
           user.email,
           user.name || null,

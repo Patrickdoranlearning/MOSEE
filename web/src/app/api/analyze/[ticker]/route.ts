@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { runPythonScript } from '@/lib/python'
+import { pythonUnavailable, runPythonScript } from '@/lib/python'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -49,6 +49,9 @@ export async function POST(
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+
+  const unavailable = pythonUnavailable()
+  if (unavailable) return unavailable
 
   const { ticker } = await context.params
   const sanitized = ticker.toUpperCase().replace(/[^A-Z0-9.\-]/g, '')

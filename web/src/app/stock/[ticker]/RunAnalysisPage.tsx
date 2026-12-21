@@ -9,7 +9,7 @@ interface RunAnalysisPageProps {
   ticker: string
 }
 
-type PreviewState = 'loading' | 'loaded' | 'error'
+type PreviewState = 'unavailable' | 'loading' | 'loaded' | 'error'
 type AnalysisState = 'idle' | 'running' | 'success' | 'error'
 
 export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
@@ -45,7 +45,7 @@ export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
           if (data.suggestions) {
             setSuggestions(data.suggestions)
           }
-          setPreviewState('error')
+          setPreviewState(res.status === 503 ? 'unavailable' : 'error')
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -121,6 +121,13 @@ export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
       </nav>
 
       {previewState === 'loading' && <PreviewSkeleton ticker={ticker} />}
+      {previewState === 'unavailable' && (
+        <div className="max-w-lg mx-auto text-center" role="status">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">{ticker}</h1>
+          <p className="text-gray-600">{previewError}</p>
+          <Link href="/stocks" className="inline-block mt-4 text-blue-600 hover:underline">Browse stocks</Link>
+        </div>
+      )}
       {previewState === 'error' && <PreviewError ticker={ticker} error={previewError} suggestions={suggestions} />}
       {previewState === 'loaded' && preview && (
         <>

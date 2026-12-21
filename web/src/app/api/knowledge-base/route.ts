@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
 import { auth } from '@/auth'
-import { runPythonScript } from '@/lib/python'
+import { pythonUnavailable, runPythonScript } from '@/lib/python'
 
 const KB_DIR = path.resolve(process.cwd(), '..', 'knowledge_base')
 
@@ -110,6 +110,8 @@ export async function POST(request: NextRequest) {
   if (!session?.user?.id) {
     return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
   }
+  const unavailable = pythonUnavailable('knowledge')
+  if (unavailable) return unavailable
 
   let body
   try {
@@ -164,6 +166,8 @@ export async function DELETE(request: NextRequest) {
   if (!session?.user?.id) {
     return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
   }
+  const unavailable = pythonUnavailable('knowledge')
+  if (unavailable) return unavailable
 
   const { searchParams } = new URL(request.url)
   const filePath = searchParams.get('file')

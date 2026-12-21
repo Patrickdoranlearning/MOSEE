@@ -1,12 +1,11 @@
 'use client'
 
-import { StockSummary } from '@/types/mosee'
+import { TopPick } from '@/types/mosee'
 import { FeaturedStockCard } from './FeaturedStockCard'
 import { StockCard } from './StockCard'
-import type { StockAnalysis } from '@/types/mosee'
 
 interface TopPicksShowcaseProps {
-  topPicks: StockSummary[]
+  topPicks: TopPick[]
 }
 
 export function TopPicksShowcase({ topPicks }: TopPicksShowcaseProps) {
@@ -24,7 +23,7 @@ export function TopPicksShowcase({ topPicks }: TopPicksShowcaseProps) {
       {/* Featured Top 3 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
         {featured.map((stock, i) => (
-          <FeaturedStockCard key={stock.id} stock={stock} rank={i + 1} />
+          <FeaturedStockCard key={stock.ticker} stock={stock} rank={i + 1} />
         ))}
       </div>
 
@@ -32,8 +31,8 @@ export function TopPicksShowcase({ topPicks }: TopPicksShowcaseProps) {
       {remaining.length > 0 && (
         <div className="flex gap-4 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-thin">
           {remaining.map((stock) => (
-            <div key={stock.id} className="min-w-[220px] max-w-[250px] shrink-0">
-              <StockCard stock={stock as unknown as StockAnalysis} />
+            <div key={stock.ticker} className="min-w-[220px] max-w-[250px] shrink-0">
+              <StockCard stock={stock} />
             </div>
           ))}
         </div>
