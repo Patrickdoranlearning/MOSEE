@@ -1,6 +1,6 @@
 # PLAN: Trust the number (build step 1 of the half-price screen)
-**Status**: Ready for Phases 0-3 only (Karen, 2026-12-21, cycle 2). Phases 4-6 wait for Open question 1
-**Revision**: 3 (Karen cycles 1 and 2 applied)
+**Status**: Ready. Phases 0-3 (Karen, 2026-12-21, cycle 2). Phases 4-6 Ready too (Karen cycle 3, edits applied)
+**Revision**: 4 (Karen cycles 1 to 3 applied)
 **Date**: 2026-12-21
 **Mode recommendation**: paranoid (changes valuation and verdicts for every stock)
 **Original ask**: "I want to find stocks which have a great margin of safety" · "1-10baggers across 5 year window" · "I feel we have loads of inconsistencies" · "yes we want a minimum of 20% a year gain"
@@ -20,7 +20,7 @@ The margin-of-safety figure can no longer come out falsely high because data is 
 Six changes, one commit each, in this order, with the same frozen inputs replayed after each: missing data, property, discount rate, cautious value, normal earnings, survival. The unsafe direction to watch: removing an unreliable low method can make the remaining estimate look **cheaper**. So method eligibility, confidence and BUY eligibility change together in each commit.
 
 Rejected:
-- *Weighted average as cautious value* (revision 1 of this plan): it contradicts Patrick's own decision D2 of 2026-06-12, "winner = price below the credible floor", which was never built. Cautious value is the **lowest credible method**. Patrick to confirm before Phase 4 starts, because the definitions page he approved said average.
+- *Weighted average as cautious value* (revision 1 of this plan): it contradicts Patrick's own decision D2 of 2026-06-12, "winner = price below the credible floor", which was never built. Cautious value is the **lowest credible method**. Patrick confirmed this on 2026-12-21.
 - *Removing the cautious-case rate premium* (Astra, part F): cautious cases use 12-13%, above the 10% base. Removing that raises cautious value. **Keep the premium.** "10% everywhere" means one base rate.
 - *Falling back to an older year when the latest is missing*: hides the gap. Unknown stays unknown.
 
@@ -76,16 +76,17 @@ Rejected:
 **Tests**: 110 in one year is worth 100; owner earnings 10 at zero growth, base case, is worth 100.
 **Exit**: composite ranges identical to Phase 2. Only the PAD/DCF side values, and confidence through them, move.
 
-### Phase 4: Cautious value is the lowest credible method (starts only after Patrick confirms)
+### Phase 4: Cautious value is the lowest credible method (Patrick confirmed 2026-12-21: "yes to all")
 | Task | Files | Agent | Notes |
 |---|---|---|---|
 | 4.1 Conservative = lowest conservative among credible methods. Base and optimistic stay weighted averages. Remove the upward floor | `valuation_range.py:123-230` | Astra | Credible = method confidence MEDIUM or HIGH. If fewer than two are credible, use the lowest of all methods. **Cautious value = the lower of the lowest credible method and the Phase 3 weighted average**, so ignoring a method can never raise it. An ignored method is named in the rationale. Today "credible" only ever excludes P/E when quality is under 50: the other methods have fixed confidence (`valuation_range.py:460, 544, 609, 672`) |
+| 4.1b Book value left out for companies with few physical assets | `valuation_range.py` (`build_composite_valuation`), `analysis_runner.py` | Astra | All must hold: (net PP&E + inventory) / total assets < 20%; **ROIC >= 12% and ROE >= 15%**, equity positive, total debt known (ROIC at `analysis_runner.py:427` counts debt and goodwill, so borrowing or buybacks cannot buy a pass); both tests hold in **each of the last three years held**; at least two other positive methods of MEDIUM or better remain, not counting an averaged cash-flow method from 4.2. Net PP&E, inventory and total assets must each be present with a non-NaN latest cell, fetched with `default=None` for this rule (`fundamental_data.py:567-585`, `analysis_runner.py:476, 485` turn a missing row into 0 today). Any input unknown: book stays in. Left out of the lowest **and** the average, named in the rationale. No price in the rule. Thresholds are proposals. |
 | 4.2 Cash burn is a flag, **not** a zero-value range | `valuation_range.py:714-768`; `mosee_intelligence.py:889-984` | Astra | Keeps it out of every method count (`valuation_range.py:266, 270, 276`; `mosee_intelligence.py:939, 1143`). Test the average free cash flow over the years held: negative = no cautious value, margin null, reason "burns cash". One negative year with a positive average uses the average, but that method does not count towards `MIN_VALUATION_METHODS` and caps the BUY side at WATCHLIST until Phase 6 tests its cash runway |
-| 4.3 Verdict for a cash burner | `mosee_intelligence.py` | Astra | If the earnings-power gate already gives a bearish verdict, that stands. Otherwise INSUFFICIENT DATA with the reason |
+| 4.3 Verdict for a cash burner | `mosee_intelligence.py` | Astra | If the earnings-power gate already gives a bearish verdict, that stands. **Profitable on normal earnings but negative average cash flow: WATCHLIST, no margin, "investing heavily: research only"** (Patrick, 2026-12-21; 7203.T is the sample case, probably through its finance arm). Profitable means latest earnings until Phase 5. Decided after the data-quality and sector gates. Needs its own recommendation text: the WATCHLIST wording at `mosee_intelligence.py:950` prints a buy-below price. Otherwise INSUFFICIENT DATA with the reason |
 | 4.4 `profile.py` may not turn INSUFFICIENT DATA into BUY | `profile.py:466-482` | Astra | Local report only |
 
 **Tests**: MEDIUM methods 100, 60, 20 = 20. HIGH 100, MEDIUM 60, LOW 20 = 60 with the LOW one named. MEDIUM 100 and 100, LOW 10 = 82 (the average), not 100. Base 100, cautious 30, quality 80 stays 30. Cash flow +10, +10, -5 uses +5; +2, -5, -9 = burns cash.
-**Exit**: no stock's cautious value rises, except where a one-year negative cash flow is replaced by its average, each listed. No ticker leaves INSUFFICIENT DATA or gains a BUY-side verdict in this phase. Count the companies left with no value for burning cash, and how many of those are profitable.
+**Exit**: no stock's cautious value rises, except (a) a one-year negative cash flow replaced by its average, or (b) book value left out under 4.1b. Every case is listed and quant-reviewer signs it. (b) may not by itself create a new BUY-side verdict in the frozen sample. No ticker leaves INSUFFICIENT DATA or gains a BUY-side verdict in this phase. Count the companies left with no value for burning cash, and how many of those are profitable.
 
 ### Phase 5: Normal earnings (three commits)
 | Task | Files | Agent | Notes |
@@ -95,7 +96,7 @@ Rejected:
 | 5.3 Remove one-off gains only where a statement line shows them | `data_retrieval/{yahoo_timeseries,fmp_client,sec_edgar,fundamental_data}.py` | Astra | Skip a source that has no such line. Never infer a gain from a sharp rise. Never subtract overlapping lines twice |
 
 **Tests**: income 75 for five years then 175, **no** gain line: the module's own through-cycle answer, asserted by hand, and below 175. Same with a 100 after-tax gain line: normal 75; ten shares: EPS 7.50; equity 500: ROE 15%.
-**Exit**: list every ticker where normal earnings are **above** the latest year. That is the one change that can make a stock look cheaper; quant-reviewer signs each one.
+**Exit**: list every ticker whose 4.1b status changes, and every ticker where normal earnings are **above** the latest year. That is the one change that can make a stock look cheaper; quant-reviewer signs each one.
 
 ### Phase 6: Survival before BUY
 | Task | Files | Agent | Notes |
@@ -106,7 +107,7 @@ Rejected:
 
 ## Verification
 - After each phase: full tests, replay, and a table of old and new cautious value, margin, confidence and verdict with the single cause of each move. An unexplained move stops the work.
-- After Phase 6: count how many tickers are blocked by **unknown** rather than **bad** data, split US and non-US. Patrick sees this before merge.
+- After Phase 6: count how many tickers are blocked by **unknown** rather than **bad** data, split US and non-US. Patrick sees this before merge. Also count how many companies 4.1b fires on and how many reach a BUY-side verdict through it.
 - quant-reviewer approves phases 1, 4, 5 and 6 and the final result. `web` type-check and build, with a null-valuation stock opened on its page.
 - Methodology stamp (`scripts/run_weekly_analysis.py:102`) updated so old and new rows are never compared as like for like.
 
@@ -120,5 +121,7 @@ Rejected:
 | Another session edits the same files | Medium | Build in lane `job/trust-the-number`; re-check git status before each commit |
 
 ## Open for Patrick
-1. **Before Phase 4**: cautious value = lowest credible method (his June decision), not the average? Book value will usually be the lowest for companies with few physical assets. Accept that, or exclude it by a named rule? And is it right that a profitable company investing so heavily that cash flow is negative on average gets no value?
-2. Later: pay for deeper European history, once the count shows how many stocks it would open up?
+1. Later: pay for deeper European history, once the count shows how many stocks it would open up?
+
+## Added during the build
+- **1.0 (21 Dec 2026)**: the live capture showed Yahoo returning no revenue or EPS rows, and `merge_with_yfinance` blanking the newest years of any row it takes from EDGAR. US stocks lost their P/E and owner-earnings methods. Fixed first, inside Phase 1, replayed on its own. Own commit, own before-and-after table, baseline reset after it. quant-reviewer confirms EDGAR is still never shadowed.

@@ -77,6 +77,14 @@ def _derive_cap_size(market_cap_usd: float) -> str:
     return 'extra_small'
 
 
+def _current_eps(income, shares):
+    eps = income.get('eps_latest')
+    if pd.notna(eps):
+        return eps
+    latest = income.get('net_income_latest')
+    return latest / shares if pd.notna(latest) and shares > 0 else 0
+
+
 def run_single_analysis(
     ticker: str,
     start_date: str,
@@ -328,13 +336,7 @@ def run_single_analysis(
 
         # Calculate per-share values
         book_value_per_share = book_valuation / shares_outstanding if shares_outstanding > 0 else 0
-        # Prefer income statement EPS, fall back to latest net income (not average) for current EPS
-        eps = income_dic.get('eps_latest', 0)
-        if not eps and shares_outstanding > 0:
-            latest_ni = income_dic.get('net_income_latest', 0)
-            if not latest_ni:
-                latest_ni = net_income_dic.get('net_income_average', 0)
-            eps = latest_ni / shares_outstanding
+        eps = _current_eps(income_dic, shares_outstanding)
 
         # Normalize EPS when latest year is an outlier (e.g. EXOR 2024 spike).
         # The outlier detection in classify_earnings_pattern() already flags this,

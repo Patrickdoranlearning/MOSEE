@@ -348,6 +348,14 @@ def _extract_annual_series(
     return {}
 
 
+def _fiscal_end(date):
+    # A 52/53-week December close can land in the first week of January.
+    # Align it before annual deduplication (e.g. FLO Jan 2 and Dec 31).
+    if date.month == 1 and date.day <= 7:
+        return date - pd.Timedelta(days=date.day)
+    return date
+
+
 def _build_dataframe(
     facts: dict,
     field_mapping: Dict[str, list],
@@ -390,7 +398,7 @@ def _build_dataframe(
 
     # Convert date strings to datetime and sort
     sorted_dates = sorted(all_dates)
-    datetime_cols = [pd.Timestamp(d) for d in sorted_dates]
+    datetime_cols = [_fiscal_end(pd.Timestamp(d)) for d in sorted_dates]
 
     # Build the DataFrame: fields as rows, dates as columns
     rows = {}
@@ -405,17 +413,7 @@ def _build_dataframe(
     # Deduplicate columns that fall in the same fiscal year.
     # SEC filings can have slightly different period-end dates for the same
     # fiscal year (e.g., 2023-12-31 vs 2024-01-01). Keep the latest date.
-    seen_years = {}
-    cols_to_keep = []
-    for col in reversed(df.columns):  # reverse so we keep the latest date per year
-        year = col.year
-        if year not in seen_years:
-            seen_years[year] = col
-            cols_to_keep.append(col)
-    cols_to_keep.reverse()
-    if len(cols_to_keep) < len(df.columns):
-        df = df[cols_to_keep]
-
+    df = df.loc[:, ~df.columns.year.duplicated(keep="last")]
     return df
 
 
@@ -479,76 +477,29 @@ def merge_with_yfinance(
     yf_data: Dict[str, pd.DataFrame],
     edgar_data: Dict[str, pd.DataFrame],
 ) -> Dict[str, pd.DataFrame]:
-    """
-    Merge SEC EDGAR historical data with yfinance data.
-
-    Strategy:
-    - yfinance is authoritative for the most recent years (better field coverage)
-    - EDGAR fills in older historical years that yfinance doesn't have
-    - For overlapping years, yfinance takes priority
-
-    Returns merged dict with same keys as yfinance format.
-    """
+    """Backfill same-year holes and older history, preserving Yahoo dates and zeros."""
     merged = {}
-
-    for key in ["financials", "balance_sheet", "cashflow"]:
-        yf_df = yf_data.get(key, pd.DataFrame())
-        edgar_df = edgar_data.get(key, pd.DataFrame())
-
-        if edgar_df.empty:
-            merged[key] = yf_df
+    for key in ("financials", "balance_sheet", "cashflow"):
+        dates = {}
+        frames = []
+        for source in (yf_data, edgar_data):
+            frame = source.get(key, pd.DataFrame())
+            if frame.empty:
+                continue
+            frame = frame.sort_index(axis=1)
+            ends = pd.DatetimeIndex([_fiscal_end(d) for d in frame.columns])
+            for end in reversed(ends):
+                dates.setdefault(end.year, end)
+            frame.columns = ends.year
+            # Within a source prefer the last close, retaining other valid cells.
+            if frame.columns.has_duplicates:
+                frame = frame.T.groupby(level=0).last().T
+            frames.append(frame)
+        if not frames:
+            merged[key] = pd.DataFrame()
             continue
-        if yf_df.empty:
-            merged[key] = edgar_df
-            continue
-
-        # Normalize column timestamps to dates for comparison
-        # yfinance uses Timestamps, EDGAR uses Timestamps too
-        yf_dates = set()
-        for col in yf_df.columns:
-            if hasattr(col, "year"):
-                yf_dates.add(col.year)
-
-        # Find EDGAR columns that are NOT in yfinance (older history)
-        older_cols = []
-        for col in edgar_df.columns:
-            if hasattr(col, "year") and col.year not in yf_dates:
-                older_cols.append(col)
-
-        if not older_cols:
-            # No additional history from EDGAR
-            merged[key] = yf_df
-            continue
-
-        # Get the subset of EDGAR data for older years
-        edgar_older = edgar_df[older_cols]
-
-        # Only keep rows (field names) that exist in yfinance data
-        # to maintain compatibility with downstream code
-        common_rows = edgar_older.index.intersection(yf_df.index)
-        if len(common_rows) == 0:
-            # No matching field names — EDGAR uses different names
-            # Try to use all EDGAR rows; downstream will pick what it needs
-            combined = pd.concat([edgar_older, yf_df], axis=1)
-        else:
-            edgar_subset = edgar_older.loc[common_rows]
-            combined = pd.concat([edgar_subset, yf_df], axis=1)
-
-        # Sort columns chronologically (oldest to newest)
-        combined = combined.sort_index(axis=1)
-
-        # Also add any EDGAR-only rows that yfinance is missing
-        edgar_only_rows = edgar_older.index.difference(yf_df.index)
-        if len(edgar_only_rows) > 0:
-            for row in edgar_only_rows:
-                if row not in combined.index:
-                    # Add the EDGAR row with NaN for yfinance years
-                    new_row = pd.Series(np.nan, index=combined.columns, name=row)
-                    for col in older_cols:
-                        if col in combined.columns and col in edgar_older.columns:
-                            new_row[col] = edgar_older.loc[row, col]
-                    combined = pd.concat([combined, new_row.to_frame().T])
-
-        merged[key] = combined
-
+        result = frames[0]
+        if len(frames) == 2:
+            result = result.combine_first(frames[1])
+        merged[key] = result.rename(columns=dates).sort_index(axis=1)
     return merged

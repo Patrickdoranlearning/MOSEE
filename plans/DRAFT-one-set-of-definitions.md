@@ -15,7 +15,8 @@ Limits marked * are proposals that have not been tested on past results.
 |---|---|---|
 | Margin of safety | How far the price is below cautious value. EUR 50 price, EUR 100 value = 50%. Higher is better. | LEG.DE shows +265% and 27% on one page |
 | Upside | Shown separately, never called margin of safety | Snapshot calls upside "Margin of Safety" |
-| Cautious value | The lowest credible method (Patrick's decision, 12 June 2026, never built). Never raised. A company that burns cash over the years gets no cautious value. *Changed 21 Dec after he approved this page, which said "weighted average". He is asked to confirm.* | An average; can be raised; bad results are dropped |
+| Cautious value | The lowest credible method, and never above the average (Patrick, June and 21 Dec 2026). Never raised. Book value is left out when a company has few physical assets and earns well on its equity *. | An average; can be raised; bad results are dropped |
+| Heavy investors | Profitable, but cash flow negative on average: no margin of safety, listed as research only (Patrick, 21 Dec 2026) | Cash-flow value silently dropped |
 | Half-price test * | Price is at most 50% of cautious value | Verdict uses 70% (tighter for risky companies); Doubler accepts 100% |
 | Earnings used | Normal earnings over several years, one-off gains removed | Latest year drives two methods |
 | Discount rate | 10% everywhere | Verdict uses 10%; the two side methods (PAD, DCF) use 4% |

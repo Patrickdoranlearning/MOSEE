@@ -302,7 +302,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
 
     # ---- STEP 2: Merge warehouse history with fresh yfinance data ----
     # Warehouse provides older years; yfinance provides latest (freshest).
-    if warehouse_years > yf_years and db_client is not None:
+    if warehouse_years and db_client is not None:
         warehouse_ext = {
             'financials': warehouse_dfs.get('income_sheet_statements', pd.DataFrame()),
             'balance_sheet': warehouse_dfs.get('balance_sheet_statements', pd.DataFrame()),
@@ -349,7 +349,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
         )
 
     def _try_merge(ext_data, source_name) -> bool:
-        """Merge extended data via back-fill; return True if it deepened any statement."""
+        """Accept same-depth fills too. The next source still depends on depth."""
         nonlocal income_sheet_statements, balance_sheet_statements, cash_flow_statements
         if ext_data is None:
             return False
@@ -368,13 +368,13 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
             len(merged_balance.columns) if merged_balance is not None and not merged_balance.empty else 0,
             len(merged_cashflow.columns) if merged_cashflow is not None and not merged_cashflow.empty else 0,
         )
-        if after > before:
+        changed = after > before or any(not merged[k].equals(v) for k, v in yf_data.items())
+        if changed:
             income_sheet_statements = merged_income
             balance_sheet_statements = merged_balance
             cash_flow_statements = merged_cashflow
             contributing_sources.append(source_name)
-            return True
-        return False
+        return changed
 
     def _fmp_currency_ok(ext_data) -> bool:
         """Gate the FMP merge on a verified currency match.
@@ -458,9 +458,13 @@ def _get_row_safe(df, possible_names, default=0):
     - Series when the row is found (or a zero-Series for a non-None default);
       None when the row is absent and ``default is None``.
     """
+    row = None
     for name in possible_names:
         if name in df.index:
-            return df.loc[name]
+            candidate = df.loc[name]
+            row = candidate if row is None else row.fillna(candidate)
+    if row is not None:
+        return row
     # Log when falling back to default - helps diagnose missing data
     primary_name = possible_names[0] if possible_names else 'unknown'
     if default is None:
@@ -692,7 +696,7 @@ def income_statement_data_dic(income_statement):
     eps = _get_row_safe(income_statement, [
         'Basic EPS',
         'Diluted EPS'
-    ])
+    ], default=None)
 
     # Research & Development (Fisher - scuttlebutt)
     research_development = _get_row_safe(income_statement, [
@@ -764,7 +768,7 @@ def income_statement_data_dic(income_statement):
     income_data['ebit_latest'] = ebit.iloc[-1] if isinstance(ebit, pd.Series) and len(ebit) > 0 else 0
     income_data['net_income_latest'] = net_income.iloc[-1] if isinstance(net_income, pd.Series) and len(net_income) > 0 else 0
     income_data['interest_expense_latest'] = interest_expense.iloc[-1] if isinstance(interest_expense, pd.Series) and len(interest_expense) > 0 else 0
-    income_data['eps_latest'] = eps.iloc[-1] if isinstance(eps, pd.Series) and len(eps) > 0 else 0
+    income_data['eps_latest'] = eps.iloc[-1] if isinstance(eps, pd.Series) and len(eps) > 0 else None
     income_data['missing_critical_rows'] = missing_critical_rows
 
     return income_data
