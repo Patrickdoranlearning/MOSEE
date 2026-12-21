@@ -52,6 +52,7 @@ def run_on_demand(ticker: str) -> dict:
     # batch runner) so on-demand rows can never diverge from weekly-computed
     # rows in the table the site serves.
     from MOSEE.analysis_runner import run_single_analysis
+    from MOSEE.financial_history import HISTORY_SOURCE
     from MOSEE.data_retrieval.market_data import get_ticker_info
     from MOSEE.db_client import MOSEEDatabaseClient
 
@@ -90,6 +91,7 @@ def run_on_demand(ticker: str) -> dict:
         log(f"Warning: could not connect to database (analysis will run without warehouse): {e}")
 
     # Run the analysis via the shared engine
+    engine_has_warehouse = db is not None
     result = run_single_analysis(ticker, start_date, end_date, ticker_info, db_client=db)
 
     if result is None:
@@ -117,16 +119,14 @@ def run_on_demand(ticker: str) -> dict:
         if raw:
             db.save_raw_data(ticker, raw)
 
-            # Save to financial history warehouse (append-only, accumulates over time)
-            for stmt_type, stmt_key in [
-                ('income_statement', 'income_statement'),
-                ('balance_sheet', 'balance_sheet'),
-                ('cash_flow', 'cash_flow'),
-            ]:
-                stmt_data = raw.get(stmt_key, {})
-                if stmt_data and stmt_data.get('years'):
-                    currency = raw.get('currency_info', {}).get('reporting_currency', 'USD')
-                    db.save_financial_history(ticker, stmt_type, stmt_data, currency=currency)
+            # The runner already stored the joined statements unless the
+            # connection only became available after analysis.
+            if not engine_has_warehouse:
+                currency = raw['currency_info']['reporting_currency']
+                for kind in ('income_statement', 'balance_sheet', 'cash_flow'):
+                    if raw.get(kind):
+                        db.save_financial_history(ticker, kind, raw[kind],
+                                                  currency=currency, source=HISTORY_SOURCE)
 
         if not saved:
             log("Warning: Failed to save to database")

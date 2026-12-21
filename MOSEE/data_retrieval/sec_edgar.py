@@ -170,7 +170,6 @@ _INCOME_STMT_FIELDS = {
         "NetIncomeLossAvailableToCommonStockholdersBasic",
     ],
     "Net Income Common Stockholders": [
-        "NetIncomeLoss",
         "NetIncomeLossAvailableToCommonStockholdersBasic",
     ],
     "Interest Expense": [
@@ -192,6 +191,8 @@ _INCOME_STMT_FIELDS = {
 _BALANCE_SHEET_FIELDS = {
     "Cash And Cash Equivalents": [
         "CashAndCashEquivalentsAtCarryingValue",
+    ],
+    "Cash And Cash Equivalents And Short Term Investments": [
         "CashCashEquivalentsAndShortTermInvestments",
     ],
     "Current Assets": [
@@ -252,7 +253,9 @@ _CASH_FLOW_FIELDS = {
         "DepreciationAmortizationAndAccretionNet",
         "Depreciation",
     ],
-    "Capital Expenditure": [
+    # PPE alone can understate total capex, including the historical average
+    # used by owner earnings. Keep these out of total capex in every year.
+    "Purchase Of PPE": [
         "PaymentsToAcquirePropertyPlantAndEquipment",
         "PaymentsToAcquireProductiveAssets",
     ],
@@ -348,6 +351,15 @@ def _fiscal_end(date):
     return date
 
 
+def annual_columns(frame):
+    """Keep the last close whole, retaining real dates for cross-source checks."""
+    if frame.empty:
+        return frame
+    frame = frame.sort_index(axis=1)
+    years = pd.Index([_fiscal_end(d).year for d in frame.columns])
+    return frame.loc[:, ~years.duplicated(keep="last")]
+
+
 def _build_dataframe(
     facts: dict,
     field_mapping: Dict[str, list],
@@ -390,7 +402,7 @@ def _build_dataframe(
 
     # Convert date strings to datetime and sort
     sorted_dates = sorted(all_dates)
-    datetime_cols = [_fiscal_end(pd.Timestamp(d)) for d in sorted_dates]
+    datetime_cols = [pd.Timestamp(d) for d in sorted_dates]
 
     # Build the DataFrame: fields as rows, dates as columns
     rows = {}
@@ -402,11 +414,7 @@ def _build_dataframe(
 
     df = pd.DataFrame.from_dict(rows, orient="index", columns=datetime_cols)
 
-    # Deduplicate columns that fall in the same fiscal year.
-    # SEC filings can have slightly different period-end dates for the same
-    # fiscal year (e.g., 2023-12-31 vs 2024-01-01). Keep the latest date.
-    df = df.loc[:, ~df.columns.year.duplicated(keep="last")]
-    return df
+    return annual_columns(df)
 
 
 def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
@@ -435,7 +443,7 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
     cashflow = _build_dataframe(facts, _CASH_FLOW_FIELDS)
 
     # Make capital expenditure and dividends negative to match yfinance convention
-    for field in ["Capital Expenditure"]:
+    for field in ["Purchase Of PPE"]:
         if field in cashflow.index:
             cashflow.loc[field] = -cashflow.loc[field].abs()
 
@@ -469,29 +477,22 @@ def merge_with_yfinance(
     yf_data: Dict[str, pd.DataFrame],
     edgar_data: Dict[str, pd.DataFrame],
 ) -> Dict[str, pd.DataFrame]:
-    """Backfill same-year holes and older history, preserving Yahoo dates and zeros."""
+    """Keep the preferred close. Fill blanks only from a comparable period."""
     merged = {}
     for key in ("financials", "balance_sheet", "cashflow"):
-        dates = {}
-        frames = []
-        for source in (yf_data, edgar_data):
-            frame = source.get(key, pd.DataFrame())
-            if frame.empty:
-                continue
-            frame = frame.sort_index(axis=1)
-            ends = pd.DatetimeIndex([_fiscal_end(d) for d in frame.columns])
-            for end in reversed(ends):
-                dates.setdefault(end.year, end)
-            frame.columns = ends.year
-            # Within a source prefer the last close, retaining other valid cells.
-            if frame.columns.has_duplicates:
-                frame = frame.T.groupby(level=0).last().T
-            frames.append(frame)
-        if not frames:
-            merged[key] = pd.DataFrame()
+        primary = annual_columns(yf_data.get(key, pd.DataFrame()))
+        other = annual_columns(edgar_data.get(key, pd.DataFrame()))
+        if primary.empty or other.empty:
+            merged[key] = other if primary.empty else primary
             continue
-        result = frames[0]
-        if len(frames) == 2:
-            result = result.combine_first(frames[1])
-        merged[key] = result.rename(columns=dates).sort_index(axis=1)
+        dates = {_fiscal_end(d).year: d for d in primary.columns}
+        aligned = {}
+        for end in other.columns:
+            target = dates.get(_fiscal_end(end).year, end)
+            if abs((target.date() - end.date()).days) <= 10:
+                aligned[end] = target
+        if aligned:
+            other = other[list(aligned)].rename(columns=aligned)
+            primary = primary.combine_first(other).sort_index(axis=1)
+        merged[key] = primary
     return merged

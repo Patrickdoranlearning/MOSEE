@@ -52,12 +52,14 @@ import pandas as pd
 from MOSEE.db_client import MOSEEDatabaseClient, init_database
 from MOSEE.data_retrieval.sec_edgar import (
     get_extended_financials as edgar_get_financials,
-    resolve_cik,
+    resolve_cik, merge_with_yfinance,
 )
 from MOSEE.data_retrieval.fmp_client import (
     get_extended_financials as fmp_get_financials,
 )
 from MOSEE.data_retrieval.fundamental_data import dataframe_to_json
+from MOSEE.data_retrieval.market_data import normalize_currency_code
+from MOSEE.financial_history import HISTORY_SOURCE
 
 
 def load_tickers(ticker_filter: str = None) -> pd.DataFrame:
@@ -113,6 +115,15 @@ def bootstrap_ticker(
         stats["source"] = "no data"
         return stats
 
+    # Even a single-source seed must use the corrected annual join. SEC
+    # monetary concepts use USD. Never tag a provider frame with guessed units.
+    reported = 'USD' if source == 'SEC EDGAR' else ext_data.get('reported_currency')
+    if not reported or pd.isna(currency) or normalize_currency_code(reported) != normalize_currency_code(currency):
+        print(f"  [Warehouse] {ticker}: {source} skipped (currency mismatch {currency} vs {reported})")
+        stats["source"] = "no data"
+        return stats
+    currency = normalize_currency_code(reported)
+    ext_data = merge_with_yfinance({}, ext_data)
     stats["source"] = source
 
     if dry_run:
@@ -144,7 +155,7 @@ def bootstrap_ticker(
             statement_type=stmt_type,
             statement_json=json_data,
             currency=currency,
-            source=source,
+            source=HISTORY_SOURCE,
         )
         total_saved += saved
 

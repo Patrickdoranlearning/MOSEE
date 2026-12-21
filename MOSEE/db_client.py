@@ -22,6 +22,8 @@ except ImportError:
 
 import numpy as np
 
+from MOSEE.financial_history import HISTORY_SOURCE, history_from_rows, statement_rows
+
 
 def convert_numpy_types(value):
     """Convert numpy types to Python native types for database storage."""
@@ -1110,75 +1112,43 @@ class MOSEEDatabaseClient:
         statement_type: str,
         statement_json: Dict[str, Any],
         currency: str = 'USD',
-        source: str = 'yfinance',
+        source: str = HISTORY_SOURCE,
     ) -> int:
-        """
-        Decompose a financial statement into per-year rows and save to warehouse.
-
-        Append-only: historical years use ON CONFLICT DO NOTHING.
-        The most recent fiscal year may be updated (data revisions).
-
-        Args:
-            ticker: Stock ticker
-            statement_type: 'income_statement', 'balance_sheet', or 'cash_flow'
-            statement_json: Output of dataframe_to_json() with 'line_items' and 'years'
-            currency: Original reporting currency
-            source: Data source identifier
-
-        Returns:
-            Number of new rows inserted
-        """
-        line_items = statement_json.get('line_items', {})
-        years = statement_json.get('years', [])
-
-        if not line_items or not years:
+        """Upgrade legacy rows once. Only the current corrected year can be revised."""
+        rows = list(statement_rows(statement_json, currency, source))
+        if not rows:
             return 0
-
+        latest = max(row['fiscal_year'] for row in rows)
         conn = self._get_conn()
         cur = conn.cursor()
         inserted = 0
-
-        latest_year = max(int(y) for y in years)
-
         try:
-            for year_str in years:
-                year_int = int(year_str)
-
-                # Build single-year data dict
-                year_data = {}
-                for field_name, year_values in line_items.items():
-                    val = year_values.get(year_str)
-                    if val is not None:
-                        year_data[field_name] = val
-
-                if not year_data:
-                    continue
-
-                if year_int == latest_year:
-                    # Latest year: may be updated (restated quarterly data)
-                    cur.execute("""
-                        INSERT INTO mosee_financial_history
-                            (ticker, statement_type, fiscal_year, data, currency, source)
-                        VALUES (%s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (ticker, statement_type, fiscal_year) DO UPDATE SET
-                            data = EXCLUDED.data,
-                            source = EXCLUDED.source,
-                            fetched_at = now()
-                        WHERE mosee_financial_history.fetched_at < now() - INTERVAL '1 day'
-                    """, (ticker, statement_type, year_int,
-                          Json(clean_dict_for_json(year_data)), currency, source))
-                else:
-                    # Historical year: never overwrite
-                    cur.execute("""
-                        INSERT INTO mosee_financial_history
-                            (ticker, statement_type, fiscal_year, data, currency, source)
-                        VALUES (%s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (ticker, statement_type, fiscal_year) DO NOTHING
-                    """, (ticker, statement_type, year_int,
-                          Json(clean_dict_for_json(year_data)), currency, source))
-
-                if cur.rowcount > 0:
-                    inserted += 1
+            for row in rows:
+                cur.execute("""
+                    INSERT INTO mosee_financial_history AS stored
+                        (ticker, statement_type, fiscal_year, data, currency, source)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (ticker, statement_type, fiscal_year) DO UPDATE SET
+                        data = EXCLUDED.data,
+                        currency = EXCLUDED.currency,
+                        source = EXCLUDED.source,
+                        fetched_at = now()
+                    WHERE EXCLUDED.source = %s AND (
+                        stored.source IS DISTINCT FROM EXCLUDED.source
+                        OR (stored.fiscal_year = %s
+                            AND stored.fetched_at < now() - INTERVAL '1 day'
+                            AND NOT EXISTS (
+                                SELECT 1 FROM mosee_financial_history newer
+                                WHERE newer.ticker = stored.ticker
+                                  AND newer.statement_type = stored.statement_type
+                                  AND newer.source = stored.source
+                                  AND newer.fiscal_year > stored.fiscal_year
+                            ))
+                    )
+                """, (ticker, statement_type, row['fiscal_year'],
+                      Json(clean_dict_for_json(row['data'])), currency, source,
+                      HISTORY_SOURCE, latest))
+                inserted += cur.rowcount
 
             conn.commit()
             cur.close()
@@ -1193,17 +1163,9 @@ class MOSEEDatabaseClient:
             return 0
 
     def get_financial_history(
-        self,
-        ticker: str,
-        statement_type: str,
+        self, ticker: str, statement_type: str, reporting_currency: str,
     ) -> Optional[Dict[str, Any]]:
-        """
-        Retrieve accumulated financial history in dataframe_to_json() format.
-
-        Returns:
-            {"line_items": {"Net Income": {"2015": val, ...}}, "years": [...]}
-            or None if no data.
-        """
+        """Return verified statement years and counts of excluded warehouse rows."""
         try:
             conn = self._get_conn()
             cur = conn.cursor()
@@ -1216,26 +1178,7 @@ class MOSEEDatabaseClient:
             rows = cur.fetchall()
             cur.close()
 
-            if not rows:
-                return None
-
-            all_years = []
-            line_items = {}
-
-            for row in rows:
-                year_str = str(row['fiscal_year'])
-                all_years.append(year_str)
-                year_data = row['data'] if isinstance(row['data'], dict) else {}
-
-                for field_name, value in year_data.items():
-                    if field_name not in line_items:
-                        line_items[field_name] = {}
-                    line_items[field_name][year_str] = value
-
-            return {
-                "line_items": line_items,
-                "years": sorted(all_years),
-            }
+            return history_from_rows(rows, reporting_currency)
 
         except Exception as e:
             print(f"Error fetching financial history for {ticker}/{statement_type}: {e}")

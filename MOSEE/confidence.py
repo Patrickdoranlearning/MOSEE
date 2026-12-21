@@ -306,7 +306,8 @@ def calculate_confidence(
     data_weight: float = 0.5,
     consistency_weight: float = 0.5,
     income_statement_df: Optional[pd.DataFrame] = None,
-    missing_critical_rows: Optional[list] = None
+    missing_critical_rows: Optional[list] = None,
+    dropped_methods: Optional[Dict[str, list]] = None,
 ) -> ConfidenceScore:
     """
     Calculate combined confidence score.
@@ -336,6 +337,13 @@ def calculate_confidence(
         dcf_value, pad_value, book_value, market_cap
     )
     
+    if dropped_methods:
+        # Without the missing valuation we cannot bound its disagreement.
+        # Keep the penalised data contribution and award no agreement points.
+        consistency_details['observed_score'] = round(consistency_score, 1)
+        consistency_details['reason'] = 'Agreement credit withheld for missing valuation inputs'
+        consistency_score = 0
+
     # Calculate combined score
     combined_score = (data_score * data_weight) + (consistency_score * consistency_weight)
     

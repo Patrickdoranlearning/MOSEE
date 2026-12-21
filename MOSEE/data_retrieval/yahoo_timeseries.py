@@ -269,19 +269,8 @@ def _build_dataframe(
 
     df = pd.DataFrame.from_dict(rows, orient="index", columns=datetime_cols)
 
-    # Deduplicate by fiscal year (keep latest date per year)
-    seen_years = {}
-    cols_to_keep = []
-    for col in reversed(df.columns):
-        year = col.year
-        if year not in seen_years:
-            seen_years[year] = col
-            cols_to_keep.append(col)
-    cols_to_keep.reverse()
-    if len(cols_to_keep) < len(df.columns):
-        df = df[cols_to_keep]
-
-    return df
+    from .sec_edgar import annual_columns
+    return annual_columns(df)
 
 
 def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:

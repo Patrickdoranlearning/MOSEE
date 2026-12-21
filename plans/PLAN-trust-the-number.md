@@ -125,3 +125,5 @@ Rejected:
 
 ## Added during the build
 - **1.0 (21 Dec 2026)**: the live capture showed Yahoo returning no revenue or EPS rows, and `merge_with_yfinance` blanking the newest years of any row it takes from EDGAR. US stocks lost their P/E and owner-earnings methods. Fixed first, inside Phase 1, replayed on its own. Own commit, own before-and-after table, baseline reset after it. quant-reviewer confirms EDGAR is still never shadowed.
+- **Quant gate, Phase 1, cycle 1 (21 Dec 2026)**: BLOCKED on the warehouse path and on splits after a 10-K. Fixed: only rows saved with `source = mosee-fiscal-join-v1` in the matching currency are used; old rows are ignored, and replaced when a stock is refreshed; current EPS is common earnings over current shares. The replay now runs with old, new and no stored history, and all three must match.
+- **The outlier swap stays until Phase 5.2 replaces it.** Astra's cycle 1 fix removed it without saying so (NELLY.ST P/E value 2.63 to 6.61). Restored and pinned in `tests/test_outlier_eps.py`.

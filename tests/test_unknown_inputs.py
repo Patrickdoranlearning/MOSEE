@@ -138,3 +138,46 @@ def test_no_methods_is_insufficient_and_each_loss_is_disclosed(inputs):
     assert intel['valuation']['individual_valuations'] == []
     assert result['all_metrics']['pad_projections'] == []
     assert 'Quality-Adjusted P/E' in result['all_metrics']['dropped_methods']
+
+
+def test_split_and_common_income_use_current_shares_throughout(inputs, monkeypatch):
+    from MOSEE.fundamental_analysis import indicators
+    # Filing EPS of $12 on ten old shares. A 10-for-1 split leaves 100 shares.
+    income = inputs['income_sheet_statements']
+    income.loc['Basic EPS'] = 12.
+    income.loc['Net Income'] = [100., 110., 130., 150.]
+    income.loc['Net Income Common Stockholders'] = [80., 90., 100., 120.]
+    monkeypatch.setattr(fd, 'get_shares_outstanding', lambda _: 100)
+    graham = indicators.calculate_graham_defensive_criteria
+    seen = {}
+
+    def record(**kwargs):
+        seen.update(kwargs)
+        return graham(**kwargs)
+
+    monkeypatch.setattr(indicators, 'calculate_graham_defensive_criteria', record)
+    metrics = analyze()['all_metrics']
+    assert metrics['eps'] == 1.2
+    assert seen['eps_current'] == 1.2
+    assert seen['net_income_history'].tolist() == [.8, .9, 1., 1.2]
+    income.iloc[-1, -1] = np.nan
+    assert analyze()['all_metrics']['eps'] is None
+    income.drop(index='Net Income Common Stockholders', inplace=True)
+    assert analyze()['all_metrics']['eps'] == 1.5
+
+
+def test_missing_method_loses_agreement_credit_and_caps_valuation(inputs):
+    from MOSEE.valuation_range import build_composite_valuation, ValueConfidence
+    baseline = analyze()
+    inputs['balance_sheet_statements'].drop(index='Total Liabilities', inplace=True)
+    row = analyze()
+    confidence = row['confidence']
+    assert confidence['metric_consistency_score'] == 0
+    assert confidence['score'] <= confidence['data_quality_score'] * .5
+    assert confidence['score'] < baseline['confidence']['score']
+    assert row['intelligence_report']['verdict'] == 'WATCHLIST'
+    args = dict(eps=1, book_value_per_share=10, roe=.1, free_cash_flow=100,
+                shares_outstanding=100, owner_earnings_per_share=1, earnings_growth=0)
+    assert build_composite_valuation('TEST', args, 100).composite_confidence == ValueConfidence.HIGH
+    args['dropped_methods'] = {'Magic Formula earnings yield': ['total_debt']}
+    assert build_composite_valuation('TEST', args, 100).composite_confidence == ValueConfidence.MEDIUM

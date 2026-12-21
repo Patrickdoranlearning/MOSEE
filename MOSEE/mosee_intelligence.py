@@ -900,6 +900,7 @@ def generate_mosee_intelligence(
         'free_cash_flow': metrics.get('free_cash_flow', 0),
         'owner_earnings_per_share': metrics.get('owner_earnings_per_share', 0),
         'shares_outstanding': metrics.get('shares_outstanding', 1),
+        'dropped_methods': metrics.get('dropped_methods'),
         'industry_pe': metrics.get('industry_pe', 15)
     }
 

@@ -166,3 +166,13 @@ def test_compare_every_leaf(tmp_path, capsys):
     assert 'extra | null | (missing)' in table
     assert 'B | error' in table and r'a\|b' in table
     assert 'same' not in table
+
+
+def test_warehouse_modes_and_process_order(folder, tmp_path):
+    expected = tmp_path / 'none.json'
+    ra.replay(folder, expected)
+    for mode, workers in [('old', 1), ('new', 3)]:
+        path = tmp_path / (mode + '.json')
+        ra.main(['replay', '--in', str(folder), '--out', str(path),
+                 '--warehouse', mode, '--workers', str(workers)])
+        assert path.read_bytes() == expected.read_bytes()

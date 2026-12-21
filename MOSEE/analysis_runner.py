@@ -19,6 +19,8 @@ from typing import Dict, Any, Optional
 
 import pandas as pd
 
+from MOSEE.financial_history import HISTORY_SOURCE
+
 
 # Financial-sector industries this engine does NOT model (Phase 1.6). Bank and
 # insurer economics (net interest income, float, loan-loss reserves, reserve
@@ -77,12 +79,22 @@ def _derive_cap_size(market_cap_usd: float) -> str:
     return 'extra_small'
 
 
-def _current_eps(income, shares):
-    eps = income.get('eps_latest')
-    if pd.notna(eps):
-        return eps
-    latest = income.get('net_income_latest')
-    return latest / shares if pd.notna(latest) and shares > 0 else None
+def _current_eps(income, shares, earnings_pattern=None):
+    """
+    Common earnings over CURRENT shares, so a split after the filing cannot distort it.
+
+    One freak year must not set the value: when classify_earnings_pattern flags the
+    latest year as an outlier (e.g. EXOR 2024), its normalized earnings are used.
+    """
+    latest = income.get('common_income_latest', income.get('net_income_latest'))
+    if pd.isna(latest) or not shares > 0:
+        return None
+    pattern = earnings_pattern or {}
+    normalized = pattern.get('normalized_earnings') or 0
+    if pattern.get('latest_is_outlier') and normalized > 0:
+        print(f"    [Outlier] Normalizing EPS: ${latest / shares:.2f} -> ${normalized / shares:.2f}")
+        return normalized / shares
+    return latest / shares
 
 
 def run_single_analysis(
@@ -111,6 +123,7 @@ def run_single_analysis(
     """
     ticker_info = ticker_info or {}
 
+    from MOSEE.data_retrieval.sec_edgar import _fiscal_end
     from MOSEE.data_retrieval.fundamental_data import (
         fundamental_downloads, net_income_expected,
         balance_sheet_data_dic, dividends_expected_dic, stock_buybacks_expected,
@@ -211,21 +224,27 @@ def run_single_analysis(
 
         # ========== SAVE TO FINANCIAL HISTORY WAREHOUSE ==========
         # Stored in original reporting currency (before USD conversion).
-        # Append-only: historical years never overwritten, builds up over time.
-        reporting_currency = get_reporting_currency(ticker)
+        # Replace legacy rows once, then preserve corrected history.
+        reporting_currency = fundamentals.get('reporting_currency') or get_reporting_currency(ticker)
         if db_client is not None:
             wh_saved = 0
             wh_saved += db_client.save_financial_history(
                 ticker, 'income_statement', raw_income_statement,
-                currency=reporting_currency, source=data_source)
+                currency=reporting_currency, source=HISTORY_SOURCE)
             wh_saved += db_client.save_financial_history(
                 ticker, 'balance_sheet', raw_balance_sheet,
-                currency=reporting_currency, source=data_source)
+                currency=reporting_currency, source=HISTORY_SOURCE)
             wh_saved += db_client.save_financial_history(
                 ticker, 'cash_flow', raw_cash_flow,
-                currency=reporting_currency, source=data_source)
+                currency=reporting_currency, source=HISTORY_SOURCE)
             if wh_saved > 0:
                 print(f"    [Warehouse] Saved {wh_saved} new year-records")
+
+        # The snapshot retains actual period ends for future joins. All
+        # metric histories use the same fiscal years as the warehouse keys.
+        cash_flow = cash_flow.rename(columns=_fiscal_end)
+        balance_sheet = balance_sheet.rename(columns=_fiscal_end)
+        income_statement = income_statement.rename(columns=_fiscal_end)
 
         # ========== CURRENCY CONVERSION ==========
         # Get reporting currency and convert all financial data to USD
@@ -341,20 +360,8 @@ def run_single_analysis(
             return value / shares_outstanding if value is not None and shares_outstanding > 0 else None
 
         book_value_per_share = per_share(book_valuation)
-        eps = _current_eps(income_dic, shares_outstanding)
-
-        # Normalize EPS when latest year is an outlier (e.g. EXOR 2024 spike).
-        # The outlier detection in classify_earnings_pattern() already flags this,
-        # but the raw eps_latest was still flowing into PAD valuation unchanged.
-        # Use median-based normalized earnings for cyclical/outlier companies.
-        earnings_cls_data = net_income_dic.get('earnings_classification', {})
-        if income_known and eps is not None and earnings_cls_data.get('latest_is_outlier') and shares_outstanding > 0:
-            normalized_ni = earnings_cls_data.get('normalized_earnings', 0)
-            if normalized_ni > 0:
-                normalized_eps = normalized_ni / shares_outstanding
-                print(f"    [Outlier] Normalizing EPS: ${eps:.2f} -> ${normalized_eps:.2f} "
-                      f"(latest {earnings_cls_data.get('latest_ratio', '?'):.1f}x prior median)")
-                eps = normalized_eps
+        eps = _current_eps(income_dic, shares_outstanding,
+                           net_income_dic.get('earnings_classification') if income_known else None)
 
         # Earnings/Equity
         earnings_equity = get_earnings_equity(net_income_dic, stock_cap) if income_known else None
@@ -378,22 +385,13 @@ def run_single_analysis(
         if 'dividends_df' in dividends_dic and isinstance(dividends_dic['dividends_df'], pd.Series):
             dividends_series = dividends_dic['dividends_df']
 
-        # Graham criterion 5 (10yr earnings growth) compares historical earnings
-        # against per-share eps_current. Pass a PER-SHARE net income series so the
-        # iloc[-10] lookup inside the criterion is also per-share — otherwise TOTAL
-        # net income is compared to per-share EPS and the test always fails for
-        # long-history stocks. Caveat: uses the CURRENT share count for old years.
-        # (Sign-invariant criterion 3 is unaffected by the constant division.)
-        if isinstance(net_income_series, pd.Series) and len(net_income_series) > 0 and shares_outstanding > 0:
-            net_income_per_share_series = net_income_series / shares_outstanding
-        else:
-            net_income_per_share_series = net_income_series
-
-        # Use actual historical EPS if available, otherwise mark as unavailable
-        if isinstance(net_income_series, pd.Series) and len(net_income_series) >= 3 and shares_outstanding > 0:
-            eps_10yr_ago = float(net_income_series.iloc[0]) / shares_outstanding
-        else:
-            eps_10yr_ago = 0  # Unknown — Graham criterion will fail honestly
+        # Graham stability and growth use one share basis throughout.
+        # Neither the 10-K EPS series nor historic share counts are comparable
+        # across splits. Preserve gaps instead of splicing different numerators.
+        common = income_dic['common_income']
+        net_income_per_share_series = common / shares_outstanding if shares_outstanding > 0 else pd.Series(dtype=float)
+        eps_10yr_ago = (float(net_income_per_share_series.iloc[0])
+                        if len(net_income_per_share_series) >= 3 else 0)
 
         graham_criteria = calculate_graham_defensive_criteria(
             revenue=revenue,
@@ -470,7 +468,8 @@ def run_single_analysis(
         if not income_known:
             dropped_methods['Income DCF and PAD'] = ['net_income']
         if eps is None:
-            dropped_methods['Quality-Adjusted P/E'] = ['eps', 'net_income']
+            dropped_methods['Quality-Adjusted P/E'] = [
+                'common_income' if 'common_income' in missing_critical_rows else 'net_income']
 
         # Lynch Metrics
         # Keep earnings_growth as-is (0 stays 0). Imputing a phantom 5% growth
@@ -564,7 +563,7 @@ def run_single_analysis(
             pad_value=pad_value,
             book_value=book_valuation,
             income_statement_df=income_statement,
-            missing_critical_rows=missing_critical_rows
+            missing_critical_rows=missing_critical_rows, dropped_methods=dropped_methods
         )
 
         # ========== FISHER SCUTTLEBUTT (competitive advantage) ==========

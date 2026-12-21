@@ -764,8 +764,11 @@ def build_composite_valuation(
             r.base = min(r.base, max_reasonable_value)
             r.optimistic = min(r.optimistic, max_reasonable_value * 1.3)
 
-    return CompositeValuationRange(
+    valuation = CompositeValuationRange(
         ticker=ticker,
         individual_ranges=ranges,
         quality_score=quality_score
     )
+    if metrics.get('dropped_methods') and valuation.composite_confidence == ValueConfidence.HIGH:
+        valuation.composite_confidence = ValueConfidence.MEDIUM
+    return valuation

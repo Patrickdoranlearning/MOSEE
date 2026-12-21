@@ -20,7 +20,7 @@ def test_overlap_preserves_yahoo_cells_and_fills_missing_rows():
     assert merged.loc['Net Income'].tolist() == [0, 18]
     income = fd.income_statement_data_dic(merged)
     assert income['revenue_latest'] == 120
-    assert _current_eps(income, 10) == 8.98
+    assert _current_eps(income, 10) == 1.8
 
 
 def test_new_year_week_is_not_an_extra_fiscal_year():
@@ -37,7 +37,7 @@ def test_eps_and_revenue_fallback_only_for_blank_cells():
     income = fd.income_statement_data_dic(frame)
     assert income['revenue'].tolist() == [0, 120]
     assert _current_eps(income, 5) == 4
-    assert _current_eps({'eps_latest': 0, 'net_income_latest': 20}, 5) == 0
+    assert _current_eps({'eps_latest': 0, 'net_income_latest': 20}, 5) == 4
 
 
 @pytest.mark.parametrize('currency,expected', [('EUR', 4), ('USD', 5), (None, 5)])
@@ -52,7 +52,7 @@ def test_same_depth_chain_and_currency_guard(monkeypatch, currency, expected):
                         lambda _: dict(source('FMP', 4), reported_currency=currency))
     monkeypatch.setattr(fd, 'get_reporting_currency', lambda _: 'EUR')
     db = SimpleNamespace(get_financial_history=lambda *_: {
-        'years': ['2025'], 'line_items': {'Stored': {'2025': 5}}})
+        'years': ['2025'], 'period_ends': {'2025': '2025-09-30'}, 'line_items': {'Stored': {'2025': 5}}})
     frame = fd.fundamental_downloads('TEST', db_client=db)['income_sheet_statements']
     assert frame.shape == (5 if currency == 'EUR' else 4, 1)
     assert frame.loc[['Yahoo', 'Timeseries', 'SEC', 'Stored']].iloc[:, 0].tolist() == [1, 2, 3, 5]

@@ -7,6 +7,8 @@ never request objects. yfinance exposes frames and info, not wire payloads.
 Run in a dedicated process because patches, caches and stdout are process-wide.
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 import csv
 import io
 import json
@@ -34,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from MOSEE import analysis_runner as runner
 from MOSEE.constants import price_history_start_date
+from MOSEE.financial_history import HISTORY_SOURCE, history_from_rows, statement_rows
 from MOSEE.data_retrieval import (
     fmp_client as fmp, fundamental_data as fundamentals, market_data as market,
     rate_limiter as limiter, sec_edgar as sec, yahoo_timeseries as yahoo,
@@ -312,7 +315,7 @@ def _sources(record, shared, block=None):
         yield
 
 
-def _run(record):
+def _run(record, warehouse=None):
     captured = datetime.fromisoformat(record['captured_at'])
 
     class Frozen(datetime):
@@ -329,7 +332,7 @@ def _run(record):
     with patch.object(runner, 'datetime', Frozen), patch.object(yahoo, 'datetime', Frozen), \
             patch.object(traceback, 'print_exc', swallowed), redirect_stdout(output), redirect_stderr(io.StringIO()):
         try:
-            result = runner.run_single_analysis(**record['args'], db_client=None)
+            result = runner.run_single_analysis(**record['args'], db_client=warehouse)
         except Exception as exc:
             return None, _error(exc)
     if result is not None:
@@ -416,25 +419,97 @@ def _report(result):
     )
 
 
-def replay(folder, out):
-    manifest = _read(folder / 'manifest.json')
-    shared = _read(folder / 'shared.json')
-    failures = {item['ticker']: item['reason'] for item in manifest['failures']}
-    rows = {}
-    for symbol, filename in manifest['tickers'].items():
-        if filename is None:
-            rows[symbol] = dict(error=failures[symbol])
-            continue
-        try:
-            with offline() as block:
-                record = _read(folder / filename)
+class MemoryWarehouse:
+    """One ticker per replay. No database sockets, credentials or side effects."""
+
+    def __init__(self):
+        self.rows = {}
+
+    def seed_old(self, record):
+        # The freeze recorded the actual pre-fix joined frames, including blank
+        # cells and bogus debt. The old writer used calendar years, even for FLO.
+        observed = record['observed']
+        if not observed.get('get_reporting_currency'):
+            return
+        currency = observed['get_reporting_currency'][-1].get('value')
+        frames = observed['fundamental_downloads'][0].get('value', {})
+        for kind, key in [('income_statement', 'income_sheet_statements'),
+                          ('balance_sheet', 'balance_sheet_statements'),
+                          ('cash_flow', 'cash_flow_statements')]:
+            if key not in frames:
+                continue
+            for date, col in frames[key].items():
+                data = col.dropna().to_dict()
+                if data:
+                    self.rows[kind, date.year] = dict(fiscal_year=date.year, currency=currency,
+                                                      source='yfinance', data=data)
+
+    def get_financial_history(self, ticker, kind, currency):
+        rows = [r for (stmt, _), r in self.rows.items() if stmt == kind]
+        return history_from_rows(rows, currency)
+
+    def save_financial_history(self, ticker, kind, statement, currency, source):
+        saved = 0
+        for row in statement_rows(statement, currency, source):
+            key = kind, row['fiscal_year']
+            if self.rows.get(key, {}).get('source') != HISTORY_SOURCE:
+                self.rows[key] = row
+                saved += 1
+        return saved
+
+    def save_price_history(self, *args):
+        return True
+
+    def get_qc_assessment(self, ticker):
+        return None
+
+
+@lru_cache(maxsize=1)
+def _directory(path, mtime):
+    return _read(path)
+
+
+def _replay_one(job):
+    folder, filename, mode, failure = job
+    if filename is None:
+        return dict(error=failure)
+    try:
+        with offline() as block:
+            path = folder / 'shared.json'
+            shared = _directory(path, path.stat().st_mtime_ns)
+            record = _read(folder / filename)
+            db = None if mode == 'none' else MemoryWarehouse()
+            if mode == 'old':
+                db.seed_old(record)
+            if mode == 'new':
+                # Populate via the real runner's save calls. Re-read all raw
+                # inputs because individual recordings are consumed in order.
                 with _sources(record, shared, block):
-                    result, error = _run(record)
-                rows[symbol] = dict(error=error) if error else _report(result)
-        except OfflineError:
-            raise
-        except Exception as exc:
-            rows[symbol] = dict(error=_error(exc))
+                    _, error = _run(record, db)
+                if error:
+                    return dict(error=error)
+                record = _read(folder / filename)
+            with _sources(record, shared, block):
+                result, error = _run(record, db)
+            return dict(error=error) if error else _report(result)
+    except OfflineError:
+        raise
+    except Exception as exc:
+        return dict(error=_error(exc))
+
+
+def replay(folder, out, warehouse='none', workers=1):
+    manifest = _read(folder / 'manifest.json')
+    failures = {item['ticker']: item['reason'] for item in manifest['failures']}
+    tickers = manifest['tickers']
+    jobs = [(folder, f, warehouse, failures.get(t)) for t, f in tickers.items()]
+    if workers == 1:
+        rows = dict(zip(tickers, map(_replay_one, jobs)))
+    else:
+        # Source patches are process-global. Ordered map preserves the manifest
+        # order even when large companyfacts files finish last.
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            rows = dict(zip(tickers, pool.map(_replay_one, jobs)))
     _write(out, rows)
     return rows
 
@@ -483,6 +558,8 @@ def main(argv=None):
     frozen.set_defaults(action=replay)
     frozen.add_argument('--in', dest='folder', type=Path, required=True)
     frozen.add_argument('--out', type=Path, required=True)
+    frozen.add_argument('--warehouse', choices=['none', 'old', 'new'], default='none')
+    frozen.add_argument('--workers', type=int, choices=[1, 2, 3, 4], default=1)
     diff = commands.add_parser('compare')
     diff.set_defaults(action=compare)
     diff.add_argument('a', type=Path)

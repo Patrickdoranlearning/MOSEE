@@ -13,7 +13,7 @@ from MOSEE.data_retrieval.rate_limiter import (
 )
 from MOSEE.data_retrieval.sec_edgar import (
     get_extended_financials as edgar_get_extended_financials,
-    merge_with_yfinance,
+    merge_with_yfinance, annual_columns, _fiscal_end,
 )
 from MOSEE.data_retrieval.fmp_client import (
     get_extended_financials as fmp_get_extended_financials,
@@ -176,13 +176,11 @@ def dataframe_to_json(df: pd.DataFrame) -> dict:
     if df is None or df.empty:
         return {"line_items": {}, "years": []}
 
-    # Convert column dates to year strings, sorted chronologically
-    years = []
-    for col in df.columns:
-        if hasattr(col, 'year'):
-            years.append(str(col.year))
-        else:
-            years.append(str(col))
+    if not hasattr(df.columns[0], 'year'):
+        df = df.rename(columns=lambda y: pd.Timestamp(f'{y}-12-31'))
+    df = annual_columns(df)
+    years = [str(_fiscal_end(d).year) for d in df.columns]
+    ends = {y: d.date().isoformat() for y, d in zip(years, df.columns)}
 
     line_items = {}
     for row_name in df.index:
@@ -199,7 +197,7 @@ def dataframe_to_json(df: pd.DataFrame) -> dict:
                 row_data[year] = val
         line_items[str(row_name)] = row_data
 
-    return {"line_items": line_items, "years": sorted(set(years))}
+    return {"line_items": line_items, "years": years, "period_ends": ends}
 
 
 def json_to_dataframe(history_json: dict) -> pd.DataFrame:
@@ -220,7 +218,8 @@ def json_to_dataframe(history_json: dict) -> pd.DataFrame:
         return pd.DataFrame()
 
     # Build DataFrame: index=field_names, columns=Timestamps
-    datetime_cols = [pd.Timestamp(f"{y}-12-31") for y in years]
+    ends = history_json.get("period_ends", {})
+    datetime_cols = [pd.Timestamp(ends.get(y, f"{y}-12-31")) for y in years]
     rows = {}
     for field_name, year_values in line_items.items():
         row = []
@@ -234,208 +233,74 @@ def json_to_dataframe(history_json: dict) -> pd.DataFrame:
 
 
 def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None):
-    """
-    This function will download fundamental data using yfinance and extends
-    it with historical data from the local warehouse and external APIs.
+    """Fresh statements take precedence. Warehouse depth never gates live sources."""
+    from collections import Counter
 
-    Data source priority:
-    1. Local warehouse (mosee_financial_history) — own accumulated data
-    2. yfinance (always fetched for latest year)
-    3. Yahoo Timeseries API (bypasses yfinance 4yr limit)
-    4. SEC EDGAR (US companies, free, no key)
-    5. FMP (global, free tier, needs API key)
+    keys = {'financials': 'income_statement', 'balance_sheet': 'balance_sheet',
+            'cashflow': 'cash_flow'}
+    frames = merge_with_yfinance(get_financial_statements(ticker_temp), {})
+    sources = ['yfinance']
+    currency = None
 
-    Args:
-    - ticker_temp: the ticker of the security we are investigating
-    - use_extended_history: if True, fetch additional history beyond yfinance
-    - db_client: MOSEEDatabaseClient instance for warehouse access (optional)
+    def depth():
+        return max(len(frame.columns) for frame in frames.values())
 
-    Returns:
-    - fundamentals dictionary: of all fundamental data
-    """
+    def backfill(extra, name):
+        nonlocal frames
+        if not extra:
+            return
+        joined = merge_with_yfinance(frames, extra)
+        if any(not joined[k].equals(frames[k]) for k in keys):
+            sources.append(name)
+        frames = joined
 
-    fundamentals = {}
-
-    # ---- STEP 0: Check local warehouse first ----
-    warehouse_years = 0
-    if db_client is not None:
-        try:
-            stmt_map = {
-                'income_statement': 'income_sheet_statements',
-                'balance_sheet': 'balance_sheet_statements',
-                'cash_flow': 'cash_flow_statements',
-            }
-            warehouse_dfs = {}
-            for stmt_type, fund_key in stmt_map.items():
-                history = db_client.get_financial_history(ticker_temp, stmt_type)
-                if history and history.get('years'):
-                    warehouse_dfs[fund_key] = json_to_dataframe(history)
-                    warehouse_years = max(warehouse_years, len(history['years']))
-
-            if warehouse_years > 0:
-                print(f"  [Warehouse] {ticker_temp}: {warehouse_years} years in local history")
-        except Exception as e:
-            print(f"  [Warehouse] Error reading history for {ticker_temp}: {e}")
-            warehouse_dfs = {}
-
-    # ---- STEP 1: Always fetch fresh from yfinance (latest year) ----
-    # Use rate-limited function to get all financial statements from yfinance
-    statements = get_financial_statements(ticker_temp)
-
-    balance_sheet_statements = statements.get('balance_sheet', pd.DataFrame())
-    cash_flow_statements = statements.get('cashflow', pd.DataFrame())
-    income_sheet_statements = statements.get('financials', pd.DataFrame())
-
-    # Sort columns chronologically (oldest to newest)
-    if not balance_sheet_statements.empty:
-        balance_sheet_statements = balance_sheet_statements.sort_index(axis=1)
-    if not cash_flow_statements.empty:
-        cash_flow_statements = cash_flow_statements.sort_index(axis=1)
-    if not income_sheet_statements.empty:
-        income_sheet_statements = income_sheet_statements.sort_index(axis=1)
-
-    yf_years = max(
-        len(balance_sheet_statements.columns) if not balance_sheet_statements.empty else 0,
-        len(cash_flow_statements.columns) if not cash_flow_statements.empty else 0,
-        len(income_sheet_statements.columns) if not income_sheet_statements.empty else 0,
-    )
-
-    # ---- STEP 2: Merge warehouse history with fresh yfinance data ----
-    # Warehouse provides older years; yfinance provides latest (freshest).
-    if warehouse_years and db_client is not None:
-        warehouse_ext = {
-            'financials': warehouse_dfs.get('income_sheet_statements', pd.DataFrame()),
-            'balance_sheet': warehouse_dfs.get('balance_sheet_statements', pd.DataFrame()),
-            'cashflow': warehouse_dfs.get('cash_flow_statements', pd.DataFrame()),
-        }
-        yf_data = {
-            'financials': income_sheet_statements,
-            'balance_sheet': balance_sheet_statements,
-            'cashflow': cash_flow_statements,
-        }
-        merged = merge_with_yfinance(yf_data, warehouse_ext)
-        income_sheet_statements = merged.get('financials', income_sheet_statements)
-        balance_sheet_statements = merged.get('balance_sheet', balance_sheet_statements)
-        cash_flow_statements = merged.get('cashflow', cash_flow_statements)
-
-        merged_count = max(
-            len(income_sheet_statements.columns) if not income_sheet_statements.empty else 0,
-            len(balance_sheet_statements.columns) if not balance_sheet_statements.empty else 0,
-            len(cash_flow_statements.columns) if not cash_flow_statements.empty else 0,
-        )
-        print(f"  [Warehouse] {ticker_temp}: {yf_years} yfinance + {warehouse_years} warehouse = {merged_count} years")
-
-    # ---- STEP 3: Depth-driven source chain ----
-    # Goal: reach IDEAL_DEPTH years of history. Earlier code stopped at the
-    # first source that added ANY data (one extra Yahoo Timeseries year set
-    # extended_source and skipped EDGAR's 15-20 free US years). We instead keep
-    # trying remaining sources as long as depth is still below target —
-    # REGARDLESS of whether an earlier source contributed. Each source
-    # back-fills older years via merge_with_yfinance (yfinance preferred on
-    # overlap — that semantic is unchanged).
-    #
-    # Source order (cheapest/broadest first):
-    #   1) Yahoo Timeseries (all stocks — bypasses yfinance 4yr cap)
-    #   2) SEC EDGAR (US only, free, no key, ~20yr, most fields)
-    #   3) FMP (global, free tier needs API key)
-    IDEAL_DEPTH = 10
-    contributing_sources = []  # ordered list of sources that actually added years
-
-    def _depth() -> int:
-        return max(
-            len(income_sheet_statements.columns) if not income_sheet_statements.empty else 0,
-            len(balance_sheet_statements.columns) if not balance_sheet_statements.empty else 0,
-            len(cash_flow_statements.columns) if not cash_flow_statements.empty else 0,
-        )
-
-    def _try_merge(ext_data, source_name) -> bool:
-        """Accept same-depth fills too. The next source still depends on depth."""
-        nonlocal income_sheet_statements, balance_sheet_statements, cash_flow_statements
-        if ext_data is None:
-            return False
-        before = _depth()
-        yf_data = {
-            'financials': income_sheet_statements,
-            'balance_sheet': balance_sheet_statements,
-            'cashflow': cash_flow_statements,
-        }
-        merged = merge_with_yfinance(yf_data, ext_data)
-        merged_income = merged.get('financials', income_sheet_statements)
-        merged_balance = merged.get('balance_sheet', balance_sheet_statements)
-        merged_cashflow = merged.get('cashflow', cash_flow_statements)
-        after = max(
-            len(merged_income.columns) if merged_income is not None and not merged_income.empty else 0,
-            len(merged_balance.columns) if merged_balance is not None and not merged_balance.empty else 0,
-            len(merged_cashflow.columns) if merged_cashflow is not None and not merged_cashflow.empty else 0,
-        )
-        changed = after > before or any(not merged[k].equals(v) for k, v in yf_data.items())
-        if changed:
-            income_sheet_statements = merged_income
-            balance_sheet_statements = merged_balance
-            cash_flow_statements = merged_cashflow
-            contributing_sources.append(source_name)
-        return changed
-
-    def _fmp_currency_ok(ext_data) -> bool:
-        """Gate the FMP merge on a verified currency match.
-
-        FMP can report international tickers in a different currency than the
-        ticker's own reporting currency. Stitching mismatched-currency years
-        onto the base series distorts growth math, so we only merge when FMP's
-        reported currency matches (after minor-unit normalisation). If FMP
-        returns no currency metadata at all, we refuse to stitch unverifiable
-        units. Both refusals log a single explanatory line.
-        """
-        if ext_data is None:
-            return False
-        fmp_currency = ext_data.get("reported_currency") if isinstance(ext_data, dict) else None
-        base_currency = get_reporting_currency(ticker_temp)
-        if not fmp_currency:
-            print(f"  [History] {ticker_temp}: FMP skipped (currency mismatch {base_currency} vs unknown)")
-            return False
-        if normalize_currency_code(fmp_currency) != normalize_currency_code(base_currency):
-            print(f"  [History] {ticker_temp}: FMP skipped (currency mismatch {base_currency} vs {fmp_currency})")
-            return False
-        return True
-
-    if use_extended_history and _depth() < IDEAL_DEPTH:
-        # Each source is gated only on remaining depth need, not on whether a
-        # prior source succeeded. (ticker -> CIK resolution inside EDGAR
-        # correctly returns None for non-US tickers, so .L/.T fall through.)
-        source_fetchers = [
-            ("Yahoo Timeseries", yahoo_ts_get_extended_financials),
-            ("SEC EDGAR", edgar_get_extended_financials),
-            ("FMP", fmp_get_extended_financials),
-        ]
-        for source_name, fetcher in source_fetchers:
-            if _depth() >= IDEAL_DEPTH:
-                break
+    if use_extended_history:
+        for name, fetch in [('Yahoo Timeseries', yahoo_ts_get_extended_financials),
+                            ('SEC EDGAR', edgar_get_extended_financials),
+                            ('FMP', fmp_get_extended_financials)]:
+            # SEC resolves CIK internally and skips non-US names. Always give
+            # companyfacts a chance to fill recent holes, even at full depth.
+            if name != 'SEC EDGAR' and depth() >= 10:
+                continue
             try:
-                ext_data = fetcher(ticker_temp)
-                # FMP can stitch non-US years in a foreign currency; only merge
-                # when its reported currency is verified to match the base series.
-                if source_name == "FMP" and not _fmp_currency_ok(ext_data):
-                    continue
-                _try_merge(ext_data, source_name)
-            except Exception as e:
-                print(f"  [Extended History] {source_name} failed for {ticker_temp}: {e}")
+                extra = fetch(ticker_temp)
+                if name == 'FMP' and extra:
+                    currency = get_reporting_currency(ticker_temp)
+                    reported = extra.get('reported_currency')
+                    if not reported or normalize_currency_code(reported) != normalize_currency_code(currency):
+                        print(f"  [History] {ticker_temp}: FMP skipped (currency mismatch {currency} vs {reported})")
+                        continue
+                backfill(extra, name)
+            except Exception as exc:
+                print(f"  [Extended History] {name} failed for {ticker_temp}: {exc}")
 
-    # ---- Honest per-ticker depth logging (one line, always) ----
-    final_depth = _depth()
-    if contributing_sources:
-        source_label = "+".join(contributing_sources)
-        print(f"  [History] {ticker_temp}: {final_depth} years (sources: yfinance+{source_label})")
-    elif final_depth > 0:
-        base_label = "warehouse+yfinance" if warehouse_years > yf_years else "yfinance"
-        print(f"  [History] {ticker_temp}: {final_depth} years (sources: {base_label})")
-    else:
-        print(f"  [History] {ticker_temp}: 0 years (sources: none)")
+    result = {}
+    if db_client is not None:
+        currency = currency or get_reporting_currency(ticker_temp)
+        result['reporting_currency'] = currency
+        ignored = Counter()
+        warehouse = {}
+        for key, statement in keys.items():
+            try:
+                history = db_client.get_financial_history(ticker_temp, statement, currency)
+                if history:
+                    ignored.update(history.get('ignored', {}))
+                    warehouse[key] = json_to_dataframe(history)
+            except Exception as exc:
+                print(f"  [Warehouse] {ticker_temp} {statement} unavailable: {exc}")
+        if sum(ignored.values()):
+            print(f"  [Warehouse] {ticker_temp}: ignored {sum(ignored.values())} rows "
+                  f"({ignored['old source']} old source, {ignored['currency mismatch']} currency mismatch)")
+        backfill(warehouse, 'warehouse')
 
-    fundamentals['balance_sheet_statements'] = balance_sheet_statements
-    fundamentals['cash_flow_statements'] = cash_flow_statements
-    fundamentals['income_sheet_statements'] = income_sheet_statements
-
-    return fundamentals
+    print(f"  [History] {ticker_temp}: {depth()} years (sources: {'+'.join(sources)})")
+    for key, output in [('financials', 'income_sheet_statements'),
+                        ('balance_sheet', 'balance_sheet_statements'),
+                        ('cashflow', 'cash_flow_statements')]:
+        # Keep actual close dates through serialization. Fiscal-year labels for
+        # downstream metrics are assigned by the runner after the snapshot.
+        result[output] = frames[key]
+    return result
 
 
 def _get_row_safe(df, possible_names, default=0):
@@ -683,11 +548,11 @@ def income_statement_data_dic(income_statement):
         'Income Tax Expense'
     ])
     
-    # EPS (Graham)
-    eps = _get_row_safe(income_statement, [
-        'Basic EPS',
-        'Diluted EPS'
-    ], default=None)
+    # Filing EPS may predate a split. Use dollar amounts on the current
+    # share basis. A blank current common-income cell remains unknown.
+    common = _get_row_safe(income_statement, ['Net Income Common Stockholders'], None)
+    if common is None:
+        common = net_income
 
     # Research & Development (Fisher - scuttlebutt)
     research_development = _get_row_safe(income_statement, [
@@ -743,7 +608,7 @@ def income_statement_data_dic(income_statement):
     income_data['net_income'] = net_income
     income_data['interest_expense'] = interest_expense
     income_data['tax_expense'] = tax_expense
-    income_data['eps'] = eps
+    income_data['common_income'] = common
     income_data['gross_margin'] = gross_margin
     income_data['operating_margin'] = operating_margin
     income_data['net_margin'] = net_margin
@@ -755,8 +620,10 @@ def income_statement_data_dic(income_statement):
     income_data['sga_ratio'] = sga_ratio
     
     # Get latest values for convenience
-    for field in ('revenue', 'ebit', 'net_income', 'interest_expense', 'eps'):
+    for field in ('revenue', 'ebit', 'net_income', 'interest_expense', 'common_income'):
         income_data[field + '_latest'] = latest_value(income_data[field])
+    if latest_value(common) is None and common is not net_income:
+        missing_critical_rows.append('common_income')
     income_data['missing_critical_rows'] = missing_critical_rows
 
     return income_data
