@@ -315,7 +315,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
             <h2 className="text-lg font-bold text-gray-900 mb-4">Margin of Safety</h2>
             <div className={`text-center p-4 rounded-lg ${stock.has_margin_of_safety ? 'bg-green-50' : 'bg-orange-50'}`}>
               <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
-              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.margin_of_safety == null ? 'Not valued' : stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS'}</div>
+              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS'}</div>
             </div>
             {stock.buy_below_price && (
               <div className="mt-4 text-center">

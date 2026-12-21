@@ -658,7 +658,12 @@ def cash_flow_data_dic(cash_flow_statement):
     for key, series in [('capex', capex), ('fcf', fcf), ('depreciation', depreciation)]:
         current = latest_value(series)
         result[key + '_latest'] = current
-        result[key + '_avg'] = series.mean() if current is not None else None
+        if key == 'fcf':
+            # The same window everywhere: some markets only ever supply about five years.
+            recent = series.tail(5).dropna() if series is not None else []
+            result['fcf_avg'] = float(recent.mean()) if len(recent) else None
+        else:
+            result[key + '_avg'] = series.mean() if current is not None else None
     return result
 
 

@@ -8,7 +8,7 @@ safety against the conservative end of the range.
 "It's better to be approximately right than precisely wrong." - Warren Buffett
 
 Key Concepts:
-1. Every valuation produces a range (conservative, base, optimistic)
+1. Cash burn withholds the conservative value and price targets
 2. Quality/predictability affects the WIDTH of the range
 3. Multiple valuation methods triangulate the range
 4. Margin of Safety is measured against the CONSERVATIVE end
@@ -61,6 +61,14 @@ class ValuationRange:
     assumptions: Dict[str, Any] = field(default_factory=dict)
     
     @property
+    def credible(self):
+        return self.confidence in (ValueConfidence.HIGH, ValueConfidence.MEDIUM)
+
+    @property
+    def averaged(self):
+        return self.assumptions.get('averaged_fcf', False)
+
+    @property
     def range_width(self) -> float:
         """Width of the range as percentage of base value."""
         if self.base == 0:
@@ -111,39 +119,45 @@ class ValuationRange:
 
 @dataclass
 class CompositeValuationRange:
-    """
-    Combines multiple valuation methods into a single range.
-    
-    Each method (DCF, PAD, Book Value, etc.) contributes to our understanding
-    of where value likely lies. We triangulate to get a more robust range.
-    """
+    """Weighted base and capped upside, with a separate cautious minimum."""
     ticker: str
     individual_ranges: List[ValuationRange]
     quality_score: float  # 0-100, affects range width
     
     # Computed composite range
-    composite_conservative: float = 0
-    composite_base: float = 0
-    composite_optimistic: float = 0
+    composite_conservative: Optional[float] = 0
+    composite_base: Optional[float] = 0
+    composite_optimistic: Optional[float] = 0
     composite_confidence: ValueConfidence = ValueConfidence.LOW
     
+    burns_cash: bool = False
+    book_excluded: bool = False
+    book_retention_reason: Optional[str] = None
+    ignored_methods: List[str] = field(default_factory=list, init=False)
+    earnings_reference: Optional[float] = field(default=None, init=False, repr=False)
+
+    @property
+    def method_count(self):
+        return sum(not r.averaged for r in self.individual_ranges)
+
+    @property
+    def averaged_fcf(self):
+        return any(r.averaged for r in self.individual_ranges)
+
     def __post_init__(self):
         """Calculate composite range from individual valuations."""
         if self.individual_ranges:
             self._calculate_composite()
         else:
             self.composite_confidence = ValueConfidence.SPECULATIVE
-    
+        if self.burns_cash:
+            self.earnings_reference = self.composite_conservative
+            self.composite_conservative = self.composite_base = self.composite_optimistic = None
+            if self.composite_confidence == ValueConfidence.HIGH:
+                self.composite_confidence = ValueConfidence.MEDIUM
+
     def _calculate_composite(self):
-        """
-        Triangulate multiple valuation methods into a composite range.
-        
-        Strategy:
-        - Conservative: Use the LOWEST conservative value (most pessimistic)
-        - Base: Use weighted average of base values
-        - Optimistic: Use average of optimistic values (not highest - avoid anchoring)
-        - Adjust width based on quality/predictability
-        """
+        """Use the lowest credible cautious value, bounded by the all-method mean."""
         valid_ranges = [r for r in self.individual_ranges
                        if r.conservative > 0 and r.base > 0]
 
@@ -160,33 +174,19 @@ class CompositeValuationRange:
 
         total_weight = sum(confidence_weights[r.confidence] for r in valid_ranges)
 
-        # All three legs use the SAME confidence weighting. Mixing a weighted
-        # base with an unweighted (np.mean) optimistic/conservative can invert
-        # the range — a high-confidence narrow method paired with a low-confidence
-        # wide one pulls the base up but leaves optimistic averaged down, yielding
-        # optimistic < base. Weighting all legs identically keeps them ordered.
-        if total_weight > 0:
-            self.composite_conservative = sum(
-                r.conservative * confidence_weights[r.confidence] for r in valid_ranges
-            ) / total_weight
-            self.composite_base = sum(
-                r.base * confidence_weights[r.confidence] for r in valid_ranges
-            ) / total_weight
-            self.composite_optimistic = sum(
-                r.optimistic * confidence_weights[r.confidence] for r in valid_ranges
-            ) / total_weight
-        else:
-            self.composite_conservative = 0
-            self.composite_base = 0
-            self.composite_optimistic = 0
+        def weighted(field):
+            return sum(getattr(r, field) * confidence_weights[r.confidence]
+                       for r in valid_ranges) / total_weight
 
-        # Adjust range based on quality score
-        # Higher quality = narrower range (more predictable)
+        credible = [r for r in valid_ranges if r.credible]
+        independent = sum(not r.averaged for r in credible)
+        candidates = credible if independent >= MIN_VALUATION_METHODS else valid_ranges
+        self.ignored_methods = [r.method for r in self.individual_ranges if r not in candidates]
+        self.composite_conservative = min(min(r.conservative for r in candidates), weighted('conservative'))
+        self.composite_base = weighted('base')
+        self.composite_optimistic = weighted('optimistic')
         self._adjust_for_quality()
 
-        # Final safety net: enforce conservative <= base <= optimistic.
-        # _adjust_for_quality can independently floor conservative and cap
-        # optimistic, so sort the three values to guarantee a valid ordering.
         self.composite_conservative, self.composite_base, self.composite_optimistic = sorted(
             [self.composite_conservative, self.composite_base, self.composite_optimistic]
         )
@@ -195,22 +195,7 @@ class CompositeValuationRange:
         self._calculate_confidence()
     
     def _adjust_for_quality(self):
-        """
-        Adjust range width based on business quality/predictability.
-        
-        High quality businesses (consistent ROE, stable margins, strong moat)
-        have more predictable futures, so the range should be narrower.
-        
-        Low quality businesses are harder to predict, so range should be wider.
-        """
-        if self.composite_base == 0:
-            return
-        
-        # Quality score 0-100
-        # High quality (80+) = narrow range (±15%)
-        # Medium quality (50-80) = moderate range (±25%)
-        # Low quality (<50) = wide range (±40%)
-        
+        """Cap the optimistic estimate without raising the cautious value."""
         if self.quality_score >= 80:
             uncertainty_factor = 0.15
         elif self.quality_score >= 60:
@@ -220,22 +205,13 @@ class CompositeValuationRange:
         else:
             uncertainty_factor = 0.50
         
-        # Set a floor so one wildly pessimistic method doesn't drag conservative too low,
-        # but use the LOWER of composite_conservative and the floor to preserve real margin of safety.
-        # The floor prevents obviously wrong values (e.g., one method returning near-zero).
-        floor_conservative = self.composite_base * (1 - uncertainty_factor)
-        # Only raise to floor if conservative is unreasonably low (< 50% of floor)
-        # This preserves genuine margin of safety from conservative valuation methods
-        if self.composite_conservative < floor_conservative * 0.5:
-            self.composite_conservative = floor_conservative
-        
         # Ensure optimistic doesn't exceed (1 + uncertainty) of base
         max_optimistic = self.composite_base * (1 + uncertainty_factor)
         self.composite_optimistic = min(self.composite_optimistic, max_optimistic)
     
     def _calculate_confidence(self):
         """Determine overall confidence level."""
-        if not self.individual_ranges:
+        if not self.method_count:
             self.composite_confidence = ValueConfidence.SPECULATIVE
             return
         
@@ -245,7 +221,7 @@ class CompositeValuationRange:
         # 3. Individual methods have high confidence
         
         # Check agreement between methods
-        bases = [r.base for r in self.individual_ranges if r.base > 0]
+        bases = [r.base for r in self.individual_ranges if r.base > 0 and not r.averaged]
         if len(bases) >= 2:
             cv = np.std(bases) / np.mean(bases) if np.mean(bases) > 0 else 1
         else:
@@ -267,17 +243,17 @@ class CompositeValuationRange:
         # decision must rest on data alone (data sufficiency != business quality) —
         # otherwise a high business-quality single-method ticker (e.g. book-only)
         # could be lifted off SPECULATIVE and escape INSUFFICIENT DATA.
-        if len(self.individual_ranges) >= MIN_VALUATION_METHODS:
+        if self.method_count >= MIN_VALUATION_METHODS:
             confidence_score += self.quality_score * 0.4
 
         # Number of methods bonus
-        confidence_score += min(20, len(self.individual_ranges) * 5)
+        confidence_score += min(20, self.method_count * 5)
 
         # Map to confidence level
         # If we have at least 2 valid valuation methods, never go below LOW
         # This prevents showing "INSUFFICIENT DATA" when we actually have valuations
         min_confidence = ValueConfidence.SPECULATIVE
-        if len(self.individual_ranges) >= MIN_VALUATION_METHODS:
+        if self.method_count >= MIN_VALUATION_METHODS:
             min_confidence = ValueConfidence.LOW
 
         if confidence_score >= 70:
@@ -290,8 +266,10 @@ class CompositeValuationRange:
             # Use minimum confidence based on number of valuation methods
             self.composite_confidence = min_confidence
     
-    def margin_of_safety(self, current_price: float) -> float:
+    def margin_of_safety(self, current_price: float) -> Optional[float]:
         """MoS against composite conservative value."""
+        if self.composite_conservative is None:
+            return None
         if self.composite_conservative <= 0:
             return float('inf')
         return current_price / self.composite_conservative
@@ -303,6 +281,11 @@ class CompositeValuationRange:
         Returns actionable insight acknowledging the range nature of value.
         """
         mos = self.margin_of_safety(current_price)
+        if mos is None:
+            return dict(ticker=self.ticker, current_price=current_price, recommendation="Research only",
+                        position="Not valued", margin_of_safety=None, has_margin_of_safety=False,
+                        buy_below_price=None, valuation_range=self.to_dict()["composite_range"],
+                        confidence=self.composite_confidence.value, range_width_pct=None, insight="burns cash")
         buy_below = self.composite_conservative * required_mos
         
         # Determine position relative to range
@@ -322,6 +305,9 @@ class CompositeValuationRange:
             position = "OVERVALUED"
             recommendation = "SELL/AVOID"
         
+        if self.averaged_fcf and recommendation in ("BUY", "STRONG BUY"):
+            recommendation = "WATCHLIST"
+
         # Adjust for confidence
         if self.composite_confidence == ValueConfidence.SPECULATIVE:
             recommendation = f"UNCERTAIN - {recommendation} (low confidence)"
@@ -374,14 +360,18 @@ class CompositeValuationRange:
         return {
             "ticker": self.ticker,
             "composite_range": {
-                "conservative": round(self.composite_conservative, 2),
-                "base": round(self.composite_base, 2),
-                "optimistic": round(self.composite_optimistic, 2),
+                "conservative": round(self.composite_conservative, 2) if self.composite_conservative is not None else None,
+                "base": round(self.composite_base, 2) if self.composite_base is not None else None,
+                "optimistic": round(self.composite_optimistic, 2) if self.composite_optimistic is not None else None,
             },
             "confidence": self.composite_confidence.value,
             "quality_score": self.quality_score,
             "individual_valuations": [r.to_dict() for r in self.individual_ranges],
-            "range_width_pct": round(
+            "burns_cash": self.burns_cash,
+            "averaged_fcf": self.averaged_fcf,
+            "book_excluded": self.book_excluded,
+            "ignored_methods": self.ignored_methods,
+            "range_width_pct": None if self.burns_cash else round(
                 (self.composite_optimistic - self.composite_conservative) / 
                 self.composite_base * 100 if self.composite_base > 0 else 0, 1
             )
@@ -707,8 +697,9 @@ def available_methods(metrics):
     """Count eligible inputs even when the sector gate prevents valuation."""
     methods = {k for k in ('eps', 'book_value_per_share', 'owner_earnings_per_share')
                if metrics.get(k) and metrics[k] > 0}
-    if (metrics.get('free_cash_flow') and metrics.get('shares_outstanding')
-            and metrics['free_cash_flow'] / metrics['shares_outstanding'] > 0):
+    average = metrics.get('average_free_cash_flow')
+    if ((average is None or average >= 0) and (metrics.get('free_cash_flow') or 0) > 0
+            and (metrics.get('shares_outstanding') or 0) > 0):
         methods.add('free_cash_flow')
     return methods
 
@@ -726,14 +717,20 @@ def build_composite_valuation(
     ranges = []
     
     methods = available_methods(metrics)
-    if 'free_cash_flow' in methods:
-        fcf_per_share = metrics['free_cash_flow'] / metrics['shares_outstanding']
+    latest = metrics.get('free_cash_flow')
+    average = metrics.get('average_free_cash_flow')
+    averaged = (latest is not None and latest < 0 and average is not None and average > 0
+                and (metrics.get('shares_outstanding') or 0) > 0)
+    if 'free_cash_flow' in methods or averaged:
+        fcf_per_share = (average if averaged else latest) / metrics['shares_outstanding']
         dcf_range = create_dcf_range(
             base_cashflow=fcf_per_share * metrics['shares_outstanding'],
             growth_rate=metrics.get('earnings_growth', 0.05),
             discount_rate=metrics.get('discount_rate', DISCOUNT_RATE),
             shares_outstanding=metrics['shares_outstanding']
         )
+        if averaged:
+            dcf_range.assumptions['averaged_fcf'] = True
         ranges.append(dcf_range)
 
     # Earnings-based range
@@ -747,6 +744,7 @@ def build_composite_valuation(
         ranges.append(earnings_range)
     
     # Book value range
+    book_range = None
     if 'book_value_per_share' in methods:
         book_range = create_book_value_range(
             book_value_per_share=metrics['book_value_per_share'],
@@ -775,11 +773,32 @@ def build_composite_valuation(
             r.base = min(r.base, max_reasonable_value)
             r.optimistic = min(r.optimistic, max_reasonable_value * 1.3)
 
+    confidence_with_book = None
+    reason = metrics.get('book_retention_reason', 'three-year inputs unavailable')
+    if book_range is None:
+        reason = 'no positive book value'
+    elif reason is None:
+        others = [r for r in ranges if r is not book_range and r.credible
+                  and not r.averaged and r.conservative > 0 and r.base > 0]
+        if len(others) >= MIN_VALUATION_METHODS:
+            confidence_with_book = CompositeValuationRange(ticker, list(ranges), quality_score).composite_confidence
+            ranges.remove(book_range)
+        else:
+            reason = 'fewer than two other credible methods'
+
     valuation = CompositeValuationRange(
+        burns_cash=bool(average is not None and average < 0),
+        book_excluded=reason is None,
+        book_retention_reason=reason,
         ticker=ticker,
         individual_ranges=ranges,
         quality_score=quality_score
     )
+    if confidence_with_book is not None:
+        # Losing a method that disagrees is not evidence of agreement.
+        grades = [ValueConfidence.SPECULATIVE, ValueConfidence.LOW, ValueConfidence.MEDIUM, ValueConfidence.HIGH]
+        valuation.composite_confidence = min(
+            valuation.composite_confidence, confidence_with_book, key=grades.index)
     if metrics.get('dropped_methods') and valuation.composite_confidence == ValueConfidence.HIGH:
         valuation.composite_confidence = ValueConfidence.MEDIUM
     return valuation

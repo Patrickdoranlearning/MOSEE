@@ -27,7 +27,7 @@ def test_skipped_flags_are_visible_without_decline_evidence():
     score = calculate_quality_capitulation(dict(financial_statements={
         'income_statement': {'latest_year': 2025}, 'cash_flow': {'latest_year': 2025}}))
     assert score.red_flags == [f'{field} not tested: current figure missing'
-                               for field in ('free_cash_flow', 'revenue', 'gross_margin')]
+                               for field in ('free cash flow', 'revenue', 'gross margin')]
     assert not score.structural_decline_evidence
 
 

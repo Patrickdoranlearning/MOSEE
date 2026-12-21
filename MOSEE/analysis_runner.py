@@ -17,6 +17,7 @@ run_local_report.py. Do NOT re-fork this logic — edit it here.
 from datetime import datetime
 from typing import Dict, Any, Optional
 
+import math
 import pandas as pd
 
 from MOSEE.financial_history import HISTORY_SOURCE
@@ -45,6 +46,43 @@ def _derive_cap_size(market_cap_usd: float) -> str:
     if market_cap_usd >= 300e6:
         return 'small'
     return 'extra_small'
+
+
+def _book_retention_reason(balance, bs, income, capital):
+    """First failed test, or None if only the independent method count remains."""
+    from MOSEE.data_retrieval.fundamental_data import _get_row_safe
+
+    rows = {
+        'net PPE': _get_row_safe(balance, ['Net PPE', 'Net Property Plant And Equipment',
+                                          'Property Plant Equipment Net'], default=None),
+        'inventory': _get_row_safe(balance, ['Inventory', 'Total Inventory'], default=None),
+        'total assets': _get_row_safe(balance, ['Total Assets'], default=None),
+        'equity': bs['stockholders_equity'], 'total debt': bs['total_debt'],
+        'invested capital': capital['invested_capital'], 'EBIT': income['ebit'],
+        'net income': income['net_income'],
+    }
+    # Statement closes can differ by days. Never line up years by position.
+    history = {key: {d.year: v for d, v in row.items()} if row is not None else {}
+               for key, row in rows.items()}
+    years = sorted(set().union(*history.values()), reverse=True)
+    if len(years) < 3:
+        return 'fewer than three years'
+    for year in years[:3]:
+        values = {k: row.get(year) for k, row in history.items()}
+        for name, value in values.items():
+            if pd.isna(value) or not math.isfinite(value):
+                return f'{year} missing {name}'
+        if values['total assets'] <= 0:
+            return f'{year} nonpositive assets'
+        if (values['net PPE'] + values['inventory']) / values['total assets'] >= 0.20:
+            return f'{year} physical assets >= 20%'
+        if values['equity'] <= 0:
+            return f'{year} nonpositive equity'
+        if values['invested capital'] <= 0 or values['EBIT'] * 0.75 / values['invested capital'] < 0.12:
+            return f'{year} ROIC below 12% or undefined'
+        if values['net income'] / values['equity'] < 0.15:
+            return f'{year} ROE below 15%'
+    return None
 
 
 def _current_eps(income, shares, earnings_pattern=None):
@@ -628,7 +666,12 @@ def run_single_analysis(
             'growth_quality_score': growth_quality_score,
             'eps': eps,
             'book_value_per_share': book_value_per_share,
-            'free_cash_flow': cf_dic.get('fcf_latest', 0),
+            'free_cash_flow': cf_dic.get('fcf_latest'),
+            'average_free_cash_flow': cf_dic['fcf_avg'],
+            'net_income_latest': net_income_latest,
+            'book_retention_reason': ('sector not modelled' if unmodeled else
+                                      _book_retention_reason(balance_sheet, balance_sheet_dic,
+                                                             income_dic, invested_capital_dic)),
             'shares_outstanding': shares_outstanding,
             'industry_pe': 15,
             # Phase 1.6 — financial-sector gate. When the industry is an unmodeled
@@ -948,6 +991,10 @@ def run_single_analysis(
 
         # Transparency data: verdict rationale, quality breakdown, recommendation, confidence
         all_metrics['verdict_rationale'] = intel_report.verdict_rationale
+        valuation = intel_report.valuation
+        all_metrics['book_excluded'] = bool(valuation and valuation.book_excluded)
+        if valuation:
+            all_metrics['book_retention_reason'] = valuation.book_retention_reason
         # Phase 2: quality_breakdown remains the COMPOSITE (attractiveness blend),
         # retained for display/ranking; business_quality_breakdown is the NEW
         # price-free business-quality signal. Legacy rows lack the latter key —

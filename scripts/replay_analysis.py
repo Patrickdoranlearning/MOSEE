@@ -406,6 +406,12 @@ def _report(result):
     return dict(
         error=None, verdict=intel['verdict'], gates=intel['verdict_rationale']['gates'],
         thresholds=intel['verdict_rationale'].get('thresholds'),
+        book_excluded=metrics.get('book_excluded', False),
+        book_retention_reason=metrics.get('book_retention_reason'),
+        average_free_cash_flow=metrics.get('average_free_cash_flow'),
+        burns_cash=valuation.get('burns_cash', False),
+        averaged_fcf=valuation.get('averaged_fcf', False),
+        net_income_latest=metrics.get('net_income_latest'),
         margin_ratio=margin.get('ratio'), buy_below=margin.get('buy_below'),
         conservative=composite.get('conservative'), base=composite.get('base'),
         optimistic=composite.get('optimistic'),

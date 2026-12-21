@@ -466,7 +466,7 @@ def build_profile(
         intelligence = IntelligenceData.from_dict(intel_report)
     
     # Determine recommendation - use intelligence verdict if available
-    if intelligence and intelligence.verdict != "INSUFFICIENT DATA":
+    if intelligence:
         recommendation = intelligence.verdict
         reasons = []
         if intelligence.strengths:

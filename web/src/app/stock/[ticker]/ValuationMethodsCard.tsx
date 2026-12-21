@@ -5,6 +5,7 @@ import {
   formatCurrency,
   formatMoS,
   StockAnalysis,
+  VerdictRationale,
   ValuationRangeDetail,
   ValuationRangeScenario,
   OwnerEarningsScenario,
@@ -672,10 +673,11 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
   )
 
   if (visibleMethods.length === 0) {
+    const rationale = allMetrics.verdict_rationale as VerdictRationale | undefined
     return (
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <h2 className="text-xl font-bold text-gray-900 mb-4">Valuation Methods Comparison</h2>
-        <p className="text-sm text-gray-500">{allMetrics.is_unmodeled_financial ? 'Not valued — sector not modelled' : 'No valuation data available. Run an analysis to see detailed breakdowns.'}</p>
+        <p className="text-sm text-gray-500">{rationale?.summary || 'Not valued'}</p>
       </div>
     )
   }

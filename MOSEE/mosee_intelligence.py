@@ -156,8 +156,8 @@ class MOSEEIntelligenceReport:
     
     def summary(self) -> str:
         """Generate human-readable summary."""
-        if self.valuation is None:
-            return f"{self.ticker} — {self.verdict.value} — Not valued (sector not modelled)"
+        if self.valuation is None or self.margin_of_safety is None:
+            return f"{self.ticker} — Not valued — {self.verdict_rationale['summary']}"
         lines = [
             f"{'='*60}",
             f"MOSEE INTELLIGENCE REPORT: {self.ticker}",
@@ -517,6 +517,9 @@ def _determine_verdict(
     industry: str = None,
     num_valuation_methods: int = None,
     dropped_methods: Optional[Dict[str, List[str]]] = None,
+    burns_cash: bool = False,
+    profitable: bool = False,
+    averaged_fcf: bool = False,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -567,6 +570,11 @@ def _determine_verdict(
                       "detail": f"{reasons}. BUY side capped at WATCHLIST.",
                       "dropped_methods": dropped_methods})
 
+    if averaged_fcf:
+        gates.append({"gate": "Average free cash flow", "passed": False,
+                      "detail": "DCF uses average free cash flow after a negative year. "
+                                "It does not count towards coverage. BUY side capped at WATCHLIST."})
+
     def _finalize(verdict, summary):
         """
         Phase 1.7 method-coverage cap: a directional verdict needs at least
@@ -612,6 +620,10 @@ def _determine_verdict(
                                      InvestmentVerdict.ACCUMULATE):
             v = InvestmentVerdict.WATCHLIST
             summary = f"WATCHLIST: {reasons}."
+        if averaged_fcf and v in (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY,
+                                  InvestmentVerdict.ACCUMULATE):
+            v = InvestmentVerdict.WATCHLIST
+            summary = "WATCHLIST: Latest free cash flow was negative. DCF uses the positive average."
         rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
         return v, rationale
 
@@ -631,6 +643,10 @@ def _determine_verdict(
             "thresholds": thresholds,
             "summary": "INSUFFICIENT DATA: Confidence level is SPECULATIVE. Not enough reliable data to make a recommendation."
         }
+        if burns_cash:
+            rationale["summary"] += " Company burns cash on average."
+            gates.append({"gate": "Cash burn", "passed": False,
+                          "detail": "Company burns cash on average. DCF excluded."})
         return InvestmentVerdict.INSUFFICIENT_DATA, rationale
 
     gates.append({
@@ -695,11 +711,24 @@ def _determine_verdict(
             ep_parts.append(f"MOSEE {mosee_score:.3f} >= 0.05")
         if years_to_payback is not None:
             ep_parts.append(f"payback {years_to_payback:.1f} yrs <= 50")
+        if burns_cash:
+            ep_parts.append("MOSEE score not tested: no cautious value")
         gates.append({
             "gate": "Earnings Power",
             "passed": True,
             "detail": ", ".join(ep_parts) if ep_parts else "Acceptable earnings power"
         })
+
+    if burns_cash:
+        gates.append({"gate": "Cash burn", "passed": False,
+                      "detail": "Company burns cash on average. DCF excluded. No cautious value."})
+        if has_poor_earnings_power and mos_ratio is not None and mos_ratio > 1:
+            verdict = InvestmentVerdict.REDUCE if is_quality or mos_ratio <= 1.5 else InvestmentVerdict.SELL
+            return _finalize(verdict, f"{verdict.value}: Poor earnings power and burns cash.")
+        if profitable:
+            return _finalize(InvestmentVerdict.WATCHLIST, "WATCHLIST: burns cash — investing heavily: research only")
+        return _finalize(InvestmentVerdict.INSUFFICIENT_DATA,
+                         "INSUFFICIENT DATA: burns cash without positive latest earnings")
 
     # If poor earnings power, downgrade verdict significantly
     if has_poor_earnings_power:
@@ -788,13 +817,15 @@ def _determine_verdict(
 
 def _generate_action_items(
     verdict: InvestmentVerdict,
-    buy_below: float,
+    buy_below: Optional[float],
     current_price: float,
     ticker: str
 ) -> List[str]:
     """Generate specific action items based on verdict."""
+    if buy_below is None:
+        return []
     items = []
-    
+
     if verdict in [InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY]:
         items.append(f"Consider initiating or adding to position in {ticker}")
         items.append("Review position sizing relative to portfolio")
@@ -880,7 +911,9 @@ def generate_mosee_intelligence(
         # fabricating default (identical to the pre-Phase-1 roe==0.0 behaviour).
         'roe': metrics.get('roe') if metrics.get('roe') is not None else 0.0,
         'earnings_growth': metrics.get('earnings_growth', 0),
-        'free_cash_flow': metrics.get('free_cash_flow', 0),
+        'free_cash_flow': metrics.get('free_cash_flow'),
+        'average_free_cash_flow': metrics.get('average_free_cash_flow'),
+        'book_retention_reason': metrics.get('book_retention_reason', 'three-year inputs unavailable'),
         'owner_earnings_per_share': metrics.get('owner_earnings_per_share', 0),
         'shares_outstanding': metrics.get('shares_outstanding', 1),
         'dropped_methods': metrics.get('dropped_methods'),
@@ -910,8 +943,8 @@ def generate_mosee_intelligence(
 
     # Calculate margin of safety
     mos_ratio = valuation.margin_of_safety(current_price)
-    has_mos = mos_ratio <= required_mos
-    buy_below = valuation.composite_conservative * required_mos
+    has_mos = mos_ratio is not None and mos_ratio <= required_mos
+    buy_below = None if mos_ratio is None else valuation.composite_conservative * required_mos
 
     # Calculate MOSEE score and years to payback
     # Earnings equity = Net Income / Market Cap (how much of market cap you earn per year)
@@ -929,7 +962,7 @@ def generate_mosee_intelligence(
     years_to_payback = None
 
     if earnings_equity is not None and earnings_equity > 0:
-        mosee_score = (1 / mos_ratio) * earnings_equity if mos_ratio > 0 else None
+        mosee_score = (1 / mos_ratio) * earnings_equity if mos_ratio is not None and mos_ratio > 0 else None
         years_to_payback = min(1 / earnings_equity, 999)  # Cap at 999 years to prevent extreme values
 
     # Create multi-lens perspectives
@@ -938,17 +971,23 @@ def generate_mosee_intelligence(
     # in Phase 2's switch list — passing business quality here would flip lens
     # grades with no attribution value.
     lenses = [
-        _create_graham_lens(metrics, mos_ratio),
         _create_buffett_lens(metrics, composite_score),
         _create_lynch_lens(metrics),
         _create_fisher_lens(metrics)
     ]
 
-    # Determine verdict (now considers MOSEE score and years to payback)
+    if mos_ratio is not None:
+        lenses.insert(0, _create_graham_lens(metrics, mos_ratio))
+
+    # Cash burn withholds the public margin. Retain the price comparison only
+    # to distinguish an already bearish earnings verdict from HOLD.
+    gate_ratio = mos_ratio
+    if valuation.burns_cash and valuation.earnings_reference:
+        gate_ratio = current_price / valuation.earnings_reference
     verdict, verdict_rationale = _determine_verdict(
         has_mos,
         quality_score,
-        mos_ratio,
+        gate_ratio,
         valuation.composite_confidence.value,
         mosee_score=mosee_score,
         years_to_payback=years_to_payback,
@@ -956,12 +995,26 @@ def generate_mosee_intelligence(
         required_mos=required_mos,
         is_unmodeled_financial=bool(metrics.get('is_unmodeled_financial')),
         industry=metrics.get('industry'),
-        num_valuation_methods=len(valuation.individual_ranges),
+        num_valuation_methods=valuation.method_count,
+        burns_cash=valuation.burns_cash,
+        profitable=_finite_positive(metrics.get('net_income_latest')),
+        averaged_fcf=valuation.averaged_fcf,
         dropped_methods=metrics.get('dropped_methods'),
     )
     
-    # Generate recommendation text
-    if verdict == InvestmentVerdict.STRONG_BUY:
+    gates = verdict_rationale["gates"]
+    if valuation.book_excluded:
+        gates.append({"gate": "Book value", "passed": True,
+                      "detail": "Quality-Adjusted Book Value excluded from the composite after three "
+                                "years of low physical assets and high returns."})
+    if valuation.ignored_methods:
+        gates.append({"gate": "Cautious value", "passed": True,
+                      "detail": "Excluded from the credible minimum but retained in the weighted mean: "
+                                + ", ".join(valuation.ignored_methods)})
+
+    if valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST):
+        recommendation = verdict_rationale["summary"]
+    elif verdict == InvestmentVerdict.STRONG_BUY:
         recommendation = f"Strong Buy - Quality business with excellent margin of safety"
     elif verdict == InvestmentVerdict.BUY:
         recommendation = f"Buy - Good value with adequate margin of safety"
@@ -1001,7 +1054,9 @@ def generate_mosee_intelligence(
     if _ic is not None and _ic >= 5:
         strengths.append("Strong interest coverage - low debt risk")
     
-    if not has_mos:
+    if valuation.burns_cash:
+        concerns.append("Company burns cash on average.")
+    elif not has_mos:
         concerns.append(f"No margin of safety - trading at {mos_ratio:.0%} of conservative value")
     if quality_score < 50:
         concerns.append(f"Below average quality (score: {quality_score:.0f})")
@@ -1149,7 +1204,10 @@ def compute_implied_annual_return(
     # Confidence / coverage gates.
     if valuation.composite_confidence == ValueConfidence.SPECULATIVE:
         return None
-    if len(valuation.individual_ranges) < MIN_VALUATION_METHODS:
+    if valuation.method_count < MIN_VALUATION_METHODS:
+        return None
+    # An averaged cash flow has not passed a survival check, so it may not support a return.
+    if valuation.averaged_fcf:
         return None
 
     # Verdict / classification gates.

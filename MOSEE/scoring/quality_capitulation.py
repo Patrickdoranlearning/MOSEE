@@ -249,7 +249,7 @@ def _current_history(statement, field, flags=None):
     if year is not None and not any(isinstance(r, dict) and r.get("year") == year
                                     and _finite(r.get("value")) for r in (rows or [])):
         if flags is not None:
-            flags.append(f"{field} not tested: current figure missing")
+            flags.append(f"{field.replace('_', ' ')} not tested: current figure missing")
         return []
     return _yearly_values(rows)
 
