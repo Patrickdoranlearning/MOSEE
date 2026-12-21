@@ -37,7 +37,7 @@ Limits marked * are proposals that have not been tested on past results.
 
 1. **Make the number trustworthy.** Missing-means-unknown, no raised values, normal earnings, property rule, survival checks taken from Quality Capitulation. Before and after comparison on the frozen sample, plus LEG.DE.
 2. **Make every page agree.** One shared definition for engine, screens, stock page and PDF. Tests fail if they drift. Correct currency display.
-3. **Get the right companies in.** Add SUS.ST, NELLY.ST, ABDP.L and DUE.DE, then more Nordic, German and UK small companies. Small companies get an equal turn in the refresh. Prices weekly. Needs the larger Neon database plan.
+3. **Get the right companies in.** Add SUS.ST, NELLY.ST, ABDP.L and DUE.DE, then more Nordic, German and UK small companies. Small companies get an equal turn in the refresh. Prices weekly. Database space is no longer a limit: moved to Supabase on 21 Dec 2026.
 4. **Half-price screen.** Survive, good business, half price, then rank. Must also reach 20% a year on the base case. Show 2.5x, 5x and 10x cases with the growth each one needs. The Doubler limit moves from 14.87% to 20%. Extends the current screener.
 5. **Honest test.** Freeze the rules. Test every stock that halved in past periods, failures included. SUS is one check, not the target.
 6. **Clues beside each stock, never added up.** Swedish insider buying first, then falling share count and improving operations. Missing data shows as unknown.
