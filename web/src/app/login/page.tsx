@@ -7,7 +7,10 @@ import { useState, useEffect, Suspense } from 'react'
 
 function LoginForm() {
   const searchParams = useSearchParams()
-  const callbackUrl = searchParams.get('callbackUrl') || '/wealth-tree'
+  // Same-site paths only: the value comes from the URL, so an absolute,
+  // protocol-relative or javascript: target must never be followed.
+  const requested = searchParams.get('callbackUrl') || ''
+  const callbackUrl = /^\/(?![\/\\])[^\s\\]*$/.test(requested) ? requested : '/wealth-tree'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
