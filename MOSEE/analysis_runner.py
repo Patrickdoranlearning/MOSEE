@@ -92,6 +92,9 @@ def _current_eps(income, shares, earnings_pattern=None):
     pattern = earnings_pattern or {}
     normalized = pattern.get('normalized_earnings') or 0
     if pattern.get('latest_is_outlier') and normalized > 0:
+        net = income.get('net_income_latest')
+        if pd.notna(net) and net > 0 and latest > 0:
+            normalized *= latest / net
         print(f"    [Outlier] Normalizing EPS: ${latest / shares:.2f} -> ${normalized / shares:.2f}")
         return normalized / shares
     return latest / shares

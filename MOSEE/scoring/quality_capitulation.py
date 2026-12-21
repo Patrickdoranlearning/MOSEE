@@ -242,12 +242,14 @@ def _ramp(value: float, zero_at: float, full_at: float) -> float:
     return _clamp((value - zero_at) / (full_at - zero_at))
 
 
-def _current_history(statement, field):
+def _current_history(statement, field, flags=None):
     """Do not label the last observed year as current after a gap."""
     rows = statement.get(field)
     year = statement.get("latest_year")
     if year is not None and not any(isinstance(r, dict) and r.get("year") == year
                                     and _finite(r.get("value")) for r in (rows or [])):
+        if flags is not None:
+            flags.append(f"{field} not tested: current figure missing")
         return []
     return _yearly_values(rows)
 
@@ -633,7 +635,7 @@ def _collect_red_flags(norm, cap, fs, metrics, flags, evidence) -> None:
 
     # Dividend trap: paying out more than the business generates.
     divs = _yearly_values(metrics.get("historical_dividends"))
-    fcfs = _current_history(cf, "free_cash_flow")
+    fcfs = _current_history(cf, "free_cash_flow", flags)
     if len(divs) >= 3 and len(fcfs) >= 3:
         d3, f3 = sum(divs[-3:]), sum(fcfs[-3:])
         if d3 > 0 and d3 > max(f3, 0.0):
@@ -643,10 +645,10 @@ def _collect_red_flags(norm, cap, fs, metrics, flags, evidence) -> None:
 
     # Structural decline: graded evidence, not a three-way conjunction that only
     # fires once the answer is obvious.
-    rev = _current_history(inc, "revenue")
+    rev = _current_history(inc, "revenue", flags)
     if len(rev) >= 4 and rev[0] > 0 and rev[-1] < rev[0]:
         evidence.append(f"revenue below its window start ({rev[-1]:,.0f} vs {rev[0]:,.0f})")
-    gm = _current_history(inc, "gross_margin")
+    gm = _current_history(inc, "gross_margin", flags)
     if len(gm) >= 4:
         if sum(gm[-2:]) / 2 < sum(gm[:2]) / 2 - 0.03:
             evidence.append("gross margin durably below its window start — pricing power eroding")

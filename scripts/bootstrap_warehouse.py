@@ -59,7 +59,7 @@ from MOSEE.data_retrieval.fmp_client import (
 )
 from MOSEE.data_retrieval.fundamental_data import dataframe_to_json
 from MOSEE.data_retrieval.market_data import normalize_currency_code
-from MOSEE.financial_history import HISTORY_SOURCE
+
 
 
 def load_tickers(ticker_filter: str = None) -> pd.DataFrame:
@@ -155,7 +155,7 @@ def bootstrap_ticker(
             statement_type=stmt_type,
             statement_json=json_data,
             currency=currency,
-            source=HISTORY_SOURCE,
+            source=f"bootstrap:{source}",  # A verified join may replace this seed.
         )
         total_saved += saved
 
@@ -298,8 +298,8 @@ def main():
     print()
 
     if not args.dry_run and saved_total > 0:
-        print("  Warehouse is ready. Future analysis runs will use this data")
-        print("  as the primary source (no external API calls needed).")
+        print("  Single-source seeds saved. Analysis ignores these rows")
+        print("  until a joined statement replaces them.")
 
 
 if __name__ == "__main__":

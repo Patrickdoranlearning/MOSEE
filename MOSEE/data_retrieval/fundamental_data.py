@@ -1128,7 +1128,11 @@ def get_shares_outstanding(ticker_symbol, ticker_info=None):
         if ticker_info is None:
             ticker_info = get_ticker_info(ticker_symbol)
         
-        shares = ticker_info.get('shares') or ticker_info.get('sharesOutstanding') or ticker_info.get('impliedSharesOutstanding', 0)
-        return shares or 0
+        shares = ticker_info.get('shares')
+        if pd.notna(shares) and shares > 0:
+            return shares
+        # The quoted class alone can undercount a multi-class company.
+        estimates = (ticker_info.get('impliedSharesOutstanding'), ticker_info.get('sharesOutstanding'))
+        return max((n for n in estimates if pd.notna(n) and n > 0), default=0)
     except Exception:
         return 0
