@@ -261,11 +261,11 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Date**: 2026-07-21
 - **Protected until**: permanent
 
-### Financials sector gate: banks/insurers capped at WATCHLIST, "sector not modeled"
-- **File**: `MOSEE/analysis_runner.py` (`_is_unmodeled_financial` ~31-54), `MOSEE/mosee_intelligence.py` (`_determine_verdict` Gate 0b)
-- **What was fixed**: banks/insurers (~15-20% of the universe) got confident directional verdicts computed from fabricated-zero balance-sheet rows and NII-as-interest-expense garbage
-- **What the fix looks like**: unmodeled-financial industries (Banks*/Insurance* prefixes + exact set) cap the verdict at WATCHLIST with the "sector not modeled" rationale, disclosed in thresholds; SPECULATIVE (Gate 1) still wins for data-starved financials → INSUFFICIENT DATA. Fail-open for unknown industry strings. Not INSUFFICIENT_DATA by design — data exists, the model doesn't fit. Test-pinned in `tests/test_verdict_gates.py`
-- **Date**: 2026-07-21
+### Sector gate: banks, insurers and property are not valued, WATCHLIST, "sector not modelled"
+- **File**: `MOSEE/sectors.py` (`_is_unmodeled_financial`, `outside_model`), `MOSEE/mosee_intelligence.py` (`generate_mosee_intelligence` early return, `_determine_verdict` Sector Model Fit gate), `MOSEE/analysis_runner.py` (per-method nulls), `MOSEE/capitulation.py`, `MOSEE/scoring/quality_capitulation.py`
+- **What was fixed**: banks/insurers (~15-20% of the universe) got confident directional verdicts computed from fabricated-zero balance-sheet rows and NII-as-interest-expense garbage. Property companies (REIT, Real Estate) got industrial-model values too (LEG.DE read BUY).
+- **What the fix looks like**: Banks*/Insurance*/REIT - */Real Estate - * prefixes plus the exact set (including Real Estate Services) get valuation None, margin None, buy-below None, implied return None, no capitulation valuation band, and a WATCHLIST verdict reading "Sector not modelled — <industry>". The SPECULATIVE data gate still wins, giving INSUFFICIENT DATA. Unknown industry strings fail open. The web shows "Not valued" and sorts nulls last. Test-pinned in `tests/test_unknown_inputs.py` and `tests/test_verdict_gates.py`. Extended 2026-12-21 (trust-the-number Phase 2).
+- **Date**: 2026-07-21, extended 2026-12-21
 - **Protected until**: permanent (until a real financials lens ships)
 
 ### Directional verdicts require ≥2 independent valuation methods
