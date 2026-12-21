@@ -133,6 +133,7 @@ class CompositeValuationRange:
     burns_cash: bool = False
     book_excluded: bool = False
     book_retention_reason: Optional[str] = None
+    survival_passed: bool = False
     ignored_methods: List[str] = field(default_factory=list, init=False)
     earnings_reference: Optional[float] = field(default=None, init=False, repr=False)
 
@@ -305,7 +306,7 @@ class CompositeValuationRange:
             position = "OVERVALUED"
             recommendation = "SELL/AVOID"
         
-        if self.averaged_fcf and recommendation in ("BUY", "STRONG BUY"):
+        if not self.survival_passed and recommendation in ("BUY", "STRONG BUY"):
             recommendation = "WATCHLIST"
 
         # Adjust for confidence
@@ -330,7 +331,8 @@ class CompositeValuationRange:
                 (self.composite_optimistic - self.composite_conservative) / 
                 self.composite_base * 100 if self.composite_base > 0 else 0, 1
             ),
-            "insight": self._generate_insight(current_price, mos, buy_below)
+            "insight": ("Research only until survival is confirmed." if not self.survival_passed and mos <= 1
+                        else self._generate_insight(current_price, mos, buy_below))
         }
     
     def _generate_insight(self, price: float, mos: float, buy_below: float) -> str:
@@ -787,6 +789,7 @@ def build_composite_valuation(
             reason = 'fewer than two other credible methods'
 
     valuation = CompositeValuationRange(
+        survival_passed=(metrics.get('survival_checks') or {}).get('overall') == 'pass',
         burns_cash=bool(average is not None and average < 0),
         book_excluded=reason is None,
         book_retention_reason=reason,

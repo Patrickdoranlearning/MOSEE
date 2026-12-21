@@ -335,3 +335,11 @@ def test_yearly_values_sorted_defensively():
     from MOSEE.scoring.quality_capitulation import _yearly_values
     shuffled = [{"year": 2021, "value": 3}, {"year": 2019, "value": 1}, {"year": 2020, "value": 2}]
     assert _yearly_values(shuffled) == [1.0, 2.0, 3.0]
+
+
+def test_unknown_coverage_keeps_capitulation_score():
+    known = calculate_quality_capitulation(_metrics(interest_coverage=2))
+    unknown = calculate_quality_capitulation(_metrics(interest_coverage=None))
+    assert known.qc_mechanical is not None
+    assert (known.qc_mechanical, known.qc_low, known.qc_high, known.qc_band) == (
+        unknown.qc_mechanical, unknown.qc_low, unknown.qc_high, unknown.qc_band)

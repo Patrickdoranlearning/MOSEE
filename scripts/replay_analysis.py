@@ -413,6 +413,8 @@ def _report(result):
         averaged_fcf=valuation.get('averaged_fcf', False),
         net_income_latest=metrics.get('net_income_latest'),
         country=result.get('country'), observed_income_years=metrics.get('observed_income_years'),
+        buy_survival=metrics.get('survival_checks'),
+        survival_cap=intel['verdict_rationale'].get('survival_cap', False),
         research_cap=intel['verdict_rationale'].get('research_cap', False),
         normal_earnings=metrics.get('normal_earnings'), latest_common_income=metrics.get('latest_common_income'),
         one_off_gains=metrics.get('one_off_gains'),

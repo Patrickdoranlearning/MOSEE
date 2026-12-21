@@ -22,6 +22,7 @@ from typing import Dict, Any, Optional, List
 from enum import Enum
 
 from .sectors import outside_model
+from .scoring.quality_capitulation import survival_checks
 from .fundamental_analysis.normalized_earnings import MIN_YEARS_FOR_NORMALISATION
 from .valuation_range import (
     available_methods,
@@ -522,6 +523,7 @@ def _determine_verdict(
     profitable: bool = False,
     averaged_fcf: bool = False,
     research_reason: Optional[str] = None,
+    survival: Optional[dict] = None,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -572,10 +574,16 @@ def _determine_verdict(
                       "detail": f"{reasons}. BUY side capped at WATCHLIST.",
                       "dropped_methods": dropped_methods})
 
+    survival = survival or survival_checks()
+    issues = [f"survival {status}: {name}" for name, status in survival["checks"].items()
+              if status != "pass"]
+    gates.append({"gate": "Survival", "passed": not issues,
+                  "detail": ". ".join(issues) or "All survival checks passed"})
     if averaged_fcf:
-        gates.append({"gate": "Average free cash flow", "passed": False,
+        gates.append({"gate": "Average free cash flow",
+                      "passed": survival["checks"]["cash runway"] == "pass",
                       "detail": "DCF uses average free cash flow after a negative year. "
-                                "It does not count towards coverage. BUY side capped at WATCHLIST."})
+                                "It does not count towards coverage."})
 
     def _finalize(verdict, summary):
         """
@@ -622,18 +630,22 @@ def _determine_verdict(
                                      InvestmentVerdict.ACCUMULATE):
             v = InvestmentVerdict.WATCHLIST
             summary = f"WATCHLIST: {reasons}."
-        if averaged_fcf and v in (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY,
-                                  InvestmentVerdict.ACCUMULATE):
-            v = InvestmentVerdict.WATCHLIST
-            summary = "WATCHLIST: Latest free cash flow was negative. DCF uses the positive average."
-        research_cap = bool(research_reason and verdict in (
-            InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY, InvestmentVerdict.ACCUMULATE))
+        buy_side = verdict in (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY,
+                               InvestmentVerdict.ACCUMULATE)
+        research_cap = bool(research_reason and buy_side)
+        survival_cap = bool(issues and buy_side)
         if research_cap:
-            v = InvestmentVerdict.WATCHLIST
-            summary = f"WATCHLIST: {research_reason}"
             gates.append({"gate": "Earnings history", "passed": False, "detail": research_reason})
+        if survival_cap or research_cap:
+            v = InvestmentVerdict.WATCHLIST
+            details = [research_reason] if research_cap else []
+            if survival_cap:
+                details.extend(issues)
+                if averaged_fcf:
+                    details.append("DCF uses average free cash flow")
+            summary = "WATCHLIST: " + ". ".join(details)
         rationale = {"gates": gates, "thresholds": thresholds, "summary": summary,
-                     "research_cap": research_cap}
+                     "research_cap": research_cap, "survival_cap": survival_cap}
         return v, rationale
 
     if is_unmodeled_financial:
@@ -909,8 +921,11 @@ def generate_mosee_intelligence(
         required_mos = min(required_mos, 0.50)  # 50% discount required
 
     # Build range-based valuation
+    survival = metrics.get('survival_checks') or survival_checks(
+        interest_coverage=metrics.get('interest_coverage'), fcf_latest=metrics.get('free_cash_flow'))
     book_roe = metrics.get('normal_roe', metrics.get('roe'))
     valuation_metrics = {
+        'survival_checks': survival,
         'eps': metrics.get('eps', 0),
         'book_value_per_share': metrics.get('book_value_per_share', 0),
         # roe is None when equity <= 0/unknown (Phase 1.3) — coalesce to 0.0, NOT
@@ -936,7 +951,7 @@ def generate_mosee_intelligence(
         verdict, rationale = _determine_verdict(
             False, quality_score, None,
             "SPECULATIVE" if count < MIN_VALUATION_METHODS else None,
-            required_mos=required_mos, is_unmodeled_financial=True,
+            required_mos=required_mos, is_unmodeled_financial=True, survival=survival,
             industry=metrics.get('industry'), num_valuation_methods=count,
             dropped_methods=metrics.get('dropped_methods'))
         return MOSEEIntelligenceReport(
@@ -1021,7 +1036,7 @@ def generate_mosee_intelligence(
         burns_cash=valuation.burns_cash,
         profitable=_finite_positive(metrics.get('normal_earnings', metrics.get('net_income_latest'))),
         averaged_fcf=valuation.averaged_fcf,
-        research_reason=research_reason,
+        research_reason=research_reason, survival=survival,
         dropped_methods=metrics.get('dropped_methods'),
     )
     
@@ -1035,7 +1050,8 @@ def generate_mosee_intelligence(
                       "detail": "Excluded from the credible minimum but retained in the weighted mean: "
                                 + ", ".join(valuation.ignored_methods)})
 
-    if verdict_rationale.get("research_cap") or valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST):
+    if (verdict_rationale.get("survival_cap") or verdict_rationale.get("research_cap")
+            or valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST)):
         recommendation = verdict_rationale["summary"]
     elif verdict == InvestmentVerdict.STRONG_BUY:
         recommendation = f"Strong Buy - Quality business with excellent margin of safety"
@@ -1130,6 +1146,9 @@ def generate_mosee_intelligence(
     action_items = (["Review additional annual statements before considering an investment."]
                     if verdict_rationale.get("research_cap")
                     else _generate_action_items(verdict, buy_below, current_price, ticker))
+
+    if verdict_rationale.get("survival_cap"):
+        action_items = ["Review debt, interest costs and available cash before investing."]
 
     # Business-quality breakdown payload; stamp the ONE canonical grade (registry
     # #4) onto it so the web/PDF surfaces have a grade without inventing a scale.
@@ -1231,7 +1250,7 @@ def compute_implied_annual_return(
         return None
     if valuation.method_count < MIN_VALUATION_METHODS:
         return None
-    # An averaged cash flow has not passed a survival check, so it may not support a return.
+    # Passing runway still does not make an averaged cash flow a return forecast.
     if valuation.averaged_fcf:
         return None
     # Nor may earnings above the latest year.

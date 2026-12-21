@@ -6,6 +6,7 @@ Phase 1.6 / 1.7 verdict gates:
   1.7 — a directional verdict backed by < MIN_VALUATION_METHODS methods is
         capped: BUY-side → WATCHLIST, bearish → HOLD.
 """
+from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import (
     _determine_verdict,
     InvestmentVerdict,
@@ -49,6 +50,7 @@ def test_unmodeled_financial_still_insufficient_when_speculative():
 def test_non_financial_not_capped():
     verdict, _ = _determine_verdict(
         has_mos=True,
+        survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,
         mos_ratio=0.4,
         confidence="HIGH",
@@ -67,6 +69,7 @@ def test_non_financial_not_capped():
 def test_single_method_caps_buy_side_to_watchlist():
     verdict, rationale = _determine_verdict(
         has_mos=True,
+        survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,          # is_quality
         mos_ratio=0.4,             # → STRONG_BUY pre-cap
         confidence="LOW",
@@ -98,6 +101,7 @@ def test_single_method_caps_sell_to_hold():
 def test_two_methods_not_capped():
     verdict, _ = _determine_verdict(
         has_mos=True,
+        survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,
         mos_ratio=0.4,
         confidence="HIGH",

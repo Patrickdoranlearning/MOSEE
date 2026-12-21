@@ -4,6 +4,7 @@ import pytest
 
 from MOSEE.analysis_runner import _earnings_basis
 from MOSEE.data_retrieval.fundamental_data import income_statement_data_dic
+from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import generate_mosee_intelligence
 from MOSEE.valuation_range import create_earnings_range
 
@@ -37,7 +38,8 @@ def test_refusal_caps_buy_even_with_six_observations(latest, expected):
     income = income_statement_data_dic(statement([75.] * 5 + [latest], ebit=-1))
     amount, method, years = _earnings_basis(income)
     assert (amount, method, years) == (expected, 'normalisation refused', 5)
-    metrics = dict(earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
+    checks = survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=10)
+    metrics = dict(survival_checks=checks, earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
                    owner_earnings_per_share=10, observed_income_years=6, normal_earnings_method=method)
     report = generate_mosee_intelligence('X', 1, metrics)
     assert report.verdict.value == 'WATCHLIST'
@@ -89,7 +91,8 @@ def test_recovery_interest_guard_and_research_cap():
     amount, _, _ = _earnings_basis(income_statement_data_dic(frame), audit=audit)
     assert audit['through_cycle_common'] == 75
     assert amount == (100 - 30) * (1 - 17.5 / 70) == 52.5
-    metrics = dict(earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
+    checks = survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=10)
+    metrics = dict(survival_checks=checks, earnings_equity=.2, eps=amount/10, free_cash_flow=10, shares_outstanding=1,
                    owner_earnings_per_share=10, observed_income_years=6)
     assert generate_mosee_intelligence('X', 1, metrics).verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')
     report = generate_mosee_intelligence('X', 1, dict(metrics, earnings_audit=audit))
@@ -129,7 +132,8 @@ def test_tax_credit_cannot_lift_the_ceiling_and_guarded_earnings_give_no_return(
     audit = {}
     amount, _, _ = _earnings_basis(income_statement_data_dic(frame), audit=audit)
     assert audit['tax_rate'] == .25 and amount == 52.5
-    metrics = dict(earnings_equity=.2, eps=amount / 10, free_cash_flow=10, shares_outstanding=1,
+    checks = survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=10)
+    metrics = dict(survival_checks=checks, earnings_equity=.2, eps=amount / 10, free_cash_flow=10, shares_outstanding=1,
                    owner_earnings_per_share=10, observed_income_years=6)
     report = generate_mosee_intelligence('X', 40, metrics)
     assert compute_implied_annual_return(report, metrics) is not None

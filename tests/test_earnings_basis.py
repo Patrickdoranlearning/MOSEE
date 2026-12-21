@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from MOSEE.analysis_runner import _observed_income_years
+from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import generate_mosee_intelligence
 
 
@@ -12,7 +13,8 @@ def test_short_history_counts_observed_income(values, years):
     series = pd.Series(values, index=pd.date_range('2018-12-31', periods=len(values), freq='YE'))
     observed = _observed_income_years(series)
     assert observed == years
-    metrics = dict(earnings_equity=.2, eps=10, free_cash_flow=10, shares_outstanding=1,
+    checks = survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=10)
+    metrics = dict(survival_checks=checks, earnings_equity=.2, eps=10, free_cash_flow=10, shares_outstanding=1,
                    owner_earnings_per_share=10, observed_income_years=observed)
     report = generate_mosee_intelligence('X', 1, metrics)
     assert report.margin_of_safety > 0 and report.valuation.composite_conservative > 0

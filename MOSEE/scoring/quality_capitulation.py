@@ -293,57 +293,74 @@ def drawdown_score(drawdown: Optional[float]) -> Optional[float]:
     return 1.0 - _ramp(d, _DRAWDOWN_PLATEAU_END, _DRAWDOWN_ZERO_AT)
 
 
-def _survival_factor(norm, current_ebit, interest_coverage,
+def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
+                    current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None):
+    """Report each constraint independently. Only the consumer decides how to handle unknowns."""
+    def test(value, condition):
+        if not _finite(value):
+            return "unknown"
+        return "pass" if condition(float(value)) else "fail"
+
+    def leverage(ebitda):
+        if _finite(net_debt) and _finite(ebitda) and ebitda > 0:
+            return float(net_debt / ebitda)
+
+    current = leverage(current_ebitda)
+    normal = leverage(normal_ebitda)
+    runway = None
+    if _finite(fcf_latest) and fcf_latest < 0 and _finite(cash_latest):
+        runway = float(cash_latest) / (abs(float(fcf_latest)) / 4)
+    checks = {
+        "interest cover": "pass" if _finite(total_debt) and total_debt == 0 else
+        test(interest_coverage, lambda x: x >= _MIN_INTEREST_COVERAGE),
+        "current leverage": test(current, lambda x: x <= _MAX_NET_DEBT_TO_CURRENT_EBITDA),
+        "normal leverage": test(normal, lambda x: x <= _MAX_NET_DEBT_TO_NORMALISED_EBITDA),
+        "cash runway": "pass" if _finite(fcf_latest) and fcf_latest >= 0 else
+        test(runway, lambda x: x >= _MIN_CASH_RUNWAY_QUARTERS),
+    }
+    overall = next(s for s in ("fail", "unknown", "pass") if s in checks.values())
+    return dict(overall=overall, checks=checks, interest_coverage=interest_coverage,
+                total_debt=total_debt, net_debt=net_debt, current_ebitda=current_ebitda,
+                normal_ebitda=normal_ebitda, current_leverage=current, normal_leverage=normal,
+                fcf_latest=fcf_latest, cash_latest=cash_latest, runway_quarters=runway)
+
+
+def _survival_factor(norm, total_debt, interest_coverage,
                      fcf_latest, cash_latest, exclusions, flags) -> float:
-    """
-    Solvency as a multiplier in [0, 1]. Necessary condition, not a weighted input.
-
-    Returns 0.0 when any hard exclusion binds — the additive score is then
-    irrelevant, which is the point: a recapitalised company hands its recovery to
-    whoever bought the rescue paper, and this owner never sells.
-    """
-    factor = 1.0
-
-    # E1 — interest coverage on CURRENT earnings. Never normalised.
-    if _finite(interest_coverage) and float(interest_coverage) < _MIN_INTEREST_COVERAGE:
+    # Capitulation excludes only observed failures, and retains its continuous penalties.
+    result = survival_checks(interest_coverage=interest_coverage, total_debt=total_debt,
+                             net_debt=norm.net_debt, current_ebitda=norm.current_ebitda,
+                             normal_ebitda=norm.normalized_ebitda, fcf_latest=fcf_latest,
+                             cash_latest=cash_latest)
+    checks = result["checks"]
+    cur_lev, nrm_lev = result["current_leverage"], result["normal_leverage"]
+    runway = result["runway_quarters"]
+    if checks["interest cover"] == "fail":
         exclusions.append(
             f"interest coverage {float(interest_coverage):.2f}x on CURRENT EBIT is below "
-            f"{_MIN_INTEREST_COVERAGE}x — the coupon is contractual and paid in cash now"
-        )
+            f"{_MIN_INTEREST_COVERAGE}x — the coupon is contractual and paid in cash now")
+        return 0.0
+    if checks["current leverage"] == "fail":
+        exclusions.append(
+            f"net debt / CURRENT EBITDA {cur_lev:.1f}x exceeds "
+            f"{_MAX_NET_DEBT_TO_CURRENT_EBITDA}x — covenants are written on current earnings")
+        return 0.0
+    if checks["normal leverage"] == "fail":
+        exclusions.append(
+            f"net debt / NORMALISED EBITDA {nrm_lev:.1f}x exceeds "
+            f"{_MAX_NET_DEBT_TO_NORMALISED_EBITDA}x — leverage is not serviceable even on recovery")
+        return 0.0
+    if checks["cash runway"] == "fail":
+        exclusions.append(
+            f"cash runway {runway:.1f} quarters at the current burn is below "
+            f"{_MIN_CASH_RUNWAY_QUARTERS} — an equity raise at the bottom is the "
+            f"likely outcome and it lands on existing holders")
         return 0.0
 
-    # E2 — dual leverage gate.
-    cur_lev = norm.net_debt_to_ebitda
-    nrm_lev = norm.net_debt_to_normalized_ebitda
-    if _finite(cur_lev) and float(cur_lev) > _MAX_NET_DEBT_TO_CURRENT_EBITDA:
-        exclusions.append(
-            f"net debt / CURRENT EBITDA {float(cur_lev):.1f}x exceeds "
-            f"{_MAX_NET_DEBT_TO_CURRENT_EBITDA}x — covenants are written on current earnings"
-        )
-        return 0.0
-    if _finite(nrm_lev) and float(nrm_lev) > _MAX_NET_DEBT_TO_NORMALISED_EBITDA:
-        exclusions.append(
-            f"net debt / NORMALISED EBITDA {float(nrm_lev):.1f}x exceeds "
-            f"{_MAX_NET_DEBT_TO_NORMALISED_EBITDA}x — leverage is not serviceable even on recovery"
-        )
-        return 0.0
-
-    # E3 — cash runway when burning cash. The best bankruptcy predictor available
-    # from the data MOSEE already holds.
-    if _finite(fcf_latest) and float(fcf_latest) < 0 and _finite(cash_latest):
-        quarterly_burn = abs(float(fcf_latest)) / 4.0
-        if quarterly_burn > 0:
-            runway = float(cash_latest) / quarterly_burn
-            if runway < _MIN_CASH_RUNWAY_QUARTERS:
-                exclusions.append(
-                    f"cash runway {runway:.1f} quarters at the current burn is below "
-                    f"{_MIN_CASH_RUNWAY_QUARTERS} — an equity raise at the bottom is the "
-                    f"likely outcome and it lands on existing holders"
-                )
-                return 0.0
-            if runway < _MIN_CASH_RUNWAY_QUARTERS * 2:
-                factor *= 0.75
-                flags.append(f"cash runway {runway:.1f} quarters — thin")
+    factor = 1.0
+    if runway is not None and runway < _MIN_CASH_RUNWAY_QUARTERS * 2:
+        factor *= 0.75
+        flags.append(f"cash runway {runway:.1f} quarters — thin")
 
     # Smooth degradation approaching the gate.
     worst = max([v for v in (cur_lev, nrm_lev) if _finite(v)], default=None)
@@ -747,8 +764,9 @@ def calculate_quality_capitulation(
     cash_series = _current_history(bs, "cash_and_equivalents")
     cash_latest = cash_series[-1] if cash_series else bs.get("cash_on_hand")
 
+    debt = _current_history(bs, "total_debt")
     result.survival_factor = _survival_factor(
-        norm, norm.current_ebit, interest_coverage, fcf_latest, cash_latest,
+        norm, debt[-1] if debt else None, interest_coverage, fcf_latest, cash_latest,
         result.exclusions, result.red_flags)
 
     market_cap = m.get("market_cap")

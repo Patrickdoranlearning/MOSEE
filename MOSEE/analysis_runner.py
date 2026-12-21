@@ -24,6 +24,7 @@ from MOSEE.financial_history import HISTORY_SOURCE
 from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
+from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.sectors import _is_unmodeled_financial
 
 
@@ -118,7 +119,7 @@ def _to_common(amount, net, common):
     return amount - max(0, net - common)
 
 
-def _earnings_basis(income, total_debt=None, audit=None):
+def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
     if audit is None:
         audit = {}
     net = income['net_income_latest']
@@ -134,10 +135,14 @@ def _earnings_basis(income, total_debt=None, audit=None):
         window = {key: _fiscal_window(series, year, NORMAL_WINDOW_YEARS)
                   for key, series in dict(income, net_income=history).items()
                   if isinstance(series, pd.Series)}
-        result = calculate_normalized_earnings({'income_statement': window})
+        statements = {'income_statement': window}
+        if depreciation is not None:
+            statements['cash_flow'] = {'depreciation': _fiscal_window(depreciation, year, NORMAL_WINDOW_YEARS)}
+        result = calculate_normalized_earnings(statements)
         if result.normalized_net_income is not None:
             amount = _to_common(result.normalized_net_income, net, common)
-            audit.update(through_cycle_common=amount, module_confidence=result.confidence)
+            audit.update(through_cycle_common=amount, module_confidence=result.confidence,
+                         normal_ebitda=result.normalized_ebitda)
             if amount > latest:
                 interest = income.get('interest_expense_latest')
                 if pd.isna(interest) and total_debt == 0:
@@ -381,17 +386,15 @@ def run_single_analysis(
         # Income statement metrics
         income_dic = income_statement_data_dic(income_statement)
         total_debt_latest = latest_value(balance_sheet_dic['total_debt'])
+        cf_dic = cash_flow_data_dic(cash_flow)
         earnings_audit = {}
         # A stale balance sheet cannot verify zero debt in the income year.
         same_year = balance_sheet.columns[-1].year == income_statement.columns[-1].year
         normal, normal_method, normal_years = _earnings_basis(
-            income_dic, total_debt_latest if same_year else None, earnings_audit)
+            income_dic, total_debt_latest if same_year else None, earnings_audit, cf_dic['depreciation'])
         net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement,
                                              normal_earnings=normal, one_off_gains=income_dic['one_off_gains'])
         valuation_income = dict(net_income_dic, net_income_average=normal)
-
-        # Cash flow metrics
-        cf_dic = cash_flow_data_dic(cash_flow)
 
         # Owner earnings (Buffett)
         owners_earnings_dic = get_owners_earnings(income_statement, cash_flow, cf_dic)
@@ -1056,6 +1059,18 @@ def run_single_analysis(
             all_metrics['price_history_monthly'] = price_history
         else:
             all_metrics['price_history_monthly'] = []
+
+        current_ebitda = latest_value(income_dic['ebitda'])
+        current_cash_flow = cash_flow.columns[-1].year == income_statement.columns[-1].year
+        if current_ebitda is None and current_cash_flow and ebit is not None and cf_dic['depreciation_latest'] is not None:
+            current_ebitda = ebit + cf_dic['depreciation_latest']
+        debt = total_debt_latest if same_year else None
+        all_metrics['survival_checks'] = survival_checks(
+            interest_coverage=interest_coverage, total_debt=debt,
+            net_debt=debt - liquid_assets if debt is not None and liquid_assets is not None else None,
+            current_ebitda=current_ebitda, normal_ebitda=earnings_audit.get('normal_ebitda'),
+            fcf_latest=cf_dic['fcf_latest'] if current_cash_flow else None,
+            cash_latest=balance_sheet_dic['cash_onhand'] if same_year else None)
 
         # Generate intelligence report
         intel_report = generate_mosee_intelligence(
