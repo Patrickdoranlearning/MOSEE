@@ -22,6 +22,7 @@ from typing import Dict, Any, Optional, List
 from enum import Enum
 
 from .sectors import outside_model
+from .fundamental_analysis.normalized_earnings import MIN_YEARS_FOR_NORMALISATION
 from .valuation_range import (
     available_methods,
     CompositeValuationRange,
@@ -520,6 +521,7 @@ def _determine_verdict(
     burns_cash: bool = False,
     profitable: bool = False,
     averaged_fcf: bool = False,
+    research_reason: Optional[str] = None,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -624,7 +626,14 @@ def _determine_verdict(
                                   InvestmentVerdict.ACCUMULATE):
             v = InvestmentVerdict.WATCHLIST
             summary = "WATCHLIST: Latest free cash flow was negative. DCF uses the positive average."
-        rationale = {"gates": gates, "thresholds": thresholds, "summary": summary}
+        research_cap = bool(research_reason and verdict in (
+            InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY, InvestmentVerdict.ACCUMULATE))
+        if research_cap:
+            v = InvestmentVerdict.WATCHLIST
+            summary = f"WATCHLIST: {research_reason}"
+            gates.append({"gate": "Earnings history", "passed": False, "detail": research_reason})
+        rationale = {"gates": gates, "thresholds": thresholds, "summary": summary,
+                     "research_cap": research_cap}
         return v, rationale
 
     if is_unmodeled_financial:
@@ -984,6 +993,9 @@ def generate_mosee_intelligence(
     gate_ratio = mos_ratio
     if valuation.burns_cash and valuation.earnings_reference:
         gate_ratio = current_price / valuation.earnings_reference
+    years = metrics.get('observed_income_years')
+    research_reason = ("short history: research only"
+                       if years is not None and years < MIN_YEARS_FOR_NORMALISATION else None)
     verdict, verdict_rationale = _determine_verdict(
         has_mos,
         quality_score,
@@ -999,6 +1011,7 @@ def generate_mosee_intelligence(
         burns_cash=valuation.burns_cash,
         profitable=_finite_positive(metrics.get('net_income_latest')),
         averaged_fcf=valuation.averaged_fcf,
+        research_reason=research_reason,
         dropped_methods=metrics.get('dropped_methods'),
     )
     
@@ -1012,7 +1025,7 @@ def generate_mosee_intelligence(
                       "detail": "Excluded from the credible minimum but retained in the weighted mean: "
                                 + ", ".join(valuation.ignored_methods)})
 
-    if valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST):
+    if verdict_rationale.get("research_cap") or valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST):
         recommendation = verdict_rationale["summary"]
     elif verdict == InvestmentVerdict.STRONG_BUY:
         recommendation = f"Strong Buy - Quality business with excellent margin of safety"
@@ -1104,7 +1117,9 @@ def generate_mosee_intelligence(
         strengths.append(f"Fast payback ({years_to_payback:.1f} years)")
 
     # Generate action items
-    action_items = _generate_action_items(verdict, buy_below, current_price, ticker)
+    action_items = (["Review additional annual statements before considering an investment."]
+                    if verdict_rationale.get("research_cap")
+                    else _generate_action_items(verdict, buy_below, current_price, ticker))
 
     # Business-quality breakdown payload; stamp the ONE canonical grade (registry
     # #4) onto it so the web/PDF surfaces have a grade without inventing a scale.

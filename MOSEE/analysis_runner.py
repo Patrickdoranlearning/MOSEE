@@ -85,6 +85,20 @@ def _book_retention_reason(balance, bs, income, capital):
     return None
 
 
+NORMAL_WINDOW_YEARS = 10
+
+
+def _fiscal_window(series, latest_year, years):
+    return series[(series.index.year > latest_year - years) & (series.index.year <= latest_year)]
+
+
+def _observed_income_years(series):
+    if series.empty:
+        return 0
+    series = _fiscal_window(series, series.index.max().year, NORMAL_WINDOW_YEARS)
+    return len({d.year for d, v in series.items() if pd.notna(v) and math.isfinite(v)})
+
+
 def _current_eps(income, shares, earnings_pattern=None):
     """
     Common earnings over CURRENT shares, so a split after the filing cannot distort it.
@@ -689,6 +703,8 @@ def run_single_analysis(
             'missing_critical_rows': missing_critical_rows,
             'dropped_methods': dropped_methods,
             'income_years': income_years,
+            'observed_income_years': _observed_income_years(income_dic['net_income']),
+            'latest_eps': per_share(income_dic['common_income_latest']),
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
             # Shareholder return metrics
