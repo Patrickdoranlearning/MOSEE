@@ -173,6 +173,12 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None, *,
             if income_statement is not None:
                 for label in ('EBIT', 'EBITDA'):
                     window[label.lower()] = income_statement.loc[label] if label in income_statement.index else None
+            # EBITDA lines are held for fewer years than their two parts.
+            # Fill only the missing years, and only where both parts exist.
+            if window.get('ebit') is not None and depreciation is not None:
+                parts = (window['ebit'] + depreciation.abs()).dropna()
+                stated = window.get('ebitda')
+                window['ebitda'] = parts if stated is None else stated.combine_first(parts)
             reason = steady_growth_failure(
                 window, range(year - NORMAL_WINDOW_YEARS + 1, year + 1),
                 original_reporting_currency, balance, splits, period_ends, audit)

@@ -306,13 +306,42 @@ def test_fixed_seed_admission_rates():
             assert admitted == trials
 
 
-@pytest.mark.parametrize('name,alias', [('EBIT', 'Operating Income'), ('EBITDA', 'Normalized EBITDA')])
-def test_reported_lines_required_for_exception(runner, name, alias):
+def test_operating_income_alias_cannot_stand_in_for_ebit(runner):
     analyze, inc, _, _ = runner
-    inc.rename(index={name: alias}, inplace=True)
+    inc.rename(index={'EBIT': 'Operating Income'}, inplace=True)
     metrics = analyze()['all_metrics']
     assert metrics['normal_earnings_method'] == 'normalisation refused'
-    assert name in metrics['earnings_audit']['steady_growth_block']
+    assert 'EBIT' in metrics['earnings_audit']['steady_growth_block']
+
+
+def test_missing_ebitda_is_built_from_its_parts_never_an_adjusted_line(runner):
+    analyze, inc, _, _ = runner
+    inc.rename(index={'EBITDA': 'Normalized EBITDA'}, inplace=True)
+    inc.loc['Normalized EBITDA'] = 1e6
+    metrics = analyze()['all_metrics']
+    assert metrics['normal_earnings_method'] == 'steady growth'
+    parts = inc.loc['EBIT'].tail(5) + 20.
+    assert metrics['earnings_audit']['normal_ebitda'] == pytest.approx(min(parts.iloc[-1], parts.mean()))
+
+
+def test_ebitda_stays_unknown_when_a_part_is_missing():
+    window, balance, splits = example()
+    stated = window['ebitda'].copy()
+    window['ebitda'].iloc[-2] = np.nan
+    net = window['net_income'].iloc[-1]
+    for gap, method in [(None, 'steady growth'), (-2, 'normalisation refused')]:
+        depreciation = pd.Series(20., index=DATES)
+        if gap:
+            depreciation.iloc[gap] = np.nan
+        audit = {}
+        result = _earnings_basis(dict(window, net_income_latest=net, common_income_latest=net), audit=audit,
+                                 depreciation=depreciation, original_reporting_currency='USD',
+                                 balance=balance, splits=splits)
+        assert result[1] == method
+        if gap is None:
+            filled = stated.copy()
+            filled.iloc[-2] = window['ebit'].iloc[-2] + 20.
+            assert audit['normal_ebitda'] == pytest.approx(filled.tail(5).mean())
 
 
 def test_window_ignores_older_history_and_uses_lower_latest_income():
