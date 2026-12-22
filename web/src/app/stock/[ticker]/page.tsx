@@ -120,7 +120,9 @@ export default async function StockDetailPage({ params }: PageProps) {
               <div className="text-sm text-gray-500">Current Price</div>
             </div>
             <div className="flex items-center gap-2">
-              <ReAnalyseButton ticker={stock.ticker} />
+              {/* Live analysis spawns Python, which Vercel can't run (the API
+                  returns 503 there) — so only offer the button where it works. */}
+              {!process.env.VERCEL && <ReAnalyseButton ticker={stock.ticker} />}
               <DownloadReportButton ticker={stock.ticker} />
             </div>
           </div>

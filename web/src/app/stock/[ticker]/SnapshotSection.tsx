@@ -108,7 +108,7 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
         <MetricTile
           label="Quality"
           value={data.qualityGrade || 'N/A'}
-          sublabel={data.qualityScore != null ? `${data.qualityScore}/100` : undefined}
+          sublabel={data.qualityScore != null ? `${Math.round(data.qualityScore)}/100` : undefined}
           color={
             data.qualityGrade === 'A' || data.qualityGrade === 'B' ? 'text-green-600'
               : data.qualityGrade === 'C' ? 'text-yellow-600'
