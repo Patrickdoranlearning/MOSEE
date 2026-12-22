@@ -577,8 +577,12 @@ def _determine_verdict(
     survival = survival or survival_checks()
     issues = [f"survival {status}: {name}" for name, status in survival["checks"].items()
               if status != "pass"]
-    gates.append({"gate": "Survival", "passed": not issues,
-                  "detail": ". ".join(issues) or "All survival checks passed"})
+    detail = ". ".join(issues) or "All survival checks passed"
+    if survival.get("interest_cover_basis") == "inferred":
+        detail += ". Interest cover: pass (estimated)"
+        if survival.get("interest_cover_prior_debt_missing"):
+            detail += ". Prior-year debt unavailable, used latest debt only"
+    gates.append({"gate": "Survival", "passed": not issues, "detail": detail})
     if averaged_fcf:
         gates.append({"gate": "Average free cash flow",
                       "passed": survival["checks"]["cash runway"] == "pass",
@@ -878,6 +882,24 @@ def _generate_action_items(
     return items
 
 
+def _verdict_survival(metrics: Dict[str, Any]) -> dict:
+    if metrics.get('survival_checks'):
+        return metrics['survival_checks']
+
+    # Direct callers historically supplied only coverage and cash flow here.
+    # Additional metrics must not lift their cap outside the inferred case.
+    coverage = metrics.get('interest_coverage')
+    fcf = metrics.get('free_cash_flow')
+    if coverage is None and 'interest_expense' in metrics and metrics['interest_expense'] is None:
+        result = survival_checks(
+            interest_inputs=metrics, fcf_latest=fcf, total_debt=metrics.get('total_debt'),
+            net_debt=metrics.get('net_debt'), current_ebitda=metrics.get('current_ebitda'),
+            normal_ebitda=metrics.get('normal_ebitda'), cash_latest=metrics.get('cash_latest'))
+        if result.get('interest_cover_basis') == 'inferred':
+            return result
+    return survival_checks(interest_coverage=coverage, fcf_latest=fcf)
+
+
 def generate_mosee_intelligence(
     ticker: str,
     current_price: float,
@@ -921,8 +943,7 @@ def generate_mosee_intelligence(
         required_mos = min(required_mos, 0.50)  # 50% discount required
 
     # Build range-based valuation
-    survival = metrics.get('survival_checks') or survival_checks(
-        interest_coverage=metrics.get('interest_coverage'), fcf_latest=metrics.get('free_cash_flow'))
+    survival = _verdict_survival(metrics)
     book_roe = metrics.get('roe')
     valuation_metrics = {
         'survival_checks': survival,

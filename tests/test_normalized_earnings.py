@@ -281,3 +281,27 @@ def test_module_is_price_free():
     polluted["pe_ratio"] = 3.0
     dirty = calculate_normalized_earnings(polluted)
     assert clean.to_dict() == dirty.to_dict()
+
+
+@pytest.mark.parametrize("statements,code", [
+    (_statements(ebit=[100] * 6 + [None]), "missing_current_ebit"),
+    (_statements(ebit=[100] * 5), "insufficient_history"),
+    (_statements(ebit=[100] * 4 + [10, 10]), "prolonged_slump"),
+    # Even the median overflows, leaving no finite estimator.
+    (_statements(ebit=[-1e308] * 6), "no_estimator"),
+    (_statements(ebit=[-100] * 6), "nonpositive_ebit"),
+    (_statements(ebit=[-50] * 3 + [50] * 3, revenue=[500] * 6), "sign_disagreement"),
+    (_statements(ebit=[1] * 6, revenue=[1000] * 6), "near_zero_ebit"),
+    (_statements(ebit=[100] * 6, gross_profit=[200] * 5 + [400]), "dispersion"),
+])
+def test_refusal_codes(statements, code):
+    result = calculate_normalized_earnings(statements)
+    assert result.refusal_code == result.to_dict()["refusal_code"] == code
+    assert result.normalized_ebit is result.normalized_net_income is None
+    assert result.confidence == "NONE"
+
+
+def test_success_has_no_refusal_code():
+    result = calculate_normalized_earnings(_statements(ebit=[100] * 6))
+    assert result.normalized_ebit == 100
+    assert result.refusal_code is None

@@ -231,6 +231,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
     frames = merge_with_yfinance(get_financial_statements(ticker_temp), {})
     sources = ['yfinance']
     currency = None
+    result = {}
 
     def depth():
         return max(len(frame.columns) for frame in frames.values())
@@ -255,7 +256,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
             try:
                 extra = fetch(ticker_temp)
                 if name == 'FMP' and extra:
-                    currency = get_reporting_currency(ticker_temp)
+                    currency = get_reporting_currency(ticker_temp, result)
                     reported = extra.get('reported_currency')
                     if not reported or normalize_currency_code(reported) != normalize_currency_code(currency):
                         print(f"  [History] {ticker_temp}: FMP skipped (currency mismatch {currency} vs {reported})")
@@ -264,9 +265,8 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
             except Exception as exc:
                 print(f"  [Extended History] {name} failed for {ticker_temp}: {exc}")
 
-    result = {}
     if db_client is not None:
-        currency = currency or get_reporting_currency(ticker_temp)
+        currency = currency or get_reporting_currency(ticker_temp, result)
         result['reporting_currency'] = currency
         ignored = Counter()
         warehouse = {}
@@ -476,7 +476,7 @@ def balance_sheet_data_dic(balance_sheet_statements):
 MAX_GAIN_TAX_RELIEF = 0.40
 
 
-def _one_off_gains(statement, litigation_skips=None):
+def _one_off_gains(statement, litigation_skips=None, *, before_tax=False):
     """Deduct only disclosed positive gains, in the statement's currency."""
     gains = pd.Series(0., index=statement.columns)
     for date, column in statement.items():
@@ -511,6 +511,9 @@ def _one_off_gains(statement, litigation_skips=None):
             gross = max(gross, value('Special Income Charges') or 0)
         if gross <= 0:
             continue
+        if before_tax:
+            gains[date] += gross
+            continue
         tax = value('Tax Effect Of Unusual Items')
         if tax is None or (total is not None and total <= 0):
             pretax, provision = value('Pretax Income'), value('Tax Provision')
@@ -518,6 +521,21 @@ def _one_off_gains(statement, litigation_skips=None):
             tax = gross * (rate or 0.)
         gains[date] += gross - min(gross * MAX_GAIN_TAX_RELIEF, max(0., tax))
     return gains
+
+
+_INTEREST_ROWS = ['Interest Expense', 'Interest Expense Non Operating']
+
+
+def interest_cover_inputs(statement: pd.DataFrame) -> Dict[str, Any]:
+    """Read the current cells before sign normalization or the EBIT fallback."""
+    latest = statement.iloc[:, -1]
+
+    def reported(names):
+        return next((latest[name] for name in names if pd.notna(latest.get(name))), None)
+
+    return dict(interest_expense=reported(_INTEREST_ROWS), ebit=reported(['EBIT']),
+                operating_income=reported(['Operating Income', 'Operating Profit']),
+                ebit_gains_latest=latest_value(_one_off_gains(statement.iloc[:, -1:], before_tax=True)))
 
 
 def income_statement_data_dic(income_statement):
@@ -571,10 +589,7 @@ def income_statement_data_dic(income_statement):
     # NOTE: 'Net Interest Income' is deliberately NOT a fallback here — it is a
     # bank's REVENUE line, and .abs()'ing it into "interest expense" produces
     # garbage coverage ratios for financials.
-    interest_expense = _get_row_safe(income_statement, [
-        'Interest Expense',
-        'Interest Expense Non Operating'
-    ], None)
+    interest_expense = _get_row_safe(income_statement, _INTEREST_ROWS, None)
     # Interest expense is typically negative, make it positive for ratio calculation
     if isinstance(interest_expense, pd.Series):
         interest_expense = interest_expense.abs()

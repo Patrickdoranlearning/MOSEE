@@ -75,3 +75,96 @@ def test_normal_ebitda_uses_earnings_window_and_never_substitutes_current():
     _earnings_basis(income_statement_data_dic(frame.iloc[:, -5:]), audit=audit)
     assert audit.get('normal_ebitda') is None
     assert report(normal_ebitda=None).verdict.value == 'WATCHLIST'
+
+
+def missing_interest(**overrides):
+    inputs = dict(interest_expense=None, ebit=125., operating_income=150., ebit_gains_latest=0.,
+                  income_year=2025, balance_year=2025, prior_debt=450.,
+                  original_reporting_currency='USD')
+    return {**inputs, **overrides}
+
+
+@pytest.mark.parametrize('changes', [
+    dict(ebit=124.5),  # 24.9%
+    dict(ebit=None), dict(ebit=float('nan')), dict(ebit=0), dict(ebit=-1),
+    dict(operating_income=124), dict(ebit_gains_latest=1), dict(ebit_gains_latest=None),
+    dict(interest_expense=0), dict(interest_expense=-2), dict(interest_expense=2),
+    dict(balance_year=2024), dict(balance_year=None, income_year=None),
+    dict(original_reporting_currency='BRL'), dict(original_reporting_currency=None),
+    dict(industry='Banks - Regional'), dict(is_unmodeled_financial=True),
+    dict(prior_debt=501),
+])
+def test_inference_cannot_turn_uncertainty_into_failure_or_pass(changes):
+    result = checks(interest_coverage=None, interest_inputs=missing_interest(**changes))
+    assert result['overall'] == result['checks']['interest cover'] == 'unknown'
+    assert 'interest_cover_basis' not in result
+
+
+def test_inference_requires_explicit_missing_expense_and_positive_debt():
+    inputs = missing_interest()
+    for debt, expected in [(None, 'unknown'), (0, 'pass'), (-1, 'unknown')]:
+        result = checks(interest_coverage=None, total_debt=debt, interest_inputs=inputs)
+        assert result['checks']['interest cover'] == expected
+        assert 'interest_cover_basis' not in result
+    assert checks(interest_coverage=1.49, interest_inputs=inputs)['overall'] == 'fail'
+    del inputs['interest_expense']
+    assert checks(interest_coverage=None, interest_inputs=inputs)['overall'] == 'unknown'
+
+
+def test_inference_at_threshold_uses_worse_debt_and_lower_profit():
+    inputs = missing_interest(ebit=200, operating_income=155, ebit_gains_latest=5, prior_debt=600)
+    result = checks(interest_coverage=None, interest_inputs=inputs)
+    assert result['overall'] == result['checks']['interest cover'] == 'pass'
+    assert result['interest_coverage'] is None
+    assert result['interest_cover_basis'] == 'inferred'
+    assert result['interest_cover_ebit'] == 150
+    assert result['interest_cover_debt'] == 600
+    assert result['interest_cover_rate'] == pytest.approx(1 / 6)
+    assert not result['interest_cover_prior_debt_missing']
+    assert result['total_debt'] == 500
+
+
+def test_estimate_reaches_verdict_without_overriding_other_checks():
+    inputs = missing_interest(original_reporting_currency='GBp', prior_debt=None, operating_income=None)
+    for normal, passed in [(200, True), (None, False)]:
+        result = report(interest_coverage=None, interest_inputs=inputs, normal_ebitda=normal)
+        gate = next(g for g in result.verdict_rationale['gates'] if g['gate'] == 'Survival')
+        assert gate['passed'] is passed
+        assert 'pass (estimated)' in gate['detail'] and 'latest debt only' in gate['detail']
+        assert (result.verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')) is passed
+
+
+def test_direct_intelligence_uses_the_same_missing_interest_rule():
+    metrics = dict(missing_interest(), earnings_equity=.2, eps=10, book_value_per_share=80,
+                   owner_earnings_per_share=10, shares_outstanding=1, free_cash_flow=10,
+                   total_debt=500, net_debt=500, current_ebitda=100, normal_ebitda=200)
+    result = generate_mosee_intelligence('X', 1, metrics)
+    assert result.verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')
+    assert 'pass (estimated)' in str(result.verdict_rationale['gates'])
+    metrics['interest_expense'] = 0
+    assert generate_mosee_intelligence('X', 1, metrics).verdict.value == 'WATCHLIST'
+
+
+def test_direct_observed_cover_keeps_existing_survival_cap():
+    metrics = dict(earnings_equity=.2, eps=10, book_value_per_share=80,
+                   owner_earnings_per_share=10, shares_outstanding=1, free_cash_flow=10,
+                   total_debt=500, net_debt=500, current_ebitda=100, normal_ebitda=200,
+                   interest_expense=10, interest_coverage=12.5)
+    result = generate_mosee_intelligence('X', 1, metrics)
+    assert result.verdict.value == 'WATCHLIST'
+    assert 'survival unknown: normal leverage' in result.recommendation
+
+
+def test_inferred_pass_never_lifts_unknown_interest_earnings_guard():
+    dates = pd.date_range('2020-12-31', periods=6, freq='YE')
+    frame = pd.DataFrame({'Net Income': [75.] * 5 + [20.], 'Total Revenue': 1000.,
+                          'EBIT': 125., 'Gross Profit': 300.}, index=dates).T
+    audit = {}
+    amount, _, _ = _earnings_basis(income_statement_data_dic(frame), total_debt=500, audit=audit)
+    assert amount == 20 and audit['guard'] == 'unknown interest'
+    survival = checks(interest_coverage=None, interest_inputs=missing_interest())
+    assert survival['overall'] == 'pass'
+    result = generate_mosee_intelligence('X', 1, dict(
+        earnings_equity=.2, eps=10, book_value_per_share=80, owner_earnings_per_share=10,
+        shares_outstanding=1, free_cash_flow=10, earnings_audit=audit, survival_checks=survival))
+    assert result.verdict.value == 'WATCHLIST' and result.verdict_rationale['research_cap']

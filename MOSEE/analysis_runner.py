@@ -163,6 +163,7 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
             return amount, 'through cycle', result.years_used
         method = 'normalisation refused'
         audit['refusal'] = result.notes[-1]
+        audit['refusal_code'] = result.refusal_code
     else:
         method = 'short history'
     recent = _fiscal_window(history, year, FALLBACK_WINDOW_YEARS)
@@ -201,7 +202,7 @@ def run_single_analysis(
     from MOSEE.data_retrieval.fundamental_data import (
         fundamental_downloads, net_income_expected,
         balance_sheet_data_dic, dividends_expected_dic, stock_buybacks_expected,
-        income_statement_data_dic, cash_flow_data_dic,
+        income_statement_data_dic, cash_flow_data_dic, interest_cover_inputs,
         get_owners_earnings, get_invested_capital, get_shares_outstanding, latest_value,
         dataframe_to_json
     )
@@ -299,7 +300,7 @@ def run_single_analysis(
         # ========== SAVE TO FINANCIAL HISTORY WAREHOUSE ==========
         # Stored in original reporting currency (before USD conversion).
         # Replace legacy rows once, then preserve corrected history.
-        reporting_currency = fundamentals.get('reporting_currency') or get_reporting_currency(ticker)
+        reporting_currency = fundamentals.get('reporting_currency') or get_reporting_currency(ticker, fundamentals)
         if db_client is not None:
             wh_saved = 0
             wh_saved += db_client.save_financial_history(
@@ -1076,8 +1077,18 @@ def run_single_analysis(
         if current_ebitda is None and current_cash_flow and ebit is not None and cf_dic['depreciation_latest'] is not None:
             current_ebitda = ebit + cf_dic['depreciation_latest']
         debt = total_debt_latest if same_year else None
+        interest_inputs = None
+        if interest_expense is None and debt is not None and debt > 0:
+            year = income_statement.columns[-1].year
+            debt_history = balance_sheet_dic['total_debt']
+            interest_inputs = dict(
+                interest_cover_inputs(income_statement),
+                prior_debt=latest_value(debt_history[debt_history.index.year == year - 1]),
+                income_year=year, balance_year=balance_sheet.columns[-1].year,
+                original_reporting_currency=fundamentals.get('original_reporting_currency'),
+                is_unmodeled_financial=unmodeled)
         all_metrics['survival_checks'] = survival_checks(
-            interest_coverage=interest_coverage, total_debt=debt,
+            interest_coverage=interest_coverage, total_debt=debt, interest_inputs=interest_inputs,
             net_debt=debt - liquid_assets if debt is not None and liquid_assets is not None else None,
             current_ebitda=current_ebitda, normal_ebitda=earnings_audit.get('normal_ebitda'),
             fcf_latest=cf_dic['fcf_latest'] if current_cash_flow else None,

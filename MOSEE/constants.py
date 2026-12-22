@@ -12,6 +12,12 @@ from typing import Optional
 # Annual base rate for projected cash flows and range scenarios.
 DISCOUNT_RATE = 0.10
 
+# Eligibility depends on the original statement currency, before FX conversion.
+LOW_INFLATION_CURRENCIES = frozenset({
+    'USD', 'EUR', 'GBP', 'GBp', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK',
+    'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'TWD', 'KRW', 'ILS',
+})
+
 
 # ---------------------------------------------------------------------------
 # Price-history window

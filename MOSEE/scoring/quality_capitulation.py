@@ -58,6 +58,8 @@ from typing import Any, Dict, List, Optional
 import math
 
 from MOSEE.capitulation import calculate_capitulation_metrics
+from MOSEE.constants import LOW_INFLATION_CURRENCIES
+from MOSEE.sectors import outside_model
 from MOSEE.qc_assessment import (
     NarrativeAssessment,
     evaluate_assessment,
@@ -110,6 +112,7 @@ _MONTHS_SINCE_PEAK_STALE = 60
 # not pay this quarter's coupon. This test is NEVER computed on normalised
 # earnings.
 _MIN_INTEREST_COVERAGE = 1.5
+_MIN_EBIT_TO_DEBT = 0.25
 # Dual gate. A creditor writes covenants on current EBITDA, so testing leverage
 # only on the normalised figure means an optimistic normalisation makes a company
 # look cheaper AND safer from the same error in the same direction.
@@ -293,8 +296,34 @@ def drawdown_score(drawdown: Optional[float]) -> Optional[float]:
     return 1.0 - _ramp(d, _DRAWDOWN_PLATEAU_END, _DRAWDOWN_ZERO_AT)
 
 
+def _inferred_cover(inputs: Dict[str, Any], total_debt: Optional[float]) -> Dict[str, Any]:
+    """Verdict only. An explicit missing expense is distinct from an absent input."""
+    year = inputs.get("income_year")
+    ebit = inputs.get("ebit")
+    gains = inputs.get("ebit_gains_latest")
+    if ("interest_expense" not in inputs or inputs["interest_expense"] is not None
+            or not _finite(total_debt) or float(total_debt) <= 0
+            or not _finite(year) or float(year) <= 0 or year != inputs.get("balance_year")
+            or inputs.get("original_reporting_currency") not in LOW_INFLATION_CURRENCIES
+            or outside_model(inputs) or not _finite(ebit) or not _finite(gains) or float(gains) < 0):
+        return {}
+
+    operating = inputs.get("operating_income")
+    cautious = min(float(ebit), float(operating)) if _finite(operating) else float(ebit)
+    cautious -= float(gains)
+    prior = inputs.get("prior_debt")
+    debt = max(float(total_debt), float(prior)) if _finite(prior) else float(total_debt)
+    if cautious <= 0 or cautious < _MIN_EBIT_TO_DEBT * debt:
+        return {}
+    # The stress rate is the 25% boundary divided by 1.5, never a reported coupon.
+    return dict(interest_cover_basis="inferred", interest_cover_ebit=cautious,
+                interest_cover_debt=debt, interest_cover_prior_debt_missing=not _finite(prior),
+                interest_cover_rate=_MIN_EBIT_TO_DEBT / _MIN_INTEREST_COVERAGE)
+
+
 def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
-                    current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None):
+                    current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None,
+                    interest_inputs=None):
     """Report each constraint independently. Only the consumer decides how to handle unknowns."""
     def test(value, condition):
         if not _finite(value):
@@ -318,11 +347,16 @@ def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
         "cash runway": "pass" if _finite(fcf_latest) and fcf_latest >= 0 else
         test(runway, lambda x: x >= _MIN_CASH_RUNWAY_QUARTERS),
     }
+    inferred = {}
+    if interest_inputs and interest_coverage is None and checks["interest cover"] == "unknown":
+        inferred = _inferred_cover(interest_inputs, total_debt)
+        if inferred:
+            checks["interest cover"] = "pass"
     overall = next(s for s in ("fail", "unknown", "pass") if s in checks.values())
     return dict(overall=overall, checks=checks, interest_coverage=interest_coverage,
                 total_debt=total_debt, net_debt=net_debt, current_ebitda=current_ebitda,
                 normal_ebitda=normal_ebitda, current_leverage=current, normal_leverage=normal,
-                fcf_latest=fcf_latest, cash_latest=cash_latest, runway_quarters=runway)
+                fcf_latest=fcf_latest, cash_latest=cash_latest, runway_quarters=runway, **inferred)
 
 
 def _survival_factor(norm, total_debt, interest_coverage,

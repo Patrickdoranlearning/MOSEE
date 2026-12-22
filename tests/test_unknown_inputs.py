@@ -54,7 +54,8 @@ def inputs(monkeypatch):
     prices = pd.DataFrame(dict(Close=[1., 1.], Low=[1., 1.], High=[1., 1.]),
                           index=pd.to_datetime(['2024-01-01', '2024-12-31']))
     monkeypatch.setattr(market, 'get_stock_data', lambda *_: (prices, 10, 'USD'))
-    monkeypatch.setattr(market, 'get_reporting_currency', lambda _: 'USD')
+    monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info',
+                        lambda _: {'financialCurrency': 'USD'})
     monkeypatch.setattr(market, 'get_scuttlebutt_info', lambda _: {'employee_count': 100})
     monkeypatch.setattr(fd, 'get_shares_outstanding', lambda _: 10)
     monkeypatch.setattr(fd, 'fundamental_downloads', lambda _, db_client: data)
@@ -370,3 +371,41 @@ def test_litigation_needs_same_year_sign_confirmation():
                      '2023': 'unusual-items total disagrees in sign'}
     statement.loc['Gain On Sale Of Assets'] = 40.
     assert fd._one_off_gains(statement).tolist() == [30, 30, 30, 75]
+
+
+def test_runner_inferred_cover_does_not_change_capitulation_or_scores(inputs, monkeypatch):
+    inc = inputs['income_sheet_statements']
+    inc.drop(index='Interest Expense', inplace=True)
+    inc.loc['Operating Income'] = 16.
+    inc.loc['Total Unusual Items'] = 1.
+    inc.loc['Tax Effect Of Unusual Items'] = .25
+    bs = inputs['balance_sheet_statements']
+    bs.loc['Total Debt'] = [500., 500., 60., 50.]
+    metrics = analyze()['all_metrics']
+    survival = metrics['survival_checks']
+    assert survival['interest_cover_basis'] == 'inferred'
+    assert survival['interest_cover_ebit'] == 15
+    assert survival['interest_cover_debt'] == 60
+    assert survival['interest_coverage'] is metrics['interest_coverage'] is None
+    assert 'pass (estimated)' in str(metrics['verdict_rationale']['gates'])
+
+    # Same USD conversion, but trading currency alone does not establish eligibility.
+    monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info', lambda _: {'currency': 'USD'})
+    unknown = analyze()['all_metrics']
+    assert unknown['survival_checks']['checks']['interest cover'] == 'unknown'
+    for field in ('quality_capitulation', 'business_quality_breakdown', 'composite_score', 'earnings_audit'):
+        assert unknown[field] == metrics[field]
+
+
+def test_runner_does_not_backfill_prior_debt_or_substitute_operating_income(inputs):
+    inc = inputs['income_sheet_statements']
+    inc.loc['Interest Expense'] = 0.
+    bs = inputs['balance_sheet_statements']
+    bs.loc['Total Debt'] = [500., 500., np.nan, 50.]
+    assert analyze()['all_metrics']['survival_checks']['checks']['interest cover'] == 'unknown'
+    inc.loc['Interest Expense'] = np.nan
+    survival = analyze()['all_metrics']['survival_checks']
+    assert survival['interest_cover_prior_debt_missing'] and survival['interest_cover_debt'] == 50
+    inc.loc['Operating Income'] = 20.
+    inc.drop(index='EBIT', inplace=True)
+    assert analyze()['all_metrics']['survival_checks']['checks']['interest cover'] == 'unknown'

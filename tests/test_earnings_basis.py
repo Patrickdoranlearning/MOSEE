@@ -33,3 +33,16 @@ def test_short_history_uses_fiscal_dates_even_with_gaps():
     assert _observed_income_years(history) == 5
     history.loc[pd.Timestamp('2018')] = 10.
     assert _observed_income_years(history) == 6
+
+
+def test_refusal_audit_preserves_text_and_code():
+    from MOSEE.analysis_runner import _earnings_basis
+
+    dates = pd.date_range('2019-12-31', periods=6, freq='YE')
+    income = dict(net_income_latest=75, common_income_latest=75,
+                  net_income=pd.Series(75, index=dates), ebit=pd.Series(100, index=dates),
+                  gross_profit=pd.Series([200] * 5 + [400], index=dates))
+    audit = {}
+    assert _earnings_basis(income, audit=audit) == (75, 'normalisation refused', 5)
+    assert audit['refusal_code'] == 'dispersion'
+    assert 'estimators disagree' in audit['refusal']

@@ -84,7 +84,8 @@ def test_deep_warehouse_is_last_and_rejections_logged_once(monkeypatch, capsys):
     db.rows['income_statement', 2011]['source'] = 'old'
     db.rows['income_statement', 2012]['currency'] = 'EUR'
     db.rows['balance_sheet', 2026] = dict(source='old', currency='USD', fiscal_year=2026, data={'Debt': 40})
-    monkeypatch.setattr(fd, 'get_reporting_currency', lambda _: 'USD')
+    monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info',
+                        lambda _: {'financialCurrency': 'USD'})
     monkeypatch.setattr(fd, 'get_financial_statements',
                         lambda _: {'financials': frame('2025-12-31', Yahoo=0)})
     monkeypatch.setattr(fd, 'yahoo_ts_get_extended_financials', lambda _: None)

@@ -140,6 +140,7 @@ class NormalizedEarnings:
     confidence: str = "NONE"          # HIGH | MEDIUM | LOW | NONE
     years_used: int = 0
     notes: List[str] = field(default_factory=list)
+    refusal_code: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -162,6 +163,7 @@ class NormalizedEarnings:
             "confidence": self.confidence,
             "years_used": self.years_used,
             "notes": list(self.notes),
+            "refusal_code": self.refusal_code,
         }
 
 
@@ -501,6 +503,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
 
     if result.current_ebit is None:
         result.notes.append("current EBIT unavailable")
+        result.refusal_code = "missing_current_ebit"
         return result
 
     # --- history gate ---
@@ -515,6 +518,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
             f"only {len(ebit)} year(s) of EBIT — below the {MIN_YEARS_FOR_NORMALISATION}-year "
             f"minimum; no normalised figure published"
         )
+        result.refusal_code = "insufficient_history"
         return result
 
     # ADAPTIVE RULE: the window must be long enough to OUTVOTE the slump.
@@ -539,6 +543,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
             f"{slump_years} consecutive depressed year(s) require >= {required_years} years of "
             f"history to normalise through; only {len(ebit)} available — no figure published"
         )
+        result.refusal_code = "prolonged_slump"
         return result
 
     # --- the three estimators ---
@@ -554,6 +559,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
     if not available:
         result.confidence = "NONE"
         result.notes.append("no estimator produced a figure — earning power not established")
+        result.refusal_code = "no_estimator"
         return result
 
     normalized_ebit = _median(available)
@@ -562,6 +568,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
         result.notes.append(
             "normalised EBIT is not positive — no through-cycle earning power to look back to"
         )
+        result.refusal_code = "nonpositive_ebit"
         return result
 
     # Sign / near-zero guards. Without these, a median at or below zero makes
@@ -572,6 +579,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
         result.notes.append(
             "estimators disagree on the SIGN of through-cycle earnings — refusing to normalise"
         )
+        result.refusal_code = "sign_disagreement"
         return result
     latest_rev = [r for _, r in revenue if _finite(r) and r > 0]
     if latest_rev and normalized_ebit < _MIN_NORMALISED_EBIT_AS_REVENUE_FRACTION * latest_rev[-1]:
@@ -580,6 +588,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
             "normalised EBIT is too close to zero relative to revenue for any multiple "
             "built on it to carry meaning"
         )
+        result.refusal_code = "near_zero_ebit"
         return result
 
     result.normalized_ebit = float(normalized_ebit)
@@ -604,6 +613,7 @@ def calculate_normalized_earnings(financial_statements: Optional[Dict[str, Any]]
             f"estimators disagree by {result.dispersion:.0%} of the median — that is a regime "
             f"change, not a noisy estimate; refusing to publish a normalised figure"
         )
+        result.refusal_code = "dispersion"
         return result
 
     if len(available) < 2:

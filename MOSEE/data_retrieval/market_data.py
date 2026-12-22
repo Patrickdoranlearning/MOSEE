@@ -302,7 +302,7 @@ def convert_dataframe_to_usd(df: pd.DataFrame, from_currency: str, exchange_rate
 
 
 
-def get_reporting_currency(ticker: str) -> str:
+def get_reporting_currency(ticker: str, metadata=None) -> str:
     """
     Get the currency in which a company reports its financial statements.
 
@@ -310,8 +310,11 @@ def get_reporting_currency(ticker: str) -> str:
         ticker: Stock ticker symbol
 
     Returns:
-        Currency code (e.g., 'USD', 'JPY', 'EUR')
+        Currency code (e.g., 'USD', 'JPY', 'EUR'). The optional metadata
+        records the original code only, never a trading or exchange fallback.
     """
+    if metadata is not None:
+        metadata['original_reporting_currency'] = None
     # Import rate limiter utilities
     from MOSEE.data_retrieval.rate_limiter import get_ticker_info as rl_get_ticker_info
 
@@ -325,6 +328,8 @@ def get_reporting_currency(ticker: str) -> str:
         reporting_currency = info.get('financialCurrency')
 
         if reporting_currency:
+            if metadata is not None:
+                metadata['original_reporting_currency'] = reporting_currency
             return normalize_currency_code(reporting_currency)
 
         # Fallback to trading currency if reporting currency not available

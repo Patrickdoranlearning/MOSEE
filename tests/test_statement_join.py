@@ -50,7 +50,8 @@ def test_same_depth_chain_and_currency_guard(monkeypatch, currency, expected):
     monkeypatch.setattr(fd, 'edgar_get_extended_financials', lambda _: source('SEC', 3))
     monkeypatch.setattr(fd, 'fmp_get_extended_financials',
                         lambda _: dict(source('FMP', 4), reported_currency=currency))
-    monkeypatch.setattr(fd, 'get_reporting_currency', lambda _: 'EUR')
+    monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info',
+                        lambda _: {'financialCurrency': 'EUR'})
     db = SimpleNamespace(get_financial_history=lambda *_: {
         'years': ['2025'], 'period_ends': {'2025': '2025-09-30'}, 'line_items': {'Stored': {'2025': 5}}})
     frame = fd.fundamental_downloads('TEST', db_client=db)['income_sheet_statements']
