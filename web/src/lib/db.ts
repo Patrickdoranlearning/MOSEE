@@ -6,7 +6,18 @@
  */
 
 import { sql } from '@/lib/pg'
+import { hideOldRating, OLD_RULES } from '@/types/mosee'
 import type { StockAnalysis, StockSummary, DashboardRow, PickRow, TopPick, StockRawData, RawFinancialStatement, ScreenerRow, Verdict, QCAssessment } from '@/types/mosee'
+
+// True for a rating made under the old rules: its run has no methodology stamp, or a
+// "bagger" one. Any later stamp counts as current. For use inside SELECTs that read
+// mosee_stock_analyses; both constants are fixed text, never user input.
+const IS_OLD_RULES = `COALESCE((
+  SELECT COALESCE(run.scope->>'methodology', 'bagger') LIKE 'bagger%'
+  FROM mosee_analysis_runs run
+  WHERE run.id = mosee_stock_analyses.run_id
+), true)`
+const RATING = `CASE WHEN ${IS_OLD_RULES} THEN '${OLD_RULES}' ELSE verdict END AS verdict`
 
 /**
  * Convert PostgreSQL NUMERIC fields (returned as strings) to JavaScript numbers.
@@ -20,7 +31,7 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
     'confidence_score', 'implied_annual_return'
   ]
 
-  const result = { ...row } as Record<string, unknown>
+  const result = hideOldRating(row)
 
   for (const field of numericFields) {
     if (result[field] !== null && result[field] !== undefined) {
@@ -39,7 +50,7 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
 async function queryListings(columns: string[], order: string, params: number[] = []) {
   const select = (fields: string[]) => sql.query(`
     SELECT ticker, verdict, ${columns.join(', ')} FROM (
-      SELECT DISTINCT ON (ticker) ticker, verdict, ${fields.join(', ')}
+      SELECT DISTINCT ON (ticker) ticker, ${RATING}, ${fields.join(', ')}
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
     ) latest
@@ -126,17 +137,17 @@ export async function getAnalysisStats(): Promise<{
   buyCount: number
   analysisDate: string | null
 } | null> {
-  const { rows } = await sql`
+  const { rows } = await sql.query(`
     SELECT
       COUNT(*) as total_analyzed,
       COUNT(*) FILTER (WHERE verdict IN ('STRONG BUY', 'BUY', 'ACCUMULATE')) as buy_count,
       MAX(analysis_date) as analysis_date
     FROM (
-      SELECT DISTINCT ON (ticker) verdict, analysis_date
+      SELECT DISTINCT ON (ticker) ${RATING}, analysis_date
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
     ) latest
-  `
+  `)
   
   if (rows.length === 0) {
     return null
@@ -156,13 +167,13 @@ export async function getAnalysisStats(): Promise<{
  * @param ticker - Stock ticker symbol (e.g., "AAPL")
  */
 export async function getStockAnalysis(ticker: string): Promise<StockAnalysis | null> {
-  const { rows } = await sql`
-    SELECT *
+  const { rows } = await sql.query(`
+    SELECT *, ${IS_OLD_RULES} AS old_rules
     FROM mosee_stock_analyses
-    WHERE UPPER(ticker) = UPPER(${ticker})
+    WHERE UPPER(ticker) = UPPER($1)
     ORDER BY analysis_date DESC
     LIMIT 1
-  `
+  `, [ticker])
 
   if (rows.length === 0) {
     return null
@@ -245,17 +256,17 @@ export async function getFinancialHistory(ticker: string): Promise<{
  * Returns the latest analysis for each peer, excluding the given ticker.
  */
 export async function getIndustryPeers(industry: string, excludeTicker: string): Promise<StockAnalysis[]> {
-  const { rows } = await sql`
+  const { rows } = await sql.query(`
     SELECT * FROM (
-      SELECT DISTINCT ON (ticker) *
+      SELECT DISTINCT ON (ticker) *, ${IS_OLD_RULES} AS old_rules
       FROM mosee_stock_analyses
-      WHERE industry = ${industry}
-        AND UPPER(ticker) != UPPER(${excludeTicker})
+      WHERE industry = $1
+        AND UPPER(ticker) != UPPER($2)
       ORDER BY ticker, analysis_date DESC
     ) latest
     ORDER BY quality_score DESC NULLS LAST
     LIMIT 10
-  `
+  `, [industry, excludeTicker])
 
   return rows.map(row => convertNumericFields(row as Record<string, unknown>))
 }
@@ -426,11 +437,11 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
   // the full SELECT first and fall back to the legacy column list on error.
   let rows: Record<string, unknown>[]
   try {
-    const res = await sql`
+    const res = await sql.query(`
       SELECT * FROM (
         SELECT DISTINCT ON (ticker)
           id, ticker, company_name, industry, country, cap_size,
-          current_price, market_cap, verdict, quality_grade, quality_score,
+          current_price, market_cap, ${RATING}, quality_grade, quality_score,
           margin_of_safety, has_margin_of_safety, buy_below_price,
           valuation_conservative, valuation_base, valuation_optimistic,
           pad_mosee, dcf_mosee, book_mosee,
@@ -451,14 +462,14 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
           ELSE 9
         END,
         quality_score DESC NULLS LAST
-    `
+    `)
     rows = res.rows as Record<string, unknown>[]
   } catch {
-    const res = await sql`
+    const res = await sql.query(`
       SELECT * FROM (
         SELECT DISTINCT ON (ticker)
           id, ticker, company_name, industry, country, cap_size,
-          current_price, market_cap, verdict, quality_grade, quality_score,
+          current_price, market_cap, ${RATING}, quality_grade, quality_score,
           margin_of_safety, has_margin_of_safety, buy_below_price,
           valuation_conservative, valuation_base, valuation_optimistic,
           pad_mosee, dcf_mosee, book_mosee,
@@ -479,7 +490,7 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
           ELSE 9
         END,
         quality_score DESC NULLS LAST
-    `
+    `)
     rows = res.rows as Record<string, unknown>[]
   }
 
@@ -495,7 +506,7 @@ export async function getStockSummaries(): Promise<StockSummary[]> {
   ]
 
   return rows.map(row => {
-    const result = { ...row } as Record<string, unknown>
+    const result = hideOldRating(row)
     if (!('implied_annual_return' in result)) result.implied_annual_return = null
     // The fallback query above (pre-migration DB) selects none of the QC columns.
     // Fill them explicitly so a row reads "not assessed" rather than undefined.
@@ -665,10 +676,10 @@ export async function getOutcomeCohortSummary(): Promise<OutcomeCohortSummary[]>
 export async function getScreenerRows(): Promise<ScreenerRow[]> {
   let rows: Record<string, unknown>[]
   try {
-    const res = await sql`
+    const res = await sql.query(`
       SELECT DISTINCT ON (ticker)
         ticker, company_name, industry, country, cap_size, analysis_date,
-        current_price, market_cap, verdict, quality_grade, quality_score,
+        current_price, market_cap, ${RATING}, quality_grade, quality_score,
         margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
         all_metrics->'return_screen' AS return_screen,
         valuation_confidence, confidence_score, confidence_level, implied_annual_return,
@@ -676,19 +687,19 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
         qc_drawdown, qc_normalized_ebit, qc_net_debt_ebitda, qc_statement_years
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
-    `
+    `)
     rows = res.rows as Record<string, unknown>[]
   } catch {
-    const res = await sql`
+    const res = await sql.query(`
       SELECT DISTINCT ON (ticker)
         ticker, company_name, industry, country, cap_size, analysis_date,
-        current_price, market_cap, verdict, quality_grade, quality_score,
+        current_price, market_cap, ${RATING}, quality_grade, quality_score,
         margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
         all_metrics->'return_screen' AS return_screen,
         valuation_confidence, confidence_score, confidence_level
       FROM mosee_stock_analyses
       ORDER BY ticker, analysis_date DESC
-    `
+    `)
     rows = res.rows as Record<string, unknown>[]
   }
 
@@ -701,7 +712,7 @@ export async function getScreenerRows(): Promise<ScreenerRow[]> {
   ]
 
   return rows.map(row => {
-    const result = { ...row } as Record<string, unknown>
+    const result = hideOldRating(row)
     if (!('implied_annual_return' in result)) result.implied_annual_return = null
     for (const field of screenerNumericFields) {
       if (result[field] !== null && result[field] !== undefined) {

@@ -53,7 +53,7 @@ from MOSEE.db_client import MOSEEDatabaseClient, init_database
 # `run_single_analysis` from this module (e.g. scripts/run_test_analysis.py)
 # keep working.
 from MOSEE.analysis_runner import run_single_analysis
-from MOSEE.constants import price_history_start_date
+from MOSEE.constants import METHODOLOGY_VERSION, price_history_start_date
 from MOSEE.data_retrieval import rate_limiter
 from MOSEE.data_retrieval.market_data import (
     SUPPORTED_CURRENCIES,
@@ -93,13 +93,6 @@ CAP_ORDER = {
     cap: rank for rank, cap in enumerate(
         ["mega", "extra_large", "large", "medium", "small", "extra_small"])
 }
-
-# Methodology-version stamp (PLAN-bagger-methodology, task 1.8). Merged into
-# mosee_analysis_runs.scope at run start so PLAN-verdict-outcomes' enrollment can
-# segment cohorts pre/post overhaul (the Phase-2 verdict-flip burst and the
-# quality_score semantic change must not pollute LdP's outcome statistics). Each
-# later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
-METHODOLOGY_VERSION = "interest-cover-1"
 
 # Legacy production defaults — the 7-country × mega/large universe (1,035 tickers)
 # that every run selected before full-market semantics existed. `run_analysis`

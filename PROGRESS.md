@@ -10,7 +10,8 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 - `6164ac7`, `2d31ce7`: when the interest line is missing, survival passes if EBIT is at least 25% of debt; otherwise it stays unknown, never fails. No verdict changed on 60 frozen stocks. quant-reviewer approved. Plan: `plans/PLAN-steady-growth-and-inferred-interest.md`
 - fix(web): test runs no longer count as the daily refresh. The Vercel settings the backup needs are still missing
-- 375 Python tests, tsc, eslint on `src/lib`, web tests and next build pass
+- fix(web): ratings from the old rules show as "Old rules, awaiting refresh" with no advice (862 stocks at the time, including all 7 live BUYs)
+- 377 Python tests, tsc, eslint on `src/lib`, web tests and next build pass
 
 ## 2026-12-22 — Trust the number (live)
 

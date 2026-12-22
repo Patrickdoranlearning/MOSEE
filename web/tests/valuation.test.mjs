@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compareValuation, formatMoS, formatValuation, meetsDoubler, meetsMinimumReturn } from '../src/types/mosee.ts'
+import { compareValuation, formatMoS, formatValuation, hideOldRating, meetsDoubler, meetsMinimumReturn, OLD_RULES } from '../src/types/mosee.ts'
 
 test('unvalued stocks sort after every observed value in either direction', () => {
   const values = [null, 10001, 0, null, -2]
@@ -34,4 +34,28 @@ test('both return screens require valued stocks with each research and survival 
   assert.equal(meetsDoubler({ ...row, confidence_score: 49 }), false)
   assert.equal(meetsDoubler({ ...row, valuation_confidence: 'LOW' }), false)
   assert.equal(meetsDoubler({ ...row, margin_of_safety: 1.01 }), false)
+})
+
+test('a rating from the old rules loses every piece of advice and keeps its figures', () => {
+  const stored = {
+    ticker: 'OLD', verdict: 'STRONG BUY', old_rules: true, current_price: 10,
+    has_margin_of_safety: true, buy_below_price: 12, perspectives: [{ verdict: 'BUY' }],
+    strengths: ['Trading with margin of safety'], concerns: ['High debt'],
+    action_items: ['Consider buying'],
+    all_metrics: { verdict_rationale: {}, recommendation_text: 'Buy', revenue: 5 },
+  }
+  const shown = hideOldRating(stored)
+  assert.equal(shown.verdict, OLD_RULES)
+  assert.equal(shown.has_margin_of_safety, false)
+  assert.equal(shown.buy_below_price, null)
+  for (const list of ['perspectives', 'strengths', 'concerns']) assert.deepEqual(shown[list], [], list)
+  assert.match(shown.action_items[0], /Do not act/)
+  assert.deepEqual(shown.all_metrics, { revenue: 5 })
+  assert.equal(shown.current_price, 10)
+  assert.equal(stored.verdict, 'STRONG BUY')
+})
+
+test('a current rating is left alone, and list rows gain no extra fields', () => {
+  assert.deepEqual(hideOldRating({ verdict: 'BUY', old_rules: false, buy_below_price: 12 }), { verdict: 'BUY', buy_below_price: 12 })
+  assert.deepEqual(hideOldRating({ verdict: OLD_RULES, current_price: 1 }), { verdict: OLD_RULES, current_price: 1 })
 })

@@ -27,7 +27,7 @@ from datetime import datetime
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from MOSEE.constants import price_history_start_date
+from MOSEE.constants import METHODOLOGY_VERSION, price_history_start_date
 
 # Load environment variables from .env file if present
 try:
@@ -110,7 +110,8 @@ def run_on_demand(ticker: str) -> dict:
         # deep-dive cooldown/active checks (getLatestRun/getActiveRun in db.ts).
         # Otherwise a routine web re-analyse re-arms the monthly cooldown and the
         # full-market deep dive can be perpetually skipped.
-        run_id = db.start_analysis_run(kind='on_demand', scope={'on_demand': True})
+        run_id = db.start_analysis_run(kind='on_demand', scope={
+            'on_demand': True, 'methodology': METHODOLOGY_VERSION})
         saved = db.save_analysis_result(run_id, result)
         db.complete_analysis_run(run_id, 1 if saved else 0)
 

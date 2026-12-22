@@ -75,3 +75,12 @@ def price_history_start_date(end_date: Optional[str] = None,
 
     start = end - timedelta(days=int(lookback_years * _DAYS_PER_YEAR))
     return start.strftime("%Y-%m-%d")
+
+# Methodology-version stamp (PLAN-bagger-methodology, task 1.8). Merged into
+# mosee_analysis_runs.scope at run start so PLAN-verdict-outcomes' enrollment can
+# segment cohorts pre/post overhaul (the Phase-2 verdict-flip burst and the
+# quality_score semantic change must not pollute LdP's outcome statistics). Each
+# later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
+# The website labels ratings with no stamp, or a "bagger" one, as old rules
+# (IS_OLD_RULES in web/src/lib/db.ts), so every entry script must write it.
+METHODOLOGY_VERSION = "interest-cover-1"

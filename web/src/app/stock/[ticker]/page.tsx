@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { formatCurrency, formatValuation, formatMoS, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
@@ -128,6 +128,13 @@ export default async function StockDetailPage({ params }: PageProps) {
           </div>
         </div>
       </div>
+
+      {stock.verdict === OLD_RULES && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-6 text-sm text-amber-900">
+          <strong>Old rules, awaiting refresh.</strong> The figures below were worked out under old rules.
+          Do not act on them. The nightly update will replace them.
+        </div>
+      )}
 
       {/* Investment Horizon Note */}
       <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2 mb-6 text-sm text-blue-700">
@@ -317,7 +324,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
             <h2 className="text-lg font-bold text-gray-900 mb-4">Margin of Safety</h2>
             <div className={`text-center p-4 rounded-lg ${stock.has_margin_of_safety ? 'bg-green-50' : 'bg-orange-50'}`}>
               <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
-              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS'}</div>
+              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS'}</div>
             </div>
             {stock.buy_below_price && (
               <div className="mt-4 text-center">

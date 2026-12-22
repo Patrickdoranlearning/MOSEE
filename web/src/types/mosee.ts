@@ -10,6 +10,7 @@ export type Verdict =
   | 'SELL'
   | 'AVOID'
   | 'INSUFFICIENT DATA'
+  | 'Old rules, awaiting refresh'
 
 export type QualityGrade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
 
@@ -475,6 +476,34 @@ export interface AIAnalysis {
   created_at: string
 }
 
+// Shown in place of any rating made before the 2026-12-22 methodology went live.
+export const OLD_RULES: Verdict = 'Old rules, awaiting refresh'
+
+/**
+ * Remove the advice from a rating made under the old rules. `verdict` is already
+ * OLD_RULES on rows where the query replaced it; whole-row reads carry `old_rules`.
+ * The stored row is never changed.
+ */
+export function hideOldRating(row: Record<string, unknown>): Record<string, unknown> {
+  const { old_rules, ...rest } = row
+  if (!old_rules && rest.verdict !== OLD_RULES) return rest
+
+  const hidden: Record<string, unknown> = { ...rest, verdict: OLD_RULES }
+  if ('has_margin_of_safety' in rest) hidden.has_margin_of_safety = false
+  if ('buy_below_price' in rest) hidden.buy_below_price = null
+  for (const list of ['perspectives', 'strengths', 'concerns']) if (list in rest) hidden[list] = []
+  if ('action_items' in rest) {
+    hidden.action_items = ['Do not act on this rating. It was made under old rules and is waiting to be refreshed.']
+  }
+  if (rest.all_metrics) {
+    const metrics = { ...(rest.all_metrics as Record<string, unknown>) }
+    delete metrics.verdict_rationale
+    delete metrics.recommendation_text
+    hidden.all_metrics = metrics
+  }
+  return hidden
+}
+
 // Verdict colors for UI
 export const VERDICT_COLORS: Record<Verdict, string> = {
   'STRONG BUY': '#16a34a',
@@ -486,6 +515,7 @@ export const VERDICT_COLORS: Record<Verdict, string> = {
   'SELL': '#ef4444',
   'AVOID': '#dc2626',
   'INSUFFICIENT DATA': '#6b7280',
+  'Old rules, awaiting refresh': '#9ca3af',
 }
 
 // Quality grade colors
@@ -509,6 +539,7 @@ export const VERDICT_PRIORITY: Record<Verdict, number> = {
   'SELL': 7,
   'AVOID': 8,
   'INSUFFICIENT DATA': 9,
+  'Old rules, awaiting refresh': 10,
 }
 
 // Helper to format currency
