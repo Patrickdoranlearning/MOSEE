@@ -3,6 +3,18 @@ import { spawn } from 'child_process'
 import path from 'path'
 import fs from 'fs'
 
+// On Vercel, single-stock analysis runs in its own Python project (api/analyze.py at
+// the repo root), because this one has no Python runtime.
+export function analysisService(): { url: string; key: string } | null {
+  const url = process.env.ANALYSIS_SERVICE_URL
+  const key = process.env.ANALYSIS_SERVICE_KEY
+  return url && key ? { url, key } : null
+}
+
+export function canAnalyse(): boolean {
+  return !process.env.VERCEL || analysisService() !== null
+}
+
 // Vercel functions have neither a Python runtime nor persistent local writes.
 export function pythonUnavailable(feature: 'analysis' | 'knowledge' = 'analysis') {
   if (!process.env.VERCEL) return null

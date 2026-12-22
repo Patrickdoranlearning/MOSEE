@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-22 — Re-Analyse works on the live site
+- **How**: the website's `/api/analyze/[ticker]` checks the user is signed in, then calls a second Vercel project, `mosee-analysis` (repo root, `api/analyze.py`, packages in `api/requirements.txt`), with a shared key. That project runs the same `scripts/run_on_demand.py` engine and saves to Supabase. It deploys from `main` on push, so it always runs the committed engine.
+- **Settings**: `ANALYSIS_SERVICE_KEY` in both projects, `ANALYSIS_SERVICE_URL` in `mosee`, `POSTGRES_URL` in `mosee-analysis`. **If the database password changes, change it in both projects.**
+- **Limits**: one run per stock and three at once, held in `mosee_analysis_runs` (`claim_on_demand_run`). A failed save now reports an error instead of "Updated!".
+- **Measured**: 9-18 s a stock, 306 MB of a 500 MB limit. The nightly refresh stays on GitHub.
+- **Not covered**: stocks with no saved analysis still show "not available" on the live site, because `/api/preview` needs Python too.
+
 ### 2026-12-22 (morning) — Missing-interest rule and backup-refresh fix
 - **Shipped**: Change 2 of `plans/PLAN-steady-growth-and-inferred-interest.md` (stamp `interest-cover-1`). quant-reviewer APPROVED. On 60 frozen stocks no verdict changed; AAPL, CPRT, ALGN and EPAM go from survival unknown to pass.
 - **On hold**: Change 1 (steady growers), complete and approved on `job/steady-growth` (`ef26913`). It released 1 of 40 stocks (MEDP, REDUCE), so the advice is to hold it; Patrick has not ruled on that yet. Do not delete that lane.

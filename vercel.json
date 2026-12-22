@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "functions": {
+    "api/analyze.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{web,reports,plans,docs,knowledge_base,data,tests,outputs,.claude,.github}/**"
+    }
+  }
+}

@@ -854,6 +854,45 @@ class MOSEEDatabaseClient:
         except Exception as e:
             print(f"  [warn] scope update failed: {e}")
 
+    def claim_on_demand_run(
+        self, ticker: str, scope: Dict[str, Any], max_active: int = 3, stale_minutes: int = 3
+    ) -> Optional[str]:
+        """
+        Start an on-demand run, or return None if this ticker (or max_active others)
+        is already running. The check has to live in the database: website requests
+        can land on different servers. A run older than stale_minutes died unfinished
+        (the website stops one at 2 minutes) and no longer blocks.
+        """
+        conn = self._get_conn()
+        with conn.cursor() as cur:
+            # Held until the commit below, so two clicks cannot both pass the check.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('mosee_on_demand'))")
+            cur.execute(
+                """
+                SELECT count(*) AS active,
+                       count(*) FILTER (WHERE scope->>'ticker' = %s) AS same_ticker
+                FROM mosee_analysis_runs
+                WHERE kind = 'on_demand' AND status = 'running'
+                  AND started_at > now() - make_interval(mins => %s)
+                """,
+                (ticker, stale_minutes),
+            )
+            row = cur.fetchone()
+            if row['same_ticker'] or row['active'] >= max_active:
+                conn.rollback()
+                return None
+            cur.execute(
+                """
+                INSERT INTO mosee_analysis_runs (status, stocks_analyzed, kind, started_at, scope)
+                VALUES ('running', 0, 'on_demand', now(), %s::jsonb)
+                RETURNING id
+                """,
+                (json.dumps({**scope, 'ticker': ticker}),),
+            )
+            run_id = str(cur.fetchone()['id'])
+        conn.commit()
+        return run_id
+
     def complete_analysis_run(
         self,
         run_id: str,

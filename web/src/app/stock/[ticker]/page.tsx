@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
 import { formatCurrency, formatValuation, formatMoS, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { canAnalyse } from '@/lib/python'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
@@ -122,7 +123,7 @@ export default async function StockDetailPage({ params }: PageProps) {
             <div className="flex items-center gap-2">
               {/* Live analysis spawns Python, which Vercel can't run (the API
                   returns 503 there) — so only offer the button where it works. */}
-              {!process.env.VERCEL && <ReAnalyseButton ticker={stock.ticker} />}
+              {canAnalyse() && <ReAnalyseButton ticker={stock.ticker} />}
               <DownloadReportButton ticker={stock.ticker} />
             </div>
           </div>

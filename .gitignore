@@ -58,3 +58,6 @@ web/.next/
 web/node_modules/
 web/.vercel
 .venv-analysis/
+
+# Vercel CLI link (repo-root analysis project)
+/.vercel

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { pythonUnavailable, runPythonScript } from '@/lib/python'
+import { analysisService, pythonUnavailable, runPythonScript } from '@/lib/python'
+
+export const maxDuration = 130
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -8,6 +10,25 @@ interface RouteContext {
 
 // Track active analyses to prevent concurrent runs for the same ticker
 const activeAnalyses = new Set<string>()
+
+async function runRemoteAnalysis(service: { url: string; key: string }, ticker: string): Promise<NextResponse> {
+  const response = await fetch(service.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${service.key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticker }),
+    signal: AbortSignal.timeout(122_000),
+    cache: 'no-store',
+  })
+  const result = await response.json().catch(() => null)
+  if (!result?.status) {
+    console.error(`[analyze/${ticker}] analysis service returned ${response.status}`)
+    return NextResponse.json(
+      { status: 'error', error: 'The analysis did not finish. Please try again in a few minutes.' },
+      { status: 502 }
+    )
+  }
+  return NextResponse.json(result, { status: response.status })
+}
 
 async function runAnalysis(ticker: string): Promise<{ status: string; ticker: string; [key: string]: unknown }> {
   let code: number
@@ -50,7 +71,8 @@ export async function POST(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const unavailable = pythonUnavailable()
+  const service = analysisService()
+  const unavailable = service ? null : pythonUnavailable()
   if (unavailable) return unavailable
 
   const { ticker } = await context.params
@@ -73,6 +95,7 @@ export async function POST(
   activeAnalyses.add(sanitized)
 
   try {
+    if (service) return await runRemoteAnalysis(service, sanitized)
     const result = await runAnalysis(sanitized)
     return NextResponse.json(result)
   } catch (error) {
