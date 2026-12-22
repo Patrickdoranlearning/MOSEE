@@ -24,6 +24,7 @@ from MOSEE.financial_history import HISTORY_SOURCE
 from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
+from MOSEE.fundamental_analysis.steady_growth import steady_growth_failure
 from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.sectors import _is_unmodeled_financial
 
@@ -119,7 +120,9 @@ def _to_common(amount, net, common):
     return amount - max(0, net - common)
 
 
-def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
+def _earnings_basis(income, total_debt=None, audit=None, depreciation=None, *,
+                    original_reporting_currency=None, balance=None, splits=None, period_ends=None,
+                    income_statement=None):
     if audit is None:
         audit = {}
     net = income['net_income_latest']
@@ -164,6 +167,22 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
         method = 'normalisation refused'
         audit['refusal'] = result.notes[-1]
         audit['refusal_code'] = result.refusal_code
+        if result.refusal_code == 'dispersion':
+            # The general metrics allow Operating Income and Normalized EBITDA
+            # aliases. Require the actual lines for this exception.
+            if income_statement is not None:
+                for label in ('EBIT', 'EBITDA'):
+                    window[label.lower()] = income_statement.loc[label] if label in income_statement.index else None
+            reason = steady_growth_failure(
+                window, range(year - NORMAL_WINDOW_YEARS + 1, year + 1),
+                original_reporting_currency, balance, splits, period_ends, audit)
+            if reason:
+                audit['steady_growth_block'] = reason
+            else:
+                method = 'steady growth'
+                audit['module_confidence'] = 'LOW'
+        else:
+            audit['steady_growth_block'] = result.notes[-1]
     else:
         method = 'short history'
     recent = _fiscal_window(history, year, FALLBACK_WINDOW_YEARS)
@@ -224,7 +243,9 @@ def run_single_analysis(
     from MOSEE.fundamental_analysis.growth_metrics import get_fisher_metrics
     from MOSEE.MOS import mos_dollar
     from MOSEE.confidence import calculate_confidence
-    from MOSEE.mosee_intelligence import generate_mosee_intelligence, compute_implied_annual_return
+    from MOSEE.mosee_intelligence import (
+        generate_mosee_intelligence, compute_implied_annual_return, earnings_research_reason,
+    )
 
     try:
         # Get stock data
@@ -394,7 +415,10 @@ def run_single_analysis(
         # A stale balance sheet cannot verify zero debt in the income year.
         same_year = balance_sheet.columns[-1].year == income_statement.columns[-1].year
         normal, normal_method, normal_years = _earnings_basis(
-            income_dic, total_debt_latest if same_year else None, earnings_audit, cf_dic['depreciation'])
+            income_dic, total_debt_latest if same_year else None, earnings_audit, cf_dic['depreciation'],
+            original_reporting_currency=fundamentals.get('original_reporting_currency'),
+            balance=balance_sheet, splits=stock_data.get('Stock Splits'),
+            period_ends=raw_balance_sheet['period_ends'], income_statement=income_statement)
         net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement,
                                              normal_earnings=normal, one_off_gains=income_dic['one_off_gains'])
         valuation_income = dict(net_income_dic, net_income_average=normal)
@@ -1095,9 +1119,12 @@ def run_single_analysis(
             cash_latest=balance_sheet_dic['cash_onhand'] if same_year else None)
 
         # Return screens apply the caps even when price alone already prevented BUY.
+        research_reason = earnings_research_reason(all_metrics, all_metrics['survival_checks'])
+        if research_reason:
+            earnings_audit['research_reason'] = research_reason
         all_metrics['return_screen'] = {
             'short_history': all_metrics['observed_income_years'] < MIN_YEARS_FOR_NORMALISATION,
-            'research_capped': normal_method == 'normalisation refused' or bool(earnings_audit.get('guard')),
+            'research_capped': bool(research_reason),
             'survival_capped': all_metrics['survival_checks']['overall'] != 'pass',
         }
 

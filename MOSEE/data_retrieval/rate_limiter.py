@@ -438,8 +438,9 @@ def download_stock_data(ticker: str, start: str, end: str, progress: bool = Fals
     Splits need no handling by the caller: Yahoo's Close is split-adjusted either
     way, and auto_adjust only controls the dividend adjustment.
     """
+    # The steady growth check needs split events to verify share comparability.
     return yf.download(ticker, start=start, end=end, progress=progress,
-                       auto_adjust=False)
+                       auto_adjust=False, actions=True)
 
 
 def get_fast_info(ticker: str) -> dict:

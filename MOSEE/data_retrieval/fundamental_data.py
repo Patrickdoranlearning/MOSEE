@@ -232,15 +232,28 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
     sources = ['yfinance']
     currency = None
     result = {}
+    unverified_intangibles = set()
 
     def depth():
         return max(len(frame.columns) for frame in frames.values())
+
+    def combined_years(frame):
+        label = 'Goodwill And Other Intangible Assets'
+        if label not in frame.index:
+            return set()
+        return {_fiscal_end(d).year for d in frame.loc[label].dropna().index}
 
     def backfill(extra, name):
         nonlocal frames
         if not extra:
             return
         joined = merge_with_yfinance(frames, extra)
+        # Older warehouse cells lack the distinction between goodwill alone
+        # and the combined amount. Preserve verified higher-priority cells.
+        balance = extra.get('balance_sheet')
+        if name == 'warehouse' or (balance is not None and balance.attrs.get('goodwill_only')):
+            unverified_intangibles.update(combined_years(joined['balance_sheet'])
+                                          - combined_years(frames['balance_sheet']))
         if any(not joined[k].equals(frames[k]) for k in keys):
             sources.append(name)
         frames = joined
@@ -283,6 +296,8 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
                   f"({ignored['old source']} old source, {ignored['currency mismatch']} currency mismatch)")
         backfill(warehouse, 'warehouse')
 
+    if unverified_intangibles:
+        frames['balance_sheet'].attrs['unverified_intangibles'] = sorted(unverified_intangibles)
     print(f"  [History] {ticker_temp}: {depth()} years (sources: {'+'.join(sources)})")
     for key, output in [('financials', 'income_sheet_statements'),
                         ('balance_sheet', 'balance_sheet_statements'),

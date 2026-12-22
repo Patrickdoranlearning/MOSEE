@@ -524,6 +524,7 @@ def _determine_verdict(
     averaged_fcf: bool = False,
     research_reason: Optional[str] = None,
     survival: Optional[dict] = None,
+    steady_growth: bool = False,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -806,7 +807,10 @@ def _determine_verdict(
     # Standard verdict logic for stocks with acceptable earnings power
     if has_mos:  # Price below conservative value
         if mos_ratio <= 0.5:
-            verdict = InvestmentVerdict.STRONG_BUY if is_quality else InvestmentVerdict.BUY
+            verdict = InvestmentVerdict.STRONG_BUY if is_quality and not steady_growth else InvestmentVerdict.BUY
+            if steady_growth and is_quality and not research_reason:
+                gates.append({"gate": "Earnings history", "passed": True,
+                              "detail": "Steady growth valuation limits the verdict to BUY."})
             summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) trading at just {mos_ratio:.0%} of conservative value — excellent margin of safety."
         elif mos_ratio <= 0.7:
             verdict = InvestmentVerdict.BUY if is_quality else InvestmentVerdict.ACCUMULATE
@@ -880,6 +884,18 @@ def _generate_action_items(
         items.append("Do not invest - poor risk/reward")
     
     return items
+
+
+def earnings_research_reason(metrics: Dict[str, Any], survival: dict) -> Optional[str]:
+    """One reason controls both the return screen and the buy-side verdict cap."""
+    method = metrics.get('normal_earnings_method')
+    if method == 'steady growth' and survival.get('interest_cover_basis') == 'inferred':
+        return "Steady growth and estimated interest cover cannot support a buy together"
+    if metrics.get('earnings_audit', {}).get('guard'):
+        return "normal earnings above latest year: research only"
+    if method == 'normalisation refused':
+        return "normalisation refused: research only"
+    return None
 
 
 def _verdict_survival(metrics: Dict[str, Any]) -> dict:
@@ -987,10 +1003,11 @@ def generate_mosee_intelligence(
 
     valuation = build_composite_valuation(ticker, valuation_metrics, quality_score)
     audit = metrics.get('earnings_audit', {})
-    if audit.get('guard'):
+    steady_growth = metrics.get('normal_earnings_method') == 'steady growth'
+    if steady_growth or audit.get('guard'):
         grades = list(ValueConfidence)  # strongest first
-        valuation.composite_confidence = max(valuation.composite_confidence,
-                                             ValueConfidence(audit['module_confidence']), key=grades.index)
+        ceiling = ValueConfidence.LOW if steady_growth else ValueConfidence(audit['module_confidence'])
+        valuation.composite_confidence = max(valuation.composite_confidence, ceiling, key=grades.index)
 
     # Calculate margin of safety
     mos_ratio = valuation.margin_of_safety(current_price)
@@ -1036,12 +1053,9 @@ def generate_mosee_intelligence(
     if valuation.burns_cash and valuation.earnings_reference:
         gate_ratio = current_price / valuation.earnings_reference
     years = metrics.get('observed_income_years')
-    research_reason = ("short history: research only"
-                       if years is not None and years < MIN_YEARS_FOR_NORMALISATION else None)
-    if metrics.get('normal_earnings_method') == 'normalisation refused':
-        research_reason = "normalisation refused: research only"
-    if audit.get('guard'):
-        research_reason = "normal earnings above latest year: research only"
+    research_reason = audit.get('research_reason') or earnings_research_reason(metrics, survival)
+    if not research_reason and years is not None and years < MIN_YEARS_FOR_NORMALISATION:
+        research_reason = "short history: research only"
     verdict, verdict_rationale = _determine_verdict(
         has_mos,
         quality_score,
@@ -1057,7 +1071,7 @@ def generate_mosee_intelligence(
         burns_cash=valuation.burns_cash,
         profitable=_finite_positive(metrics.get('normal_earnings', metrics.get('net_income_latest'))),
         averaged_fcf=valuation.averaged_fcf,
-        research_reason=research_reason, survival=survival,
+        research_reason=research_reason, survival=survival, steady_growth=steady_growth,
         dropped_methods=metrics.get('dropped_methods'),
     )
     
@@ -1275,7 +1289,8 @@ def compute_implied_annual_return(
     if valuation.averaged_fcf:
         return None
     # Nor may earnings above the latest year.
-    if ((metrics or {}).get('earnings_audit') or {}).get('guard'):
+    if ((metrics or {}).get('normal_earnings_method') == 'steady growth'
+            or ((metrics or {}).get('earnings_audit') or {}).get('guard')):
         return None
 
     # Verdict / classification gates.

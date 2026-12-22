@@ -468,6 +468,11 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
         _BALANCE_SHEET_FIELDS,
         unit_overrides={"Common Stock Shares Outstanding": "shares"},
     )
+    # Keep the existing tangible-book fallback, but identify a goodwill-only
+    # series so it cannot establish the change in total acquired intangibles.
+    if ('Goodwill And Other Intangible Assets' in balance_sheet.index
+            and not _extract_annual_series(us_gaap, ['IntangibleAssetsNetIncludingGoodwill'])):
+        balance_sheet.attrs['goodwill_only'] = True
     cashflow = _build_dataframe(facts, _CASH_FLOW_FIELDS)
 
     # Make capital expenditure and dividends negative to match yfinance convention
