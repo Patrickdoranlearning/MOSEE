@@ -340,11 +340,14 @@ export async function getLatestRun(): Promise<AnalysisRun | null> {
   // Exclude on-demand single-ticker runs: the "latest deep dive" the cooldown
   // and status UI care about is a full-market/manual batch, never a one-stock
   // web re-analyse (which would otherwise perpetually re-arm the cooldown).
+  // Debug runs (a handful of stocks) are left out for the same reason: a test must
+  // not make the watchdog think the daily refresh has happened.
   const { rows } = await sql`
     SELECT id, status, kind, triggered_by, total_stocks, current_index, current_ticker,
            stocks_analyzed, error_message, started_at, finished_at, created_at, scope
     FROM mosee_analysis_runs
     WHERE kind <> 'on_demand'
+      AND scope->>'debug' IS DISTINCT FROM 'true'
     ORDER BY created_at DESC
     LIMIT 1
   `
