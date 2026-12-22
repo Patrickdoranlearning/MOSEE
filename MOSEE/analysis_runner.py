@@ -301,6 +301,14 @@ def run_single_analysis(
         # Stored in original reporting currency (before USD conversion).
         # Replace legacy rows once, then preserve corrected history.
         reporting_currency = fundamentals.get('reporting_currency') or get_reporting_currency(ticker, fundamentals)
+        # Without Yahoo's per-figure tags only the company label is left, and that
+        # label is sometimes wrong. Where it would change the units, or there is no
+        # label and the code is a guess from the ticker suffix, skip and retry later
+        # rather than store a valuation that may be out by the FX rate.
+        if fundamentals.get('currency_conflict') or not fundamentals.get('currency_verified') and (
+                not fundamentals.get('original_reporting_currency') or reporting_currency != stock_currency):
+            print(f"✗ Statement currency unverified ({reporting_currency} vs {stock_currency})", end=" ")
+            return None
         if db_client is not None:
             wh_saved = 0
             wh_saved += db_client.save_financial_history(

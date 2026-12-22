@@ -83,4 +83,4 @@ def price_history_start_date(end_date: Optional[str] = None,
 # later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
 # The website labels ratings with no stamp, or a "bagger" one, as old rules
 # (IS_OLD_RULES in web/src/lib/db.ts), so every entry script must write it.
-METHODOLOGY_VERSION = "interest-cover-1"
+METHODOLOGY_VERSION = "currency-tags-1"

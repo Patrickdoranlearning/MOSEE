@@ -389,8 +389,12 @@ def test_runner_inferred_cover_does_not_change_capitulation_or_scores(inputs, mo
     assert survival['interest_coverage'] is metrics['interest_coverage'] is None
     assert 'pass (estimated)' in str(metrics['verdict_rationale']['gates'])
 
-    # Same USD conversion, but trading currency alone does not establish eligibility.
+    # Trading currency alone does not establish the statement currency: no analysis.
     monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info', lambda _: {'currency': 'USD'})
+    assert analyze() is None
+
+    # Same USD conversion, but an ineligible original currency changes interest cover only.
+    inputs.update(reporting_currency='USD', original_reporting_currency='BRL', currency_verified=True)
     unknown = analyze()['all_metrics']
     assert unknown['survival_checks']['checks']['interest cover'] == 'unknown'
     for field in ('quality_capitulation', 'business_quality_breakdown', 'composite_score', 'earnings_audit'):

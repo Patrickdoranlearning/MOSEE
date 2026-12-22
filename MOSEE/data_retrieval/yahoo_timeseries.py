@@ -116,14 +116,14 @@ _TYPE_TO_YFINANCE = {
 }
 
 
-def _fetch_timeseries(ticker: str, types: List[str]) -> Dict[str, List[Tuple[str, float]]]:
+def _fetch_timeseries(ticker: str, types: List[str]) -> Dict[str, List[Tuple[str, float, Optional[str]]]]:
     """
     Fetch fundamentals-timeseries data from Yahoo Finance.
 
     Uses yfinance's Ticker object to get a session with valid crumb/cookies,
     then calls the timeseries API with period1=0 for maximum history.
 
-    Returns dict mapping type name -> list of (date_str, value) tuples.
+    Returns dict mapping type name -> list of (date_str, value, currency) tuples.
     """
     global _last_request_time
 
@@ -221,7 +221,7 @@ def _fetch_timeseries(ticker: str, types: List[str]) -> Dict[str, List[Tuple[str
                 date = entry.get("asOfDate", "")
                 raw_val = entry.get("reportedValue", {}).get("raw")
                 if date and raw_val is not None:
-                    values.append((date, float(raw_val)))
+                    values.append((date, float(raw_val), entry.get("currencyCode")))
 
             if values:
                 parsed[type_name] = values
@@ -234,7 +234,7 @@ def _fetch_timeseries(ticker: str, types: List[str]) -> Dict[str, List[Tuple[str
 
 
 def _build_dataframe(
-    parsed: Dict[str, List[Tuple[str, float]]],
+    parsed: Dict[str, List[Tuple[str, float, Optional[str]]]],
     types: List[str],
 ) -> pd.DataFrame:
     """Build a DataFrame from parsed timeseries data, matching yfinance format."""
@@ -244,7 +244,7 @@ def _build_dataframe(
     all_dates = set()
     for type_name in types:
         if type_name in parsed:
-            for date_str, _ in parsed[type_name]:
+            for date_str, _, _ in parsed[type_name]:
                 all_dates.add(date_str)
 
     if not all_dates:
@@ -260,7 +260,7 @@ def _build_dataframe(
             continue
 
         # Build lookup
-        val_map = {d: v for d, v in parsed[type_name]}
+        val_map = {d: v for d, v, _ in parsed[type_name]}
         row = [val_map.get(d, np.nan) for d in sorted_dates]
         rows[yf_name] = row
 
@@ -273,6 +273,17 @@ def _build_dataframe(
     return annual_columns(df)
 
 
+def _period_currencies(parsed) -> Dict[pd.Timestamp, set]:
+    """Currency codes Yahoo tagged on the figures of each period."""
+    currencies: Dict[pd.Timestamp, set] = {}
+    for entries in parsed.values():
+        for date_str, _, currency in entries:
+            codes = currencies.setdefault(pd.Timestamp(date_str), set())
+            if currency:
+                codes.add(currency)
+    return currencies
+
+
 def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
     """
     Fetch extended historical financial statements via Yahoo's timeseries API.
@@ -281,6 +292,7 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
     Works for all stocks on Yahoo Finance (US, European, Asian, etc.).
 
     Returns dict with keys matching yfinance format, or None if no data.
+    'currencies' maps each period end to the currency codes on its figures.
     """
     if ticker in _cache:
         return _cache[ticker]
@@ -313,6 +325,7 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
         "financials": income_df,
         "balance_sheet": balance_df,
         "cashflow": cashflow_df,
+        "currencies": _period_currencies(parsed),
     }
     _cache[ticker] = result
     return result

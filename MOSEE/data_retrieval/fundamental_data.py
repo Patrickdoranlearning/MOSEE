@@ -222,6 +222,19 @@ def json_to_dataframe(history_json: dict) -> pd.DataFrame:
     return df
 
 
+def _statement_currency(currencies):
+    """Newest period's currency codes, and the last fiscal year not wholly in them.
+
+    Yahoo's company-level financialCurrency can contradict its own statements
+    (HCLTECH.NS says USD over rupee figures). The tag on each figure is the unit.
+    """
+    if not currencies:
+        return set(), None
+    newest = currencies[max(currencies)]
+    foreign = [_fiscal_end(end).year for end, codes in currencies.items() if codes and codes != newest]
+    return newest, max(foreign, default=None)
+
+
 def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None):
     """Fresh statements take precedence. Warehouse depth never gates live sources."""
     from collections import Counter
@@ -231,15 +244,25 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
     frames = merge_with_yfinance(get_financial_statements(ticker_temp), {})
     sources = ['yfinance']
     currency = None
+    last_foreign = None
     result = {}
 
     def depth():
         return max(len(frame.columns) for frame in frames.values())
 
+    def same_currency(source):
+        # Yahoo tags only recent years. Anything as old as the last foreign year
+        # predates the switch, whichever source it comes from.
+        if last_foreign is None:
+            return source
+        return {k: f[[end for end in f.columns if _fiscal_end(end).year > last_foreign]]
+                for k, f in source.items() if k in keys}
+
     def backfill(extra, name):
         nonlocal frames
         if not extra:
             return
+        extra = same_currency(extra)
         joined = merge_with_yfinance(frames, extra)
         if any(not joined[k].equals(frames[k]) for k in keys):
             sources.append(name)
@@ -253,14 +276,29 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
             # companyfacts a chance to fill recent holes, even at full depth.
             if name != 'SEC EDGAR' and depth() >= 10:
                 continue
+            # SEC EDGAR figures are read in USD units only.
+            if name == 'SEC EDGAR' and result.get('currency_verified') and currency != 'USD':
+                continue
             try:
                 extra = fetch(ticker_temp)
                 if name == 'FMP' and extra:
-                    currency = get_reporting_currency(ticker_temp, result)
+                    currency = currency or get_reporting_currency(ticker_temp, result)
                     reported = extra.get('reported_currency')
                     if not reported or normalize_currency_code(reported) != normalize_currency_code(currency):
                         print(f"  [History] {ticker_temp}: FMP skipped (currency mismatch {currency} vs {reported})")
                         continue
+                if name == 'Yahoo Timeseries' and extra:
+                    codes, last_foreign = _statement_currency(extra.get('currencies'))
+                    result['currency_conflict'] = len(codes) > 1
+                    if len(codes) == 1:
+                        code = next(iter(codes))
+                        currency = normalize_currency_code(code)
+                        result.update(reporting_currency=currency, original_reporting_currency=code,
+                                      currency_verified=True)
+                    if last_foreign is not None:
+                        # yfinance reads the same endpoint, so its columns carry the same units.
+                        print(f"  [History] {ticker_temp}: dropped years to {last_foreign}, another currency")
+                        frames = same_currency(frames)
                 backfill(extra, name)
             except Exception as exc:
                 print(f"  [Extended History] {name} failed for {ticker_temp}: {exc}")
