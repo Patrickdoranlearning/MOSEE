@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-22 — Trust the number (live)
+
+- `d44650a`..`177e622`: phases 1-6 of `plans/PLAN-trust-the-number.md`. Unknown never zero; banks, insurers and property not valued; one 10% rate; cautious value = lowest credible method; 10-year normal earnings with guards; one-off gains and discontinued profits removed; shared survival checks cap BUY on fail or unknown
+- quant-reviewer: Phase 1 cycle 2, Phase 4, Phase 5 (after a BLOCK), Phase 6 and the final result approved; all conditions landed
+- `d5d6323` replay tool: frozen 20-stock sample replayed with old, new and no stored history, byte-identical after every phase
+- `235cf17` before/after on 40 live stocks: 20 live BUY-side verdicts all lose BUY
+- Pushed to `main` 2026-12-22, Vercel production READY. Database rows refresh at 01:23 UTC
+
 ## 2026-07-22 — Methodology Phase 2: the quality/cheapness split
 
 - `d81235b` fix(methodology): price-free `business_quality.py` (8 dimensions, persistence-based) drives every quality consumer; composite retained as labeled second score; growth measurement fixed (regression CAGR, asymmetric consistency, per-share); quant blocker fixed (quality bonus requires ≥ MIN_VALUATION_METHODS — INSUFFICIENT DATA reachable again for single-method tickers). Circularity severance proof pinned (±30% price → quality delta exactly 0)

@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-22 — Trust the number: live (`235cf17`, pushed, Vercel READY)
+- **Shipped**: `plans/PLAN-trust-the-number.md` phases 1-6 plus every quant condition. quant-reviewer APPROVED each gated phase and the final result. 339 Python tests, tsc, next build, web tests and eslint pass. Methodology stamp is `trust-phase6`.
+- **What it does**: missing figures stay unknown; banks, insurers and property are not valued; one 10% rate; cautious value is the lowest credible method; normal earnings over 10 years (fallback mean 5); one-off gains and discontinued profits removed; survival checks (pass/fail/unknown) before any BUY.
+- **Before/after**: `reports/TRUST-THE-NUMBER-BEFORE-AFTER-2026-12-21.md`. All 20 live BUY-side verdicts lose BUY. Most blocks are missing data (non-US history, Japanese capex), not bad results.
+- **Rows in the database are still from the old engine** until the 01:23 UTC refresh rewrites them. Until then the Doubler and minimum-return filters are empty (they fail closed without `return_screen`). After the refresh, check: JPM shows "Not valued", the screener loads, and the refresh run finished without errors.
+- **Open for Patrick**: (1) allow BUY when a normal-earnings refusal is only steady growth; (2) Apple-style missing interest line: pass if EBIT >= 25% of total debt; (3) Toyota stays research only; (4) pay for deeper non-US history. Live GOOGL multi-class share check still owed. Frozen inputs in `~/mosee-lanes/frozen-2026-12-21/`; build lane `~/mosee-lanes/trust-the-number` can be removed once the refresh checks pass.
+
 ### 2026-12-21 (evening) — Database moved from Neon to Supabase
 - **Where**: Supabase project `MOSEE` (`keukcglulxmrlygcawxy`, eu-west-1, Pro, 8 GB disk). Neon Free was capped at 0.5 GB, too small for the daily refresh. All 17 tables copied; every row checksum matched. Neon is untouched, as a backup; do not write to it.
 - **Connection**: login `mosee_app` through the shared pooler `aws-1-eu-west-1.pooler.supabase.com` (6543 website, 5432 Python). It owns the tables. The public API roles have no access; row security is on for all tables with no policies. Never create tables as `postgres`: that would expose them to the public API.
