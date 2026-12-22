@@ -52,3 +52,18 @@ A stock that needs both changes to reach BUY stays on WATCHLIST for now, and is 
 - Frozen 20-stock replay, warehouse old, new and none: only names with a missing interest line may move.
 - A new frozen set chosen before any result is seen, including past failures. Every stock released by either rule is listed and read.
 - Thresholds are not tuned to admit named stocks. Every variant tried is logged here.
+
+## Test set, fixed before any result was seen (2026-12-22)
+- **Growers still going**: NVDA, META, GOOGL, AMZN, NFLX, MA, FTNT, ANET, NOW, LRCX, KLAC, MPWR, DECK, MEDP, FICO, ISRG, CPRT, ODFL, COST, MNST.
+- **Growth that broke or halved**: ENPH, SEDG, ALGN, EPAM, PYPL, ETSY, ILMN, FIVE, DG, SMCI, REGN, INTC.
+- **Peaks and cyclicals**: MU, AMD, BLDR, TPL.
+- **Bought growth**: AVGO, CRM, POOL, TMO.
+- **Second test, past dates**: for each name, cut the annual figures at every earlier fiscal year with enough history and ask whether the rule would have released it then. Compare the value used with the mean net income of the next three years. Later restatements are in these figures, and the list only holds companies that still exist, so it flatters the rule.
+
+## Results (2026-12-22)
+- **40 names, old engine against new**: no verdict or valuation changed. 17 were refused for dispersion; the steady-growth rule released one (MEDP), which stays REDUCE on price (14.5x cautious value) and is under the not-both cap. Interest cover was inferred for MPWR, MEDP, CPRT, ALGN, EPAM and CRM; survival moved from unknown to pass for CPRT, ALGN, EPAM and (with the steady-growth figure) MEDP.
+- **Fix after the first run**: the build demanded a stated EBITDA line, held for only 4 years. Missing years are now EBIT plus depreciation, where both exist, as quant-reviewer described. No threshold changed.
+- **Past dates**: 348 company-years with enough EBIT history. Four passed conditions 1-5 (GOOGL 2023; MEDP 2023, 2024, 2025). In the three with later results, the later mean net income was 1.8 to 2.3 times the value used. That is two companies, so it proves nothing about the rule's hit rate.
+- **What blocks the rest**: among the refused 40, mostly EBIT falling more than once (7) or a year of nil or negative EBIT in the window (6).
+- **GOOGL multi-class check**: shares used 12.294bn, consistent with all classes together. Closed.
+- **Final gate (quant-reviewer, 2026-12-22)**: Change 2 APPROVED. Change 1 APPROVED on correctness, with the advice to hold it: safe, but too narrow to do the job it was written for. Change 2 ships alone from `job/interest-cover`. Change 1 waits on `job/steady-growth` for Patrick's decision.
