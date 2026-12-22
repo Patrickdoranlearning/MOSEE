@@ -52,3 +52,10 @@ A stock that needs both changes to reach BUY stays on WATCHLIST for now, and is 
 - Frozen 20-stock replay, warehouse old, new and none: only names with a missing interest line may move.
 - A new frozen set chosen before any result is seen, including past failures. Every stock released by either rule is listed and read.
 - Thresholds are not tuned to admit named stocks. Every variant tried is logged here.
+
+## Test set, fixed before any result was seen (2026-12-22)
+- **Growers still going**: NVDA, META, GOOGL, AMZN, NFLX, MA, FTNT, ANET, NOW, LRCX, KLAC, MPWR, DECK, MEDP, FICO, ISRG, CPRT, ODFL, COST, MNST.
+- **Growth that broke or halved**: ENPH, SEDG, ALGN, EPAM, PYPL, ETSY, ILMN, FIVE, DG, SMCI, REGN, INTC.
+- **Peaks and cyclicals**: MU, AMD, BLDR, TPL.
+- **Bought growth**: AVGO, CRM, POOL, TMO.
+- **Second test, past dates**: for each name, cut the annual figures at every earlier fiscal year with enough history and ask whether the rule would have released it then. Compare the value used with the mean net income of the next three years. Later restatements are in these figures, and the list only holds companies that still exist, so it flatters the rule.
