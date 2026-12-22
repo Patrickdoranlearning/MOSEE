@@ -6,6 +6,12 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-22 — Missing-interest rule and backup-refresh fix
+
+- `6164ac7`, `2d31ce7`: when the interest line is missing, survival passes if EBIT is at least 25% of debt; otherwise it stays unknown, never fails. No verdict changed on 60 frozen stocks. quant-reviewer approved. Plan: `plans/PLAN-steady-growth-and-inferred-interest.md`
+- fix(web): test runs no longer count as the daily refresh. The Vercel settings the backup needs are still missing
+- 375 Python tests, tsc, eslint on `src/lib`, web tests and next build pass
+
 ## 2026-12-22 — Trust the number (live)
 
 - `d44650a`..`177e622`: phases 1-6 of `plans/PLAN-trust-the-number.md`. Unknown never zero; banks, insurers and property not valued; one 10% rate; cautious value = lowest credible method; 10-year normal earnings with guards; one-off gains and discontinued profits removed; shared survival checks cap BUY on fail or unknown

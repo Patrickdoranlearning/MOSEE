@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-22 (morning) — Missing-interest rule and backup-refresh fix
+- **Shipped**: Change 2 of `plans/PLAN-steady-growth-and-inferred-interest.md` (stamp `interest-cover-1`). quant-reviewer APPROVED. On 60 frozen stocks no verdict changed; AAPL, CPRT, ALGN and EPAM go from survival unknown to pass.
+- **On hold**: Change 1 (steady growers), complete and approved on `job/steady-growth` (`ef26913`). It released 1 of 40 stocks (MEDP, REDUCE), so the advice is to hold it; Patrick has not ruled on that yet. Do not delete that lane.
+- **Backup refresh**: `getLatestRun` now ignores debug runs; the 5-stock test of 21 Dec would have made the website's midday check skip a missed day. **It still cannot start anything** until Patrick sets `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` in Vercel and redeploys (live route returned 503 on 2026-12-22).
+- **First nightly refresh** started 07:38 UTC, 6 hours late, on `trust-phase6`. JPM shows "Not valued" live. Early pace is about 1,100 stocks a night, so 6-7 nights for the universe. The next run uses `interest-cover-1`.
+- **Next**: check the finished run; then make every page show the same number.
+
 ### 2026-12-22 — Trust the number: live (`235cf17`, pushed, Vercel READY)
 - **Shipped**: `plans/PLAN-trust-the-number.md` phases 1-6 plus every quant condition. quant-reviewer APPROVED each gated phase and the final result. 339 Python tests, tsc, next build, web tests and eslint pass. Methodology stamp is `trust-phase6`.
 - **What it does**: missing figures stay unknown; banks, insurers and property are not valued; one 10% rate; cautious value is the lowest credible method; normal earnings over 10 years (fallback mean 5); one-off gains and discontinued profits removed; survival checks (pass/fail/unknown) before any BUY.
