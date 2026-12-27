@@ -35,6 +35,22 @@ export async function getUserById(id: string): Promise<DBUser | null> {
   return rows.length > 0 ? (rows[0] as unknown as DBUser) : null
 }
 
+export async function getUserByGoogleId(googleId: string): Promise<DBUser | null> {
+  const { rows } = await sql`
+    SELECT u.* FROM mosee_users u
+    JOIN mosee_accounts a ON a.user_id = u.id
+    WHERE a.provider = 'google' AND a.provider_account_id = ${googleId}
+  `
+  return rows.length > 0 ? (rows[0] as unknown as DBUser) : null
+}
+
+export async function hasGoogleLink(userId: string): Promise<boolean> {
+  const { rows } = await sql`
+    SELECT 1 FROM mosee_accounts WHERE provider = 'google' AND user_id = ${userId} LIMIT 1
+  `
+  return rows.length > 0
+}
+
 export async function createUser(
   email: string,
   passwordHash: string,

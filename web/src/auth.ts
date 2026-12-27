@@ -10,7 +10,10 @@ import type { Provider } from 'next-auth/providers'
 import Credentials from 'next-auth/providers/credentials'
 import Google from 'next-auth/providers/google'
 import bcrypt from 'bcryptjs'
-import { getUserByEmail, findOrCreateOAuthUser } from '@/lib/auth-db'
+import { cookies } from 'next/headers'
+import { getUserByEmail, getUserByGoogleId, hasGoogleLink, findOrCreateOAuthUser } from '@/lib/auth-db'
+import { googleRefusal } from '@/lib/google-rules'
+import { INVITE_COOKIE, inviteProblem } from '@/lib/invite'
 
 // Build providers list — only include Google if credentials are configured
 const providers: Provider[] = [
@@ -65,26 +68,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: '/login',
   },
   callbacks: {
-    async signIn({ user, account }) {
-      // Handle OAuth sign-in: create/link user in our DB
+    async signIn({ user, account, profile }) {
       if (account?.provider === 'google') {
-        // Signup is invite-only: Google may sign in existing accounts, never
-        // create one (that would bypass the invite code).
-        if (!user.email || !(await getUserByEmail(user.email))) return '/signup'
-        await findOrCreateOAuthUser(
-          user.email,
-          user.name || null,
-          user.image || null,
-          account.provider,
-          account.providerAccountId
-        )
+        const store = await cookies()
+        // Google's own ID decides who somebody is. An email can pass to another person.
+        if (!(await getUserByGoogleId(account.providerAccountId))) {
+          const known = user.email ? await getUserByEmail(user.email) : null
+          const refusal = googleRefusal({
+            emailConfirmed: Boolean(user.email) && profile?.email_verified === true,
+            hasAccount: known !== null,
+            linkedElsewhere: known !== null && (await hasGoogleLink(known.id)),
+            invited: inviteProblem(store.get(INVITE_COOKIE)?.value) === null,
+          })
+          if (refusal) return refusal
+          await findOrCreateOAuthUser(
+            user.email!,
+            user.name || null,
+            user.image || null,
+            account.provider,
+            account.providerAccountId
+          )
+        }
+        // One invite opens one account, also on a shared computer.
+        store.delete({ name: INVITE_COOKIE, path: '/api/auth' })
       }
       return true
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         // On initial sign-in, look up the DB user to get the UUID
-        const dbUser = await getUserByEmail(user.email!)
+        const dbUser = account?.provider === 'google'
+          ? await getUserByGoogleId(account.providerAccountId)
+          : await getUserByEmail(user.email!)
         if (dbUser) {
           token.userId = dbUser.id
         }

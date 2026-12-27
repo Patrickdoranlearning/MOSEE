@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Sign in and sign up with Google
+
+- "Continue with Google" opens the MOSEE account with that email. New people enter the invite code, then "Sign up with Google". Sign-up stays invite-only (D3)
+- The button was built earlier but hidden, because no Google keys were set, and new Google people were always refused
+- Google's own ID decides who somebody is. The email is used only for the first link, and only if Google has confirmed it
+- 12 browser checks with a stand-in for Google on a throwaway database. Astra: two rounds, 5 faults then 2; four fixed, the others left on purpose (see STATUS)
+
 ## 2026-12-27 — Limit against the cautious value (`half-value-2`)
 
 - **What**: the buy price is the lower of half the middle value and 1.5 times the cautious value (`MAX_BUY_OVER_CAUTIOUS`). It is part of the buy price, not an extra check, so the price on the page is always one MOSEE would accept.

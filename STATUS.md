@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Google sign-in and sign-up (branch `job/google-sign-in`)
+- **From**: Patrick: "you set up sign in or sign up with google".
+- **Where**: `web/src/auth.ts` (signIn and jwt callbacks), `web/src/lib/google-rules.ts` (who is refused), `web/src/lib/invite.ts` (one invite check for email and Google), `web/src/components/GoogleButton.tsx`.
+- **Settings**: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel (production) and `web/.env.local`. A new web address must also be added to the client's redirect URIs at Google.
+- **Keep**: the invite code waits in a 10-minute cookie during the trip to Google and is deleted once an account opens. A refused attempt keeps it, so the person can pick another Google account.
+- **Known, not changed**: MOSEE never confirms the email on a password sign-up. Somebody with the invite code could register another person's email and keep access after the owner links Google. Advice to Patrick was to leave it; he has not ruled.
+
 ### 2026-12-27 — Limit against the cautious value (branch `job/cautious-limit`)
 - **From**: Patrick: "put it live and add the cautious value limit". He did not name a number; 1.5 times was chosen from the comparison in `PROGRESS.md`.
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
