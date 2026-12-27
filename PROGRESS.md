@@ -8,10 +8,11 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ## 2026-12-27 — FAF as a chat bot on every page
 
+- **Live**: `09e3ff6`.
 - **What**: FAF's orb is at the top of every page and opens a chat beside it (over the whole screen on a phone), with recent chats, stop, copy and suggestions. The look is Herbie's from HortiTrack.
 - **New for FAF**: chats about stocks without a report and about nothing in particular, and it can look up any company MOSEE has analysed.
 - **Real chats** (throwaway database): four chats, seven questions, 22 cents together. The first answer to "should I buy it" leaned one way, so the instructions now forbid that. Asked again three ways, it did not lean.
-- **Checked**: 146 web and 1010 Python tests, 22 server cases with a pretend Claude and a throwaway Postgres (two people, both limits, lost answers), 36 browser checks from 320 to 1440 pixels, and the table change rehearsed on an old table with a chat in it.
+- **Checked**: 154 web and 1065 Python tests, 22 server cases with a pretend Claude and a throwaway Postgres (two people, both limits, lost answers), 36 browser checks from 320 to 1440 pixels, and the table change rehearsed on an old table with a chat in it.
 - **Astra**: looked twice. First 9 faults, 8 fixed, then 6 more, 4 fixed (its third look was not asked for). Among them: a question sent twice was paid for twice, and a late reply could show in the wrong chat. Left as it is: when a newer report arrives before the first question, FAF uses the newer one. Also left: a repeat of a question Claude refused is reported as sent until the next check, and a failed question joined to a long new one can be over the limit, which the page says.
 
 ## 2026-12-27 — The card's debt sign leaves out customers' money (live)

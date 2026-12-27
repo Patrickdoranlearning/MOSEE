@@ -64,12 +64,13 @@
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
 - **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
 
-### 2026-12-27 — FAF as a chat bot on every page (branch `job/faf-bot`, not live yet)
+### 2026-12-27 — FAF as a chat bot on every page (branch `job/faf-bot`, live as `09e3ff6`)
 - **From**: Patrick: "Faf should be a chat bot like we have in hortitrack also. just copy its ui that would be great".
 - **Where**: `web/src/components/faf/` (window, chat, orb, recent chats), copied in look from HortiTrack's Herbie (`HerbieLauncher.tsx`, `HerbieChat.tsx`, `HerbieOrb.tsx`). Server: `web/src/lib/faf-chat.ts` and `app/api/faf-chat/`. This replaces the chat box under the report.
 - **How**: a chat is about a stock with a report, a stock without one, or nothing in particular. The page chooses each new chat's id, so one question sent twice is one chat. FAF asks for MOSEE's figures with the `mosee_stock` tool, and the server answers when the page next checks.
-- **Table**: `mosee_faf_chats` gains `ticker`, `title` (the first question) and `question_ids` (the questions passed on, so a repeat is not paid for twice), `report_id` may be empty, and `closed` goes. Order when going live: add the columns, push the code, then drop `closed` and its index.
+- **Table**: `mosee_faf_chats` gains `ticker`, `title` (the first question) and `question_ids` (the questions passed on, so a repeat is not paid for twice), `report_id` may be empty, and `closed` goes. The live table was changed on 2026-12-27, around the push. It held no chats.
 - **Keep**: FAF gets no access to My Money or saved picks. It never says buy, sell, hold or which way it leans. A full report stays a separate button, because it costs about $1 and a chat costs cents.
+- **Live**: Patrick, 2026-12-27: "yes put it live". Checked signed out on the live site, and the chat's own queries were tried on the live table and undone. Nobody has yet had a signed-in chat on the live site.
 
 ### 2026-12-27 — Talking to FAF, and FAF in the PDF (branch `job/faf-chat`, live as `cccbb7c`)
 - **From**: Patrick: "it needs to be more like a chat. or do the report then we can chat to faf about it", then "fafs report should go on the pdf report if it has been made".
