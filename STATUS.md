@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — One set of filters (branch `job/filters`)
+- **From**: Patrick: "we need to improve the filters for mosee". Agreed list built; details in `PROGRESS.md`.
+- **Where**: meaning, counts and address in `web/src/lib/stock-filters.ts`; order in `stock-sort.ts`; page state in `use-stock-view.ts`; screen in `components/FilterBar.tsx`. Add a filter there, never on one page.
+- **Keep**: `meetsMinimumReturn` and `meetsDoubler` give the same answers as before (`returnDoubts` holds the reasons). A new Yahoo industry needs a line in `sectors.ts`; a test fails if one is missing.
+- **Known**: 6 of the 13 "Good and cheap" stocks are rated REDUCE. The MOSEE score uses the middle value, the rating the cautious one.
+
 ### 2026-12-27 — Missing Nordic, UK, Irish and German companies
 - **From**: Patrick: "add the missing companies", for the weekly crashed-stock screen (it kept finding companies MOSEE did not hold).
 - **Added**: 1,343 (UK 425, Sweden 384, Germany 146, Norway 142, Finland 115, Denmark 59, Ireland 13, rest offshore-registered with a home listing here). 7,049 old rows unchanged.

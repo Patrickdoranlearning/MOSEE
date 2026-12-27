@@ -1,141 +1,38 @@
 'use client'
 
-import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { PickRow, compareValuation, formatCurrency, formatMosee, formatMoS, moseeColor, VERDICT_PRIORITY } from '@/types/mosee'
+import { capSizeLabel } from '@/lib/cap-size'
+import type { SortField } from '@/lib/stock-sort'
+import type { StockView } from '@/lib/use-stock-view'
+import { formatCurrency, formatMosee, formatMoS, moseeColor, type StockRow } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
-import { MobileSort } from './ListControls'
+import { extraFigures } from './extra-figures'
+import { MobileSort, NoStocks, pageRows, SortHeader } from './ListControls'
 import { StockRowCard } from './StockRowCard'
 
-interface StockTableProps {
-  stocks: PickRow[]
-  limit?: number
-  compact?: boolean
-  /** Off while only the first rows are here: ranking those alone would mislead. */
-  sortable?: boolean
-}
-
-type SortField = 'ticker' | 'verdict' | 'quality' | 'price' | 'mosee' | 'mos' | 'industry' | 'country' | 'cap_size'
-type SortDirection = 'asc' | 'desc'
-
-// Grade to numeric value for sorting
-const GRADE_ORDER: Record<string, number> = {
-  'A+': 1,
-  'A': 2,
-  'B': 3,
-  'C': 4,
-  'D': 5,
-  'F': 6,
-}
-
-const CAP_ORDER: Record<string, number> = {
-  'Mega': 1,
-  'Large': 2,
-  'Mid': 3,
-  'Small': 4,
-  'Micro': 5,
-  'Nano': 6,
-}
-
-export function StockTable({ stocks, limit, compact = false, sortable = true }: StockTableProps) {
-  const [sortField, setSortField] = useState<SortField>('verdict')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
-
-  const sortedStocks = useMemo(() => {
-    return [...stocks].sort((a, b) => {
-      let comparison = 0
-
-      switch (sortField) {
-        case 'ticker':
-          comparison = a.ticker.localeCompare(b.ticker)
-          break
-        case 'verdict':
-          comparison = (VERDICT_PRIORITY[a.verdict] || 99) - (VERDICT_PRIORITY[b.verdict] || 99)
-          break
-        case 'quality': {
-          const gradeA = GRADE_ORDER[a.quality_grade || 'F'] || 99
-          const gradeB = GRADE_ORDER[b.quality_grade || 'F'] || 99
-          comparison = gradeA - gradeB
-          break
-        }
-        case 'price':
-          comparison = (a.current_price || 0) - (b.current_price || 0)
-          break
-        case 'mosee':
-          return compareValuation(a.mosee_score, b.mosee_score, sortDirection)
-        case 'mos':
-          return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
-        case 'industry':
-          comparison = (a.industry || '').localeCompare(b.industry || '')
-          break
-        case 'country':
-          comparison = (a.country || '').localeCompare(b.country || '')
-          break
-        case 'cap_size': {
-          const capA = CAP_ORDER[a.cap_size || ''] || 99
-          const capB = CAP_ORDER[b.cap_size || ''] || 99
-          comparison = capA - capB
-          break
-        }
-      }
-
-      return sortDirection === 'asc' ? comparison : -comparison
-    })
-  }, [stocks, sortField, sortDirection])
-
-  const handleSort = (field: SortField) => {
-    if (!sortable) return
-    if (field === sortField) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortField(field)
-      const descByDefault = ['mosee', 'quality', 'price']
-      setSortDirection(descByDefault.includes(field) ? 'desc' : 'asc')
-    }
-  }
+/** The current page of a list. */
+export function StockTable({ view, compact = false }: { view: StockView<StockRow>; compact?: boolean }) {
+  const extras = extraFigures(view.filters)
+  const stocks = pageRows(view)
 
   const cellPad = compact ? 'px-3 py-2.5' : 'px-4 py-4'
   const headerPad = compact ? 'px-3 py-2' : 'px-4 py-3'
 
   const renderSortHeader = (field: SortField, label: string) => (
-    <th
-      key={field}
-      className={`${headerPad} text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none`}
-      onClick={() => handleSort(field)}
-    >
-      <div className="flex items-center gap-1">
-        {label}
-        <span className="text-gray-400">
-          {sortField === field ? (
-            sortDirection === 'asc' ? '↑' : '↓'
-          ) : (
-            '↕'
-          )}
-        </span>
-      </div>
-    </th>
+    <SortHeader key={field} field={field} label={label} view={view} className={headerPad} />
   )
 
-  if (stocks.length === 0) {
-    return (
-      <div className="text-center py-12 text-gray-500">
-        No stock analyses found. Run the analysis script to populate data.
-      </div>
-    )
-  }
+  if (stocks.length === 0) return <NoStocks view={view} />
 
   return (
     <>
     <MobileSort
-      options={[['verdict', 'Verdict'], ['quality', 'Quality'], ['mos', 'Margin of safety'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker']]}
-      field={sortField}
-      direction={sortDirection}
-      onSort={handleSort}
-      disabled={!sortable}
+      options={[...[['verdict', 'Verdict'], ['quality', 'Quality'], ['mos', 'Margin of safety'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker']] satisfies [SortField, string][], ...extras.map(({ field, label }): [SortField, string] => [field, label])]}
+      view={view}
     />
     <div className="md:hidden divide-y divide-gray-200">
-      {sortedStocks.slice(0, limit).map(stock => (
+      {stocks.map(stock => (
         <StockRowCard
           key={stock.ticker}
           stock={stock}
@@ -143,6 +40,7 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
             { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
             { label: 'Buy below', value: stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—', className: 'font-medium text-green-600' },
             { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
+            ...extras.map(({ label, text, className }) => ({ label, value: text(stock), className: className?.(stock) })),
           ]}
         />
       ))}
@@ -160,6 +58,7 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
             </th>
             {renderSortHeader('mosee', 'MOSEE')}
             {renderSortHeader('mos', 'MoS')}
+            {extras.map(({ field, label }) => renderSortHeader(field, label))}
             {renderSortHeader('industry', 'Industry')}
             {renderSortHeader('cap_size', 'Cap Size')}
             <th className={`${headerPad} text-left text-xs font-medium text-gray-500 uppercase tracking-wider`}>
@@ -168,7 +67,7 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
-          {sortedStocks.slice(0, limit).map((stock) => {
+          {stocks.map((stock) => {
             return (
               <tr key={stock.ticker} className="hover:bg-gray-50 cursor-pointer">
                 <td className={`${cellPad} whitespace-nowrap`}>
@@ -213,6 +112,13 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
                     </span>
                   </Link>
                 </td>
+                {extras.map(({ field, text, className }) => (
+                  <td key={field} className={`${cellPad} whitespace-nowrap text-sm`}>
+                    <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
+                      <span className={className?.(stock)}>{text(stock)}</span>
+                    </Link>
+                  </td>
+                ))}
                 <td className={`${cellPad} whitespace-nowrap text-sm text-gray-500`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block max-w-[120px] truncate">
                     {stock.industry || 'N/A'}
@@ -220,7 +126,7 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm text-gray-500`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    {stock.cap_size || 'N/A'}
+                    {capSizeLabel(stock.cap_size) ?? 'N/A'}
                   </Link>
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm`}>

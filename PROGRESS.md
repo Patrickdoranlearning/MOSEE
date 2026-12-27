@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — One set of filters on every list page
+
+- Home, Picks, Screener and Stocks share one filter bar (`FilterBar.tsx`, `stock-filters.ts`): minimums for MOSEE, grade, return and confidence; tick-as-many for rating, country, sector, industry and size; a live count beside every option
+- One-tap searches replace buttons that returned nothing: Good and cheap (13 stocks), Two for one (27), 20% a year (4), Doubler (3), Fallen hard (134)
+- A return limit now says how many stocks MOSEE's checks hold back and why (117 at 20%), and can show them. The checks themselves are unchanged
+- Filters, sort and page number live in the web address, so Back and bookmarks work
+- Sectors are worked out from the industry (`sectors.ts`). No schema, engine or rating change. Fixed on the way: sorting by size did nothing on Home and Picks, and sorting by quality put F first
+- 45 web tests, 26 browser checks, build pass. Astra: two rounds, 8 faults fixed
+
 ## 2026-12-27 — 1,343 missing European companies
 
 - Universe 7,049 to 8,392: UK 425, Sweden 384, Germany 146, Norway 142, Finland 115, Denmark 59, Ireland 13, others 59. Surgical Science, Nelly and AB Dynamics are in

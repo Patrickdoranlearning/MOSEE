@@ -35,6 +35,15 @@ export function fromColumns<T>({ names, values }: Columns): T[] {
   )
 }
 
+const NOT_RATED: Omit<TickerEntry, keyof PendingStock | 'analyzed'> = {
+  analysis_date: null, current_price: null, verdict: null, quality_grade: null, quality_score: null,
+  margin_of_safety: null, has_margin_of_safety: false, buy_below_price: null, mosee_score: null,
+  valuation_conservative: null, valuation_base: null, valuation_confidence: null,
+  confidence_score: null, confidence_level: null, implied_annual_return: null, return_screen: null,
+  qc_mechanical: null, qc_low: null, qc_total: null, qc_status: null, qc_band: null,
+  qc_drawdown: null, qc_statement_years: null,
+}
+
 /** Rows for the Stocks page, which also lists stocks MOSEE has not analysed. */
 export function toTickerEntries({ analysed, pending }: StockList): TickerEntry[] {
   return [
@@ -42,13 +51,7 @@ export function toTickerEntries({ analysed, pending }: StockList): TickerEntry[]
     ...pending.map(stock => ({
       ...stock,
       analyzed: false,
-      current_price: null,
-      verdict: null,
-      quality_grade: null,
-      margin_of_safety: null,
-      has_margin_of_safety: false,
-      buy_below_price: null,
-      mosee_score: null,
+      ...NOT_RATED,
     })),
   ]
 }

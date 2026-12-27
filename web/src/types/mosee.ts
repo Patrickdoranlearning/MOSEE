@@ -23,19 +23,6 @@ export interface PendingStock {
   cap_size: string | null
 }
 
-// Entry for the full ticker universe (analyzed + unanalyzed)
-export interface TickerEntry extends PendingStock {
-  analyzed: boolean
-  // Only present if analyzed
-  current_price: number | null
-  verdict: Verdict | null
-  quality_grade: QualityGrade | null
-  margin_of_safety: number | null
-  has_margin_of_safety: boolean
-  buy_below_price: number | null
-  mosee_score: number | null
-}
-
 // Row shape consumed by the Screener page (latest-per-ticker, screening fields)
 export interface ScreenerRow {
   ticker: string
@@ -77,16 +64,27 @@ export const DOUBLER_RETURN = 0.1487
 export const DOUBLER_MIN_CONFIDENCE = 50
 export const DOUBLER_MAX_MOS = 1.0
 
-export function meetsMinimumReturn(s: ScreenerRow, minimum: number): boolean {
-  return (
-    s.return_screen?.short_history === false &&
-    s.return_screen.research_capped === false &&
-    s.return_screen.survival_capped === false &&
-    s.valuation_conservative != null && s.valuation_conservative > 0 &&
-    s.valuation_base != null && s.valuation_base > 0 &&
-    s.margin_of_safety != null &&
-    s.implied_annual_return != null && s.implied_annual_return >= minimum
-  )
+type ReturnFigures = Pick<ListStock, 'return_screen' | 'valuation_conservative' | 'valuation_base' | 'margin_of_safety'>
+
+/** Why an expected return is not to be relied on. None means the stock passed every check. */
+export function returnDoubts(s: ReturnFigures): string[] {
+  const doubts: string[] = []
+  const screen = s.return_screen
+  // Only a stored `false` clears a stock: a missing answer is not a pass.
+  if (!screen) doubts.push('not checked')
+  else {
+    if (screen.survival_capped !== false) doubts.push('survival not proven')
+    if (screen.short_history !== false) doubts.push('short history')
+    if (screen.research_capped !== false) doubts.push('profit figures unproven')
+  }
+  const valued = s.valuation_conservative != null && s.valuation_conservative > 0 &&
+    s.valuation_base != null && s.valuation_base > 0 && s.margin_of_safety != null
+  if (!valued) doubts.push('no usable value')
+  return doubts
+}
+
+export function meetsMinimumReturn(s: ReturnFigures & Pick<ListStock, 'implied_annual_return'>, minimum: number): boolean {
+  return s.implied_annual_return != null && s.implied_annual_return >= minimum && returnDoubts(s).length === 0
 }
 
 function isHighOrMedium(conf: string | null): boolean {
@@ -95,15 +93,22 @@ function isHighOrMedium(conf: string | null): boolean {
   return c === 'HIGH' || c === 'MEDIUM'
 }
 
-export function meetsDoubler(s: ScreenerRow): boolean {
+type DoublerFigures = ReturnFigures & Pick<ListStock, 'implied_annual_return' | 'confidence_score' | 'valuation_confidence'>
+
+/** The Doubler's figures alone, before the checks in returnDoubts. */
+export function hasDoublerFigures(s: DoublerFigures): boolean {
   return (
-    meetsMinimumReturn(s, DOUBLER_RETURN) &&
+    s.implied_annual_return != null && s.implied_annual_return >= DOUBLER_RETURN &&
     s.confidence_score != null &&
     s.confidence_score >= DOUBLER_MIN_CONFIDENCE &&
     isHighOrMedium(s.valuation_confidence) &&
     s.margin_of_safety != null &&
     s.margin_of_safety <= DOUBLER_MAX_MOS
   )
+}
+
+export function meetsDoubler(s: DoublerFigures): boolean {
+  return hasDoublerFigures(s) && returnDoubts(s).length === 0
 }
 
 // Lightweight stock summary for search and dashboard (no heavy JSON fields)
@@ -141,6 +146,12 @@ export type PickRow = Pick<StockSummary,
 export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
 // One row of the shared stock list: enough for every list page, the screener and search
 export type StockRow = ScreenerRow & DashboardRow
+
+type RatedFields = Omit<StockRow, keyof PendingStock>
+/** Any stock in a list, rated or not. One MOSEE has not analysed has none of the figures. */
+export type ListStock = PendingStock & { [Field in keyof RatedFields]: RatedFields[Field] | null } & { analyzed?: boolean }
+export type TickerEntry = ListStock & { analyzed: boolean }
+
 export type TopPick = Omit<DashboardRow, 'country' | 'cap_size'> & Pick<StockSummary, 'strengths'>
 
 // A stock that fails only on price. Both prices are always present: the query requires them.
