@@ -10,6 +10,9 @@ from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import _determine_verdict, InvestmentVerdict
 
 
+real_stock_data = market.get_stock_data  # the `inputs` fixture replaces it
+
+
 def frame(**rows):
     return pd.DataFrame.from_dict(
         {name.replace('_', ' '): [value] * 4 for name, value in rows.items()},
@@ -65,6 +68,22 @@ def inputs(monkeypatch):
 
 def analyze():
     return run_single_analysis('TEST', '2024-01-01', '2024-12-31', {}, db_client=None)
+
+
+def test_a_blank_newest_price_rates_like_the_day_before(inputs, monkeypatch):
+    # Through the real download code: the price and the market value must come from one close.
+    def rate(closes):
+        prices = pd.DataFrame({c: closes for c in ('Open', 'High', 'Low', 'Close')}, dtype=float,
+                              index=pd.date_range('2024-12-20', periods=len(closes)))
+        monkeypatch.setattr(market, 'get_stock_data', real_stock_data)
+        monkeypatch.setattr(market, 'rl_download_stock_data', lambda *a, **k: prices)
+        monkeypatch.setattr(market, 'rl_get_fast_info', lambda _: {'shares': 10, 'currency': 'USD', 'market_cap': 99.})
+        return analyze()
+    blank, before = rate([1., 2., None]), rate([1., 2.])
+    metrics = blank['all_metrics']
+    assert metrics['current_price'] == 2 and metrics['market_cap'] == 20
+    assert metrics['earnings_equity'] == before['all_metrics']['earnings_equity'] == 12 / 20
+    assert blank['intelligence_report']['verdict_rationale'] == before['intelligence_report']['verdict_rationale']
 
 
 def test_prepaid_money_reaches_the_checks_and_net_cash(inputs):

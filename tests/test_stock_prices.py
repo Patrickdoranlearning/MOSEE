@@ -41,3 +41,15 @@ def test_minor_units_become_major_for_price_and_market_cap(fetch, quoted, major,
     # Same answer when only Yahoo's own market cap is available.
     _, market_cap, _ = fetch([776.0], currency=quoted, shares=None, market_cap=7760)
     assert market_cap == pytest.approx(7760 / divisor)
+
+
+@pytest.mark.parametrize("closes", [[770.0, 776.0, None], [770.0, 776.0, None, None]])
+def test_a_blank_newest_price_does_not_lose_the_market_value(fetch, closes):
+    # Yahoo often has the newest day's row before it has its price.
+    data, market_cap, _ = fetch(closes, currency="GBp")
+    assert market_cap == pytest.approx(77.6)
+    assert market_cap == pytest.approx(10 * data["Close"].dropna().iloc[-1])  # the runner's price
+
+
+def test_no_price_at_all_gives_no_market_value(fetch):
+    assert pd.isna(fetch([None, None])[1])

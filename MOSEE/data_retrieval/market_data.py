@@ -95,8 +95,11 @@ def get_stock_data(ticker, start_date, end_date):
     shares_outstanding = tick_info['shares']
     stock_data.attrs['shares'] = shares_outstanding  # for the split check in the runner
 
-    # Get closing price as scalar (yfinance may return Series with ticker index)
-    closing_price = stock_data['Close'].iloc[-1]
+    # The last price Yahoo has, as the runner uses: the newest row can be there before its
+    # price is, and a blank here left the stock with no market value.
+    closes = stock_data['Close'].dropna()
+    closing_price = closes.iloc[-1] if len(closes) else float('nan')
+    # As a scalar (yfinance may return Series with ticker index)
     if hasattr(closing_price, 'item'):
         closing_price = closing_price.item()
     elif hasattr(closing_price, 'iloc'):

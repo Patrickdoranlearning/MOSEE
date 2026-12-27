@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Missing market values (branch `job/market-value`, live)
+- **From**: Patrick: "yes, fix the missing market values next", then "yes, put the market value fix live".
+- **Cause**: `get_stock_data` priced the market value from the newest row, which Yahoo can list before it has the price. It now uses the last real close, as the runner does.
+- **Known, not fixed**: nothing limits how old that last close may be, in the price or the market value (a suspended stock). A share count of zero or NaN, or a close of zero, would still give a wrong market value. None of the 889 has any of these.
+- **Filling in**: stocks fill in as they are refreshed. Nothing to backfill.
+
 ### 2026-12-27 — Approval before anything that costs money, and private assessments (branch `job/ai-approval`)
 - **From**: Patrick: "how do we stop people using our ai features without having an approved account?", then "yes do both, assessment fix first" and "put it live when astra is done".
 - **Where**: the rule, `web/src/lib/access.ts` (`aiRefusal`); which buttons show, `use-access.ts`; the owner's page, `app/people/`; column `mosee_users.access_level` (`basic`, `approved`, `owner`).
@@ -33,7 +39,6 @@
 - **Where**: the rules, `MOSEE/scoring/dividends.py`, saved as `all_metrics.dividends`; the words, `web/src/lib/dividends.ts`; the tab, `ShareholderReturnsTab.tsx`; the return, `return_dividend_yield` in `mosee_intelligence.py`. A page shows it once the stock has been refreshed.
 - **Keep**: where a yield cannot be trusted the return counts zero, so it can only be too low. `dividend_yield` in `all_metrics` is still the old average, used only to split the return of older ratings.
 - **Known limits**: a special paid on a usual payment day counts as ordinary if it is under 3 times the usual. A company whose payments vary a lot (ZIM) can have a big one called a one-off.
-- **Found, not fixed**: 889 of 6,229 saved ratings have no market value. Likely cause: `get_stock_data` takes the newest price row even when it is blank, while the runner uses the last valid price. It touches every figure that uses market value, so it needs `jimmy methodology`.
 
 ### 2026-12-27 — The card's debt sign leaves out customers' money (branch `job/card-own-cash`, live)
 - **From**: Patrick: "yes, fix the prepaid cash gap in the card".

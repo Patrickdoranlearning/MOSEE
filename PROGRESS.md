@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Missing market values (live)
+
+- **What**: 889 of 6,229 latest ratings had no market value, 732 of them from the 23 December refresh. Yahoo had listed the newest day without its price, and the market value was shares times that blank. All 889 had a share count and an older price. It now uses the last real close.
+- **Why it matters**: without it there is no MOSEE score, payback time or earnings yield, and a loss-maker is not recognised as one.
+- **Measured** with the real rating function on all 889, under today's rules: 56 ratings change. 17 go from HOLD to SELL or REDUCE, 5 from REDUCE to SELL, 1 from INSUFFICIENT DATA to SELL and 33 from HOLD to WATCHLIST. None becomes a buy. Quality scores and values do not move.
+- **Checked by full replay** on frozen live data with the newest price blanked: 35 of 36 matched. The other (FGR.PA) had a newer price. With no blank, old and new code gave identical results.
+- **Reviews**: quant-reviewer approved with conditions, all met. Astra: pass, no faults. No methodology version change.
+
 ## 2026-12-27 — Approval before anything that costs money, and private assessments (live)
 
 - **Why**: anyone with the shared invite code could open an account and use up the month's FAF reports and chats.
