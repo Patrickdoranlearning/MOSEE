@@ -30,6 +30,30 @@ export default function AboutPage() {
         </p>
       </section>
       
+      {/* The score */}
+      <section className="mb-12">
+        <h2 className="text-2xl font-bold text-gray-900 mb-4">The MOSEE Score</h2>
+        <p className="text-gray-600 leading-relaxed mb-4">
+          One number for how much you get for each €1 you pay.
+        </p>
+        <ul className="space-y-1 text-gray-600 mb-4">
+          <li><strong className="text-gray-900">0</strong> is the most overvalued</li>
+          <li><strong className="text-gray-900">1</strong> is priced correctly</li>
+          <li><strong className="text-gray-900">2</strong> is €2 for every €1 you pay</li>
+          <li><strong className="text-gray-900">10</strong> is €10 for every €1 you pay</li>
+        </ul>
+        <p className="text-gray-600 leading-relaxed mb-4">
+          It joins two halves, each set so that 1 is fair. <strong>Margin of safety</strong> is what the
+          company is worth divided by what it costs. <strong>Earnings to equity</strong> is what it earns
+          for each €1 you pay, against a fair 6.7c (a price of 15 times earnings). The score is the square
+          root of the two multiplied together, so half the price means double the score.
+        </p>
+        <p className="text-gray-600 leading-relaxed">
+          Companies that lose money on average, insurers, and stocks with too little data get no score.
+          Check the quality grade too: a high score on a weak company is often a trap.
+        </p>
+      </section>
+
       {/* The Masters */}
       <section className="mb-12">
         <h2 className="text-2xl font-bold text-gray-900 mb-6">The Investment Masters</h2>

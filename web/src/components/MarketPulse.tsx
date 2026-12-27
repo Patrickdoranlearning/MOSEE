@@ -1,4 +1,4 @@
-import { DashboardRow, Verdict, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
+import { DashboardRow, formatMosee, Verdict, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
 import { VerdictDistributionBar } from './VerdictDistributionBar'
 
 interface MarketPulseProps {
@@ -36,11 +36,12 @@ export function MarketPulse({ analyses }: MarketPulseProps) {
     : null
   const avgGrade = avgQuality != null ? getGradeForScore(avgQuality) : null
 
-  // Best MOSEE score
+  // Best MOSEE score among good companies: across all of them, the top is weak or wrong data
   let bestMosee: DashboardRow | null = null
   let bestMoseeScore = -Infinity
   for (const a of analyses) {
-    const score = a.pad_mosee ?? a.dcf_mosee ?? a.book_mosee ?? -Infinity
+    if ((a.quality_score ?? 0) < 65) continue
+    const score = a.mosee_score ?? -Infinity
     if (score > bestMoseeScore) {
       bestMoseeScore = score
       bestMosee = a
@@ -92,10 +93,10 @@ export function MarketPulse({ analyses }: MarketPulseProps) {
 
           {/* Best MOSEE */}
           <div>
-            <p className="text-xs text-gray-400 mb-2">Top MOSEE</p>
+            <p className="text-xs text-gray-400 mb-2">Top MOSEE (quality 65+)</p>
             {bestMosee && bestMoseeScore > -Infinity ? (
               <div>
-                <span className="text-lg font-bold text-green-600">{bestMoseeScore.toFixed(3)}</span>
+                <span className="text-lg font-bold text-gray-900">{formatMosee(bestMoseeScore)}</span>
                 <p className="text-xs text-gray-500 font-medium">{bestMosee.ticker}</p>
               </div>
             ) : (

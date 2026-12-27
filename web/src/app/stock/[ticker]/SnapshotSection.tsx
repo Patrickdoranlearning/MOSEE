@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts'
+import { formatMosee } from '@/types/mosee'
 
 interface YearValue {
   year: number
@@ -25,6 +26,7 @@ interface PricePoint {
 
 export interface SnapshotData {
   // Metric tiles
+  moseeScore: number | null
   marketCap: number | null
   currentPrice: number | null
   valuationConservative: number | null
@@ -57,7 +59,7 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
     ? data.marketCap / data.currentPrice
     : null
 
-  // Margin of safety as upside percentage: MoS of 0.5 means price is 50% of value → 100% upside
+  // Upside to the cautious value, never called margin of safety: MoS of 0.5 means price is 50% of value → 100% upside
   // MoS = price / conservative_value, so upside = (1/MoS - 1) * 100
   const mosUpside = data.marginOfSafety && data.marginOfSafety > 0 && data.marginOfSafety < 10
     ? ((1 / data.marginOfSafety) - 1) * 100
@@ -68,7 +70,12 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
       <h2 className="text-xl font-bold text-gray-900 mb-5">Snapshot</h2>
 
       {/* Row 1: Metric tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">
+        <MetricTile
+          label="MOSEE"
+          value={formatMosee(data.moseeScore)}
+          sublabel={data.moseeScore != null ? '1 = priced correctly' : 'No score'}
+        />
         <MetricTile
           label="Market Cap"
           value={formatCompact(data.marketCap)}
@@ -83,7 +90,7 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
           small
         />
         <MetricTile
-          label="Margin of Safety"
+          label="Cautious Upside"
           value={mosUpside != null ? `${mosUpside >= 0 ? '+' : ''}${mosUpside.toFixed(0)}%` : '—'}
           sublabel={data.buyBelowPrice ? `Buy below ${formatPrice(data.buyBelowPrice)}` : undefined}
           color={data.hasMarginOfSafety ? 'text-green-600' : mosUpside != null && mosUpside < 0 ? 'text-red-500' : 'text-orange-500'}

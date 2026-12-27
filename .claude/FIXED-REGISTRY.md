@@ -423,3 +423,10 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: every request to Yahoo, SEC, FMP and the stored history is retried twice, then remembered as unanswered. The engine raises `SourceUnavailable` while any remain, before anything is stored. A new fetcher must use `attempt()`. The nightly run gives no strike for it, but it counts towards the circuit breaker. A 404 is an answer, not a lost connection. Test-pinned: `tests/test_sources.py`
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### MOSEE score — one scale everywhere, 1 = priced correctly
+- **File**: `web/src/types/mosee.ts` (`moseeParts`, `rescaleMosee`, `plainMoseeText`, `withMosee`, `isMoseeWarned`), `web/src/lib/db.ts` (`convertNumericFields`)
+- **What was fixed**: the score ran from 0.000 to 3.4 with a middle of 0.010, pages used three different picks of it, and halving the price quadrupled it
+- **What the fix looks like**: sqrt((middle value / price) x (earnings_equity x 15)), both halves always kept (Patrick's definition of MOSEE). Show `mosee_score`; the stored `pad/dcf/book_mosee` and rating notes are on the old scale and must go through `rescaleMosee` / `plainMoseeText`. No score for loss-makers, insurers, old rules or INSUFFICIENT DATA. Never green when `isMoseeWarned`. `getNearPicks` matches the STORED note text, so the engine wording must not change without it
+- **Date**: 2026-12-27
+- **Protected until**: permanent. Test-pinned: `web/tests/mosee-score.test.mjs`

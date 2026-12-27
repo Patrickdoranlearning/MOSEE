@@ -1,22 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { TopPick, formatCurrency, formatMoS } from '@/types/mosee'
+import { TopPick, formatCurrency, formatMosee, formatMoS, moseeColor, moseeMeaning } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
 interface StockCardProps {
   stock: Omit<TopPick, 'strengths'>
-}
-
-// Helper to get color based on MOSEE score quality
-function getMoseeColor(score: number | null | undefined): string {
-  if (score == null || !isFinite(score)) return 'text-gray-400'
-  if (score >= 0.15) return 'text-green-600'
-  if (score >= 0.10) return 'text-emerald-600'
-  if (score >= 0.05) return 'text-yellow-600'
-  if (score > 0) return 'text-orange-500'
-  return 'text-red-500'
 }
 
 export function StockCard({ stock }: StockCardProps) {
@@ -41,10 +31,11 @@ export function StockCard({ stock }: StockCardProps) {
         <div className="mb-3 p-2 rounded-lg bg-gray-50">
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-500 uppercase tracking-wide">MOSEE Score</span>
-            <span className={`text-lg font-bold ${getMoseeColor(stock.pad_mosee)}`}>
-              {stock.pad_mosee != null ? stock.pad_mosee.toFixed(3) : 'N/A'}
+            <span className={`text-lg font-bold ${moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade)}`}>
+              {formatMosee(stock.mosee_score)}
             </span>
           </div>
+          {stock.mosee_score != null && <p className="mt-1 text-xs text-gray-500">{moseeMeaning(stock.mosee_score)}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-sm">

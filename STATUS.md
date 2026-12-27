@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — New MOSEE score
+- **From**: Patrick: "0 is the most overvalued stock. 1 is priced correctly. 2 is worth 2e but selling for 1e. 10 worth 10e selling for 1e", and MOSEE must stay margin of safety x earnings to equity.
+- **Formula**: sqrt((middle value / price) x (earnings_equity x 15)). Price is in both halves, so the square root makes half the price exactly double the score. 15 is the engine's own starting multiple.
+- **Where**: `web/src/types/mosee.ts` only. The engine still tests the old-scale score on the cautious value (limit 0.05, shown as 0.87); `plainMoseeText` converts its stored notes on display.
+- **Finding**: the rating uses the cautious value and then wants the price 30% below it, so a stock needs a cautious value of about 1.43 times its price. That is part of why nothing is rated BUY. Not changed.
+- **Next**: missing Nordic, UK and German small companies, then the crash shortlist that feeds the Monday research task.
+
 ### 2026-12-27 — Insurers valued, share splits held, every ticker accepted
 - **Insurers** (`f987dd9`, `plans/PLAN-insurer-valuation.md`, `reports/INSURER-VALUATION-BEFORE-AFTER-2026-12-27.md`): value = book x ten-year return on equity. 21 of 168 qualify; the rest say why not. Always WATCHLIST, no buy price, left out of every list. Berkshire $241 / $375 / $461. The others update as the refresh reaches them.
 - **Split guard** (`plans/MINI-split-guard.md`, `MOSEE/splits.py`): Yahoo re-bases the price on the morning of a split, the share count days later. Such a stock is skipped, keeps its last rating, and is retried every night for 30 days. Known limits are in the plan.

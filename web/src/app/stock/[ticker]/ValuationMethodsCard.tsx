@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import {
   formatCurrency,
+  formatMosee,
   formatMoS,
   StockAnalysis,
   VerdictRationale,
@@ -12,6 +13,7 @@ import {
   ValuationBreakdown,
   BookValueBreakdown,
   insurerCaveat,
+  rescaleMosee,
 } from '@/types/mosee'
 import {
   InputsTable,
@@ -130,7 +132,7 @@ function MethodCard({
             {method.mosee != null && isFinite(method.mosee) && (
               <div className="text-right">
                 <div className="text-xs text-gray-500">MOSEE</div>
-                <div className="text-sm font-bold text-gray-900">{method.mosee.toFixed(3)}</div>
+                <div className="text-sm font-bold text-gray-900">{formatMosee(method.mosee)}</div>
               </div>
             )}
           </div>
@@ -610,7 +612,7 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
     marketCap: stock.market_cap,
     sharesOutstanding,
     mos: stock.pad_mos,
-    mosee: stock.pad_mosee,
+    mosee: rescaleMosee(stock.pad_mosee),
     rangeDetail: padRange,
     basisData: padBasis ?? null,
     bookData: null,
@@ -632,7 +634,7 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
     marketCap: stock.market_cap,
     sharesOutstanding,
     mos: stock.dcf_mos,
-    mosee: stock.dcf_mosee,
+    mosee: rescaleMosee(stock.dcf_mosee),
     rangeDetail: dcfRange,
     basisData: dcfBasis ?? null,
     bookData: null,
@@ -654,7 +656,7 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
     marketCap: stock.market_cap,
     sharesOutstanding,
     mos: stock.book_mos,
-    mosee: stock.book_mosee,
+    mosee: rescaleMosee(stock.book_mosee),
     rangeDetail: bookRange,
     basisData: null,
     bookData: bookBasis ?? null,

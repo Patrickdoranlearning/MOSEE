@@ -7,7 +7,7 @@
 
 import { sql } from '@/lib/pg'
 import { withCompanyDetails } from '@/lib/company-names'
-import { hideInsurerValue, hideOldRating, OLD_RULES } from '@/types/mosee'
+import { hideInsurerValue, hideOldRating, OLD_RULES, withMosee } from '@/types/mosee'
 import type { StockAnalysis, StockRow, TopPick, NearPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
 
 // True for a rating made under the old rules: its run has no methodology stamp, or a
@@ -42,13 +42,15 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
     }
   }
 
-  return result as unknown as StockAnalysis
+  // Not every read asks for a value; those rows get no score rather than an empty one.
+  return ('valuation_base' in result ? withMosee(result) : result) as unknown as StockAnalysis
 }
 
 // List fields that are not plain columns.
 const EXPRESSIONS: Record<string, string> = {
   analysis_date: 'analysis_date::text AS analysis_date',
   return_screen: "all_metrics->'return_screen' AS return_screen",
+  earnings_equity: "all_metrics->'earnings_equity' AS earnings_equity",
 }
 
 // Only interpolate column names from the fixed lists below. Older databases
@@ -79,7 +81,8 @@ async function queryListings(columns: string[], order: string, params: number[] 
 
 const cardColumns = [
   'company_name', 'industry', 'current_price', 'quality_grade', 'quality_score',
-  'margin_of_safety', 'has_margin_of_safety', 'buy_below_price', 'pad_mosee', 'dcf_mosee', 'book_mosee',
+  'margin_of_safety', 'has_margin_of_safety', 'buy_below_price',
+  'valuation_conservative', 'valuation_base', 'earnings_equity', // with the price, these make the MOSEE score
 ]
 
 const listingOrder = `
@@ -101,7 +104,7 @@ const listingOrder = `
 `
 
 const screenerColumns = [
-  'analysis_date', 'valuation_conservative', 'valuation_base', 'valuation_confidence',
+  'analysis_date', 'valuation_confidence',
   'confidence_score', 'confidence_level', 'implied_annual_return', 'return_screen',
   'qc_mechanical', 'qc_low', 'qc_total', 'qc_status', 'qc_band', 'qc_drawdown', 'qc_statement_years',
 ]

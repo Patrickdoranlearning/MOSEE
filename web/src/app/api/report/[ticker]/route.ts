@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { getStockAnalysis } from '@/lib/db'
 import { parseTicker } from '@/lib/ticker'
-import { formatCurrency, formatValuation, formatMoS, insurerCaveat } from '@/types/mosee'
+import { formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, rescaleMosee } from '@/types/mosee'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -792,7 +792,7 @@ export async function GET(
       body: [[
         formatCurrency(stock.market_cap),
         confDetail,
-        stock.pad_mosee?.toFixed(4) || 'N/A'
+        stock.mosee_score != null ? `${formatMosee(stock.mosee_score)} (1 = priced correctly)` : 'No score'
       ]],
       theme: 'grid',
       headStyles: {
@@ -949,9 +949,9 @@ export async function GET(
       ? stock.market_cap / stock.current_price : null
 
     const methodRows = [
-      { name: 'PAD (Primary)', key: 'pad', mos: stock.pad_mos, mosee: stock.pad_mosee },
-      { name: 'DCF', key: 'dcf', mos: stock.dcf_mos, mosee: stock.dcf_mosee },
-      { name: 'Book Value', key: 'book_value', mos: stock.book_mos, mosee: stock.book_mosee },
+      { name: 'PAD (Primary)', key: 'pad', mos: stock.pad_mos, mosee: rescaleMosee(stock.pad_mosee) },
+      { name: 'DCF', key: 'dcf', mos: stock.dcf_mos, mosee: rescaleMosee(stock.dcf_mosee) },
+      { name: 'Book Value', key: 'book_value', mos: stock.book_mos, mosee: rescaleMosee(stock.book_mosee) },
     ]
 
     const hasValData = Object.keys(valLookup).length > 0
@@ -973,10 +973,10 @@ export async function GET(
             base != null ? `${formatCurrency(base)}/sh` : 'N/A',
             impliedMcap != null ? formatCurrency(impliedMcap) : 'N/A',
             formatMoS(m.mos),
-            m.mosee?.toFixed(4) || 'N/A',
+            formatMosee(m.mosee),
           ]
         }
-        return [m.name, formatMoS(m.mos), m.mosee?.toFixed(4) || 'N/A']
+        return [m.name, formatMoS(m.mos), formatMosee(m.mosee)]
       }),
       theme: 'grid',
       headStyles: {

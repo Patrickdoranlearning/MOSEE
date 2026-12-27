@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getStockRawData, getFinancialHistory } from '@/lib/db'
-import { formatCurrency, formatValuation, formatPercent, insurerCaveat, type RawFinancialStatement } from '@/types/mosee'
+import { formatCurrency, formatMosee, formatValuation, formatPercent, insurerCaveat, rescaleMosee, type RawFinancialStatement } from '@/types/mosee'
 
 export const revalidate = 3600
 
@@ -435,9 +435,9 @@ export default async function DataPage({ params }: PageProps) {
             />
             <MetricRow label="Graham Score" value={fmtNum(allMetrics.graham_score)} formula="0-7" />
             <MetricRow
-              label="Earnings Equity"
+              label="Earnings to Equity"
               value={formatPercent(allMetrics.earnings_equity as number | undefined)}
-              formula="Net Income / Market Cap"
+              formula="Normal yearly earnings / Market Cap"
             />
           </div>
 
@@ -530,7 +530,7 @@ export default async function DataPage({ params }: PageProps) {
             <tbody>
               <tr className="border-b border-gray-50">
                 <td className="py-2 pr-4 font-medium text-gray-800">
-                  {insurerCaveat(stock.all_metrics) ? 'Book value and return on equity' : 'PAD'}
+                  {insurerCaveat(stock.all_metrics) ? 'Book value and return on equity' : 'All methods together'}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {formatValuation(stock.valuation_conservative)}
@@ -542,10 +542,20 @@ export default async function DataPage({ params }: PageProps) {
                   {formatValuation(stock.valuation_optimistic)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
+                  {stock.margin_of_safety == null ? '—' : fmtNum(stock.margin_of_safety)}
+                </td>
+                <td className="text-right py-2 px-3 font-mono text-gray-700">
+                  {formatMosee(stock.mosee_score)}
+                </td>
+              </tr>
+              <tr className="border-b border-gray-50">
+                <td className="py-2 pr-4 font-medium text-gray-800">PAD</td>
+                <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
+                <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {stock.pad_mos == null ? '—' : fmtNum(stock.pad_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.pad_mosee)}
+                  {formatMosee(rescaleMosee(stock.pad_mosee))}
                 </td>
               </tr>
               <tr className="border-b border-gray-50">
@@ -555,7 +565,7 @@ export default async function DataPage({ params }: PageProps) {
                   {stock.dcf_mos == null ? '—' : fmtNum(stock.dcf_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.dcf_mosee)}
+                  {formatMosee(rescaleMosee(stock.dcf_mosee))}
                 </td>
               </tr>
               <tr className="border-b border-gray-50">
@@ -565,7 +575,7 @@ export default async function DataPage({ params }: PageProps) {
                   {stock.book_mos == null ? '—' : fmtNum(stock.book_mos)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {fmtNum(stock.book_mosee)}
+                  {formatMosee(rescaleMosee(stock.book_mosee))}
                 </td>
               </tr>
             </tbody>

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { formatCurrency, formatValuation, formatMoS, insurerCaveat, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
@@ -234,6 +234,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
         const fs = (m.financial_statements || {}) as Record<string, Record<string, { year: number; value: number }[]>>
         const incomeStmt = fs.income_statement || {}
         return {
+          moseeScore: stock.mosee_score,
           marketCap: stock.market_cap,
           currentPrice: stock.current_price,
           valuationConservative: stock.valuation_conservative,
@@ -332,6 +333,9 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
               <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
               <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : insurerCaveat(stock.all_metrics) ?? (stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS')}</div>
             </div>
+            {stock.margin_of_safety != null && (
+              <p className="mt-2 text-center text-xs text-gray-500">Price as a share of the cautious value ({formatCurrency(stock.valuation_conservative)}). Lower is better.</p>
+            )}
             {stock.buy_below_price && (
               <div className="mt-4 text-center">
                 <div className="text-sm text-gray-500">Buy Below Price</div>
@@ -393,58 +397,50 @@ function MetricRow({ label, value }: { label: string; value: string }) {
 }
 
 function MOSEEScoreCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>> }) {
-  const moseeScore = stock.pad_mosee ?? stock.dcf_mosee ?? stock.book_mosee
-  const mosScore = stock.pad_mos ?? stock.dcf_mos ?? stock.book_mos
-  const earningsEquity = moseeScore && mosScore && mosScore > 0 ? moseeScore * mosScore : null
-  const yearsToPayback = earningsEquity && earningsEquity > 0 ? (1 / earningsEquity).toFixed(1) : null
-
-  const getMoseeQuality = (score: number | null | undefined) => {
-    if (score == null || !isFinite(score)) return { color: 'gray', label: 'N/A', bg: 'bg-gray-50' }
-    if (score >= 0.15) return { color: 'text-green-600', label: 'Excellent', bg: 'bg-green-50' }
-    if (score >= 0.10) return { color: 'text-emerald-600', label: 'Good', bg: 'bg-emerald-50' }
-    if (score >= 0.05) return { color: 'text-yellow-600', label: 'Fair', bg: 'bg-yellow-50' }
-    if (score > 0) return { color: 'text-orange-600', label: 'Below Average', bg: 'bg-orange-50' }
-    return { color: 'text-red-600', label: 'Poor', bg: 'bg-red-50' }
-  }
-  const quality = getMoseeQuality(moseeScore)
+  const earningsEquity = stock.all_metrics?.earnings_equity
+  const parts = moseeParts(stock, earningsEquity)
+  const known = typeof earningsEquity === 'number'
+  const weak = stock.quality_grade === 'D' || stock.quality_grade === 'F'
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-bold text-gray-900">MOSEE Score</h2>
-        <div className="group relative">
-          <span className="text-gray-400 cursor-help text-sm">ⓘ</span>
-          <div className="absolute right-0 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10">
-            <strong>MOSEE</strong> = Margin of Safety × Earnings Equity<br /><br />Combines how undervalued a stock is with how profitable it is relative to market cap.<br /><br /><strong>Higher is better.</strong> A MOSEE of 0.15+ is excellent.
-          </div>
+        <QualityBadge grade={stock.quality_grade} />
+      </div>
+      <div className="text-center p-4 rounded-lg bg-gray-50">
+        <div className={`text-4xl font-bold ${moseeColor(parts?.score, stock.verdict, stock.quality_grade)}`}>{formatMosee(parts?.score)}</div>
+        <div className="mt-1 text-sm text-gray-700">
+          {parts ? moseeMeaning(parts.score)
+            : stock.verdict === OLD_RULES ? 'No score until this rating is refreshed'
+            : known && earningsEquity <= 0 ? 'No score: the company loses money on average'
+            : 'No score: MOSEE cannot value this stock reliably'}
         </div>
       </div>
-      <div className={`text-center p-4 rounded-lg ${quality.bg}`}>
-        <div className={`text-4xl font-bold ${quality.color}`}>{moseeScore != null && isFinite(moseeScore) ? moseeScore.toFixed(3) : 'N/A'}</div>
-        <div className={`text-sm font-medium ${quality.color}`}>{quality.label}</div>
-      </div>
-      <div className="mt-4 space-y-3">
-        <div className="flex justify-between items-center text-sm">
-          <span className="text-gray-500">Earnings Equity</span>
-          <span className="font-medium text-gray-900">{earningsEquity != null ? `${(earningsEquity * 100).toFixed(1)}%` : 'N/A'}</span>
-        </div>
-        {yearsToPayback && (
-          <div className="flex justify-between items-center text-sm">
-            <span className="text-gray-500">Years to Payback</span>
-            <span className="font-medium text-gray-900">{yearsToPayback} years</span>
+      {parts && parts.score >= 1 && weak && (
+        <p className="mt-3 text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2">
+          Weak company (grade {stock.quality_grade}). A high score here is often a trap.
+        </p>
+      )}
+      {parts && (
+        <div className="mt-4 space-y-3 text-sm">
+          <div>
+            <div className="flex justify-between"><span className="text-gray-700">Margin of safety</span><span className="font-semibold text-gray-900">{formatMosee(parts.safety)}</span></div>
+            <p className="text-xs text-gray-500">Worth about {formatCurrency(stock.valuation_base)}, costs {formatCurrency(stock.current_price)}</p>
           </div>
-        )}
-        <div className="pt-3 border-t border-gray-100 space-y-2">
-          <div className="text-xs text-gray-400 uppercase tracking-wide">By Valuation Method</div>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <div><div className="text-gray-500 text-xs">PAD</div><div className="font-semibold">{stock.pad_mosee?.toFixed(3) || 'N/A'}</div></div>
-            <div><div className="text-gray-500 text-xs">DCF</div><div className="font-semibold">{stock.dcf_mosee?.toFixed(3) || 'N/A'}</div></div>
-            <div><div className="text-gray-500 text-xs">Book</div><div className="font-semibold">{stock.book_mosee?.toFixed(3) || 'N/A'}</div></div>
+          <div>
+            <div className="flex justify-between"><span className="text-gray-700">Earnings to equity</span><span className="font-semibold text-gray-900">{formatMosee(parts.earnings)}</span></div>
+            <p className="text-xs text-gray-500">Earns {(parts.earnings / FAIR_MULTIPLE * 100).toFixed(1)}c in a normal year for each €1 you pay. {(100 / FAIR_MULTIPLE).toFixed(1)}c is fair.</p>
           </div>
+          <div className="pt-3 border-t border-gray-100">
+            <div className="flex justify-between"><span className="text-gray-700">Cautious MOSEE</span><span className="font-semibold text-gray-900">{formatMosee(parts.cautious)}</span></div>
+            <p className="text-xs text-gray-500">The same score using MOSEE&apos;s cautious value. The rating checks this one.</p>
+          </div>
+          <div className="flex justify-between"><span className="text-gray-700">Years to earn back the price</span><span className="font-semibold text-gray-900">{Math.min(FAIR_MULTIPLE / parts.earnings, 999).toFixed(1)}</span></div>
         </div>
-      </div>
+      )}
       <p className="mt-4 text-xs text-gray-500 leading-relaxed">
-        Earnings Equity shows how many years of profits it takes to recoup the market cap. Lower is better (faster payback). Combined with MoS, MOSEE tells you if the stock is both undervalued AND has strong earnings power.
+        0 is the most overvalued. 1 is priced correctly. 2 is €2 for every €1 you pay. 10 is €10 for every €1.
       </p>
     </div>
   )
@@ -618,7 +614,7 @@ function GrowthValueCard({ stock }: { stock: NonNullable<Awaited<ReturnType<type
           <div className="space-y-2">
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">EPS</span><span className="font-semibold text-sm text-gray-900">{metrics.eps != null && typeof metrics.eps === 'number' ? formatCurrency(metrics.eps) : 'N/A'}</span></div>
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Earnings Growth</span><span className={`font-semibold text-sm ${typeof metrics.earnings_growth === 'number' && metrics.earnings_growth < 0 ? 'text-red-600' : 'text-gray-900'}`}>{formatPct(metrics.earnings_growth)}</span></div>
-            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Earnings Equity</span><span className="font-semibold text-sm text-gray-900">{formatPct(metrics.earnings_equity)}</span></div>
+            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Earnings to Equity</span><span className="font-semibold text-sm text-gray-900">{formatPct(metrics.earnings_equity)}</span></div>
             {metrics.earnings_classification != null && (
               <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Earnings Pattern</span><span className={`font-semibold text-sm px-2 py-0.5 rounded ${metrics.earnings_classification === 'Steady Compounder' ? 'bg-green-100 text-green-700' : metrics.earnings_classification === 'Cyclical' ? 'bg-yellow-100 text-yellow-700' : metrics.earnings_classification === 'Turnaround' ? 'bg-blue-100 text-blue-700' : metrics.earnings_classification === 'Distressed' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{String(metrics.earnings_classification)}</span></div>
             )}

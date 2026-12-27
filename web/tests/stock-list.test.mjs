@@ -18,5 +18,5 @@ test('an empty list stays empty', () => {
 test('a stock MOSEE has not analysed never gains a rating or a price', () => {
   const [stock] = toTickerEntries({ analysed: [], pending: [{ ticker: 'NEW', company_name: 'New Co', industry: null, country: null, cap_size: null }] })
   assert.equal(stock.analyzed, false)
-  for (const field of ['verdict', 'current_price', 'margin_of_safety', 'quality_grade']) assert.equal(stock[field], null, field)
+  for (const field of ['verdict', 'current_price', 'margin_of_safety', 'quality_grade', 'mosee_score']) assert.equal(stock[field], null, field)
 })

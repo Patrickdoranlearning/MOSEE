@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import type { StockAnalysis } from '@/types/mosee'
-import { formatCurrency, formatValuation, formatMoS, insurerCaveat, isInsurer } from '@/types/mosee'
+import { formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, isInsurer, isMoseeWarned } from '@/types/mosee'
 
 interface CompetitorAnalysisProps {
   stock: StockAnalysis
@@ -82,7 +82,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
   }
 
   // Compute mosee scores for ranking
-  const moseeScores = allCompanies.map(s => safeNum(s.pad_mosee ?? s.dcf_mosee ?? s.book_mosee))
+  const moseeScores = allCompanies.map(s => safeNum(s.mosee_score))
   const qualityScores = allCompanies.map(s => safeNum(s.quality_score))
   const mosValues = allCompanies.map(s => safeNum(s.margin_of_safety))
   const roeValues = allCompanies.map(s => safeNum(metrics(s).roe))
@@ -182,8 +182,9 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
                 label="MOSEE"
                 values={moseeScores}
                 ranks={moseeRanks}
+                warned={allCompanies.map(s => isMoseeWarned(s.verdict, s.quality_grade))}
                 total={total}
-                format={(v) => v != null ? v.toFixed(3) : 'N/A'}
+                format={(v) => formatMosee(v)}
               />
 
               {/* Margin of Safety */}
@@ -310,17 +311,20 @@ function ComparisonRow({
   label,
   values,
   ranks,
+  warned,
   total,
   format,
 }: {
   label: string
   values: (number | null)[]
   ranks: (number | null)[]
+  /** Companies whose good rank is not coloured. */
+  warned?: boolean[]
   total: number
   format: (v: number | null) => string
 }) {
-  const getRankColor = (rank: number | null, total: number) => {
-    if (rank == null) return ''
+  const getRankColor = (rank: number | null, total: number, isWarned = false) => {
+    if (rank == null || (isWarned && rank <= 2)) return ''
     if (rank === 1) return 'bg-green-50 text-green-700 font-semibold'
     if (rank === 2 && total > 2) return 'bg-emerald-50 text-emerald-700'
     if (rank === total) return 'bg-red-50 text-red-600'
@@ -331,7 +335,7 @@ function ComparisonRow({
     <tr>
       <td className="py-3 pr-4 text-gray-600 sticky left-0 bg-white">{label}</td>
       {values.map((v, i) => (
-        <td key={i} className={`text-center py-3 px-3 ${i === 0 ? 'bg-blue-50/50' : ''} ${getRankColor(ranks[i], total)}`}>
+        <td key={i} className={`text-center py-3 px-3 ${i === 0 ? 'bg-blue-50/50' : ''} ${getRankColor(ranks[i], total, warned?.[i])}`}>
           {format(v)}
         </td>
       ))}

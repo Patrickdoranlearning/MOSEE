@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { TopPick, formatCurrency, formatMoS } from '@/types/mosee'
+import { TopPick, formatCurrency, formatMosee, formatMoS, moseeColor, moseeMeaning } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
@@ -10,18 +10,7 @@ interface FeaturedStockCardProps {
   rank: number
 }
 
-function getMoseeColor(score: number | null | undefined): string {
-  if (score == null || !isFinite(score)) return 'text-gray-400'
-  if (score >= 0.15) return 'text-green-600'
-  if (score >= 0.10) return 'text-emerald-600'
-  if (score >= 0.05) return 'text-yellow-600'
-  if (score > 0) return 'text-orange-500'
-  return 'text-red-500'
-}
-
 export function FeaturedStockCard({ stock, rank }: FeaturedStockCardProps) {
-  const moseeScore = stock.pad_mosee ?? stock.dcf_mosee ?? stock.book_mosee
-
   return (
     <Link href={`/stock/${stock.ticker}`} className="block">
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 hover:shadow-lg transition-all hover:border-blue-200 relative">
@@ -50,10 +39,11 @@ export function FeaturedStockCard({ stock, rank }: FeaturedStockCardProps) {
         <div className="mb-4 p-3 rounded-lg bg-gray-50">
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">MOSEE Score</span>
-            <span className={`text-2xl font-bold ${getMoseeColor(moseeScore)}`}>
-              {moseeScore != null ? moseeScore.toFixed(3) : 'N/A'}
+            <span className={`text-2xl font-bold ${moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade)}`}>
+              {formatMosee(stock.mosee_score)}
             </span>
           </div>
+          {stock.mosee_score != null && <p className="mt-1 text-xs text-gray-500">{moseeMeaning(stock.mosee_score)}</p>}
         </div>
 
         {/* Price and metrics */}

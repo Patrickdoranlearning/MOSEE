@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import type { StockRow, TickerEntry, Verdict, QualityGrade } from '@/types/mosee'
+import type { QualityGrade, StockRow, TickerEntry, Verdict } from '@/types/mosee'
 import { toTickerEntries } from '@/lib/stock-list'
 import { loadStockList, useStockList } from '@/lib/use-stock-list'
 import { FilterPanel, ListStatus, MobileSort } from '@/components/ListControls'
@@ -10,7 +10,7 @@ import { StockRowCard } from '@/components/StockRowCard'
 import { searchStocksAndIndustries } from '@/lib/search'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { compareValuation, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
+import { compareValuation, formatCurrency, formatMosee, formatMoS, moseeColor, VERDICT_PRIORITY } from '@/types/mosee'
 
 const PAGE_SIZE_OPTIONS = [50, 100, 200]
 
@@ -24,56 +24,6 @@ function formatCapSize(cap: string | null): string {
   if (!cap) return 'N/A'
   const map: Record<string, string> = { mega: 'Mega', extra_large: 'XL', large: 'Large', medium: 'Mid', small: 'Small', extra_small: 'Micro', mid: 'Mid', micro: 'Micro' }
   return map[cap] || cap
-}
-
-function formatMOSEE(value: number | null | undefined): string {
-  if (value == null || !isFinite(value)) return '-'
-  return value.toFixed(3)
-}
-
-// Conservative MOSEE = min of available method scores. Avoids the bug where
-// the most flattering method (e.g. PAD) displays green while the composite
-// verdict is REDUCE because Book / DCF disagree.
-function conservativeMOSEE(stock: {
-  pad_mosee: number | null
-  dcf_mosee: number | null
-  book_mosee: number | null
-}): number | null {
-  const vals = [stock.pad_mosee, stock.dcf_mosee, stock.book_mosee]
-    .filter((v): v is number => v != null && isFinite(v))
-  if (vals.length === 0) return null
-  return Math.min(...vals)
-}
-
-// Thresholds calibrated from the actual analyzed-universe distribution
-// (n=116, P50=0.012, P75=0.033, P90=0.067, P95=0.13).
-const MOSEE_GOOD = 0.07     // top decile
-const MOSEE_OK = 0.03       // top quartile
-const MOSEE_NEUTRAL = 0.012 // above median
-
-const BEARISH_VERDICTS: ReadonlySet<Verdict> = new Set([
-  'REDUCE', 'SELL', 'AVOID', 'WATCHLIST',
-])
-const LOW_QUALITY: ReadonlySet<QualityGrade> = new Set(['D', 'F'])
-
-function getMOSEEColor(
-  value: number | null | undefined,
-  verdict: Verdict | null,
-  quality: QualityGrade | null,
-): string {
-  if (value == null || !isFinite(value)) return 'text-gray-300'
-
-  // Quality / verdict gate: a stock the model dislikes should not glow green
-  // no matter how the multiplicative formula lands.
-  const disqualified =
-    (verdict && BEARISH_VERDICTS.has(verdict)) ||
-    (quality && LOW_QUALITY.has(quality))
-  if (disqualified) return 'text-gray-500'
-
-  if (value >= MOSEE_GOOD) return 'text-green-600 font-medium'
-  if (value >= MOSEE_OK) return 'text-emerald-600'
-  if (value >= MOSEE_NEUTRAL) return 'text-yellow-600'
-  return 'text-orange-500'
 }
 
 interface StockLookupProps {
@@ -155,12 +105,8 @@ export function StockLookup({ firstStocks, total }: StockLookupProps) {
         case 'price':
           comparison = (a.current_price || 0) - (b.current_price || 0)
           break
-        case 'mosee': {
-          const ma = conservativeMOSEE(a) ?? -1
-          const mb = conservativeMOSEE(b) ?? -1
-          comparison = ma - mb
-          break
-        }
+        case 'mosee':
+          return compareValuation(a.mosee_score, b.mosee_score, sortDirection)
         case 'mos':
           return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
         case 'industry':
@@ -189,7 +135,7 @@ export function StockLookup({ firstStocks, total }: StockLookupProps) {
       setSortDirection(d => d === 'asc' ? 'desc' : 'asc')
     } else {
       setSortField(field)
-      setSortDirection(field === 'analyzed' ? 'desc' : 'asc')
+      setSortDirection(field === 'analyzed' || field === 'mosee' ? 'desc' : 'asc')
     }
   }
 
@@ -339,7 +285,7 @@ export function StockLookup({ firstStocks, total }: StockLookupProps) {
               stock={stock}
               figures={stock.analyzed ? [
                 { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
-                { label: 'MOSEE', value: formatMOSEE(conservativeMOSEE(stock)), className: getMOSEEColor(conservativeMOSEE(stock), stock.verdict, stock.quality_grade) },
+                { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
                 { label: 'Country', value: stock.country || 'N/A' },
               ] : []}
             />
@@ -364,18 +310,6 @@ export function StockLookup({ firstStocks, total }: StockLookupProps) {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedStocks.map((stock) => {
-                const moseeScore = conservativeMOSEE(stock)
-                const moseeTitle =
-                  moseeScore == null
-                    ? undefined
-                    : `Conservative MOSEE (min of PAD/DCF/Book). ` +
-                      `Bands: ≥${MOSEE_GOOD} top decile · ≥${MOSEE_OK} top quartile · ` +
-                      `≥${MOSEE_NEUTRAL} above median.` +
-                      ((stock.verdict && BEARISH_VERDICTS.has(stock.verdict)) ||
-                      (stock.quality_grade && LOW_QUALITY.has(stock.quality_grade))
-                        ? ' Dimmed because verdict/quality is bearish.'
-                        : '')
-
                 return (
                   <tr key={stock.ticker} className={`hover:bg-gray-50 ${stock.analyzed ? '' : 'bg-gray-50/30'}`}>
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -405,11 +339,8 @@ export function StockLookup({ firstStocks, total }: StockLookupProps) {
                       {stock.current_price ? formatCurrency(stock.current_price) : <span className="text-gray-300">-</span>}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm">
-                      <span
-                        className={getMOSEEColor(moseeScore, stock.verdict, stock.quality_grade)}
-                        title={moseeTitle}
-                      >
-                        {formatMOSEE(moseeScore)}
+                      <span className={moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade)}>
+                        {formatMosee(stock.mosee_score)}
                       </span>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm">

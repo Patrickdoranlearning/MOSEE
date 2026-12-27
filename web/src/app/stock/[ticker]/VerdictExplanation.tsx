@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { VerdictRationale, VerdictGate } from '@/types/mosee'
+import { formatMosee, rescaleMosee, VerdictRationale, VerdictGate } from '@/types/mosee'
 
 interface VerdictExplanationProps {
   rationale: VerdictRationale | null | undefined
@@ -98,8 +98,8 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
               </h4>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <span className="text-gray-500">MOSEE min: </span>
-                  <span className="font-mono font-medium text-gray-700">{thresholds.mosee_min}</span>
+                  <span className="text-gray-500">Cautious MOSEE min: </span>
+                  <span className="font-mono font-medium text-gray-700">{formatMosee(rescaleMosee(thresholds.mosee_min))}</span>
                 </div>
                 <div>
                   <span className="text-gray-500">Payback max: </span>

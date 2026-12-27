@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { PickRow, compareValuation, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
+import { PickRow, compareValuation, formatCurrency, formatMosee, formatMoS, moseeColor, VERDICT_PRIORITY } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 import { MobileSort } from './ListControls'
@@ -38,19 +38,6 @@ const CAP_ORDER: Record<string, number> = {
   'Nano': 6,
 }
 
-function formatMOSEE(value: number | null | undefined): string {
-  if (value == null || !isFinite(value)) return 'N/A'
-  return value.toFixed(3)
-}
-
-function getMOSEEColor(value: number | null | undefined): string {
-  if (value == null || !isFinite(value)) return 'text-gray-400'
-  if (value >= 0.15) return 'text-green-600 font-medium'
-  if (value >= 0.10) return 'text-emerald-600'
-  if (value >= 0.05) return 'text-yellow-600'
-  return 'text-orange-500'
-}
-
 export function StockTable({ stocks, limit, compact = false, sortable = true }: StockTableProps) {
   const [sortField, setSortField] = useState<SortField>('verdict')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -75,12 +62,8 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
         case 'price':
           comparison = (a.current_price || 0) - (b.current_price || 0)
           break
-        case 'mosee': {
-          const moseeA = a.pad_mosee ?? a.dcf_mosee ?? a.book_mosee ?? 0
-          const moseeB = b.pad_mosee ?? b.dcf_mosee ?? b.book_mosee ?? 0
-          comparison = moseeA - moseeB
-          break
-        }
+        case 'mosee':
+          return compareValuation(a.mosee_score, b.mosee_score, sortDirection)
         case 'mos':
           return compareValuation(a.margin_of_safety, b.margin_of_safety, sortDirection)
         case 'industry':
@@ -157,6 +140,7 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
           key={stock.ticker}
           stock={stock}
           figures={[
+            { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
             { label: 'Buy below', value: stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—', className: 'font-medium text-green-600' },
             { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
           ]}
@@ -185,7 +169,6 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
           {sortedStocks.slice(0, limit).map((stock) => {
-            const moseeScore = stock.pad_mosee ?? stock.dcf_mosee ?? stock.book_mosee
             return (
               <tr key={stock.ticker} className="hover:bg-gray-50 cursor-pointer">
                 <td className={`${cellPad} whitespace-nowrap`}>
@@ -218,8 +201,8 @@ export function StockTable({ stocks, limit, compact = false, sortable = true }: 
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    <span className={getMOSEEColor(moseeScore)}>
-                      {formatMOSEE(moseeScore)}
+                    <span className={moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade)}>
+                      {formatMosee(stock.mosee_score)}
                     </span>
                   </Link>
                 </td>

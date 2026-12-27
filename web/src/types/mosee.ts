@@ -33,9 +33,7 @@ export interface TickerEntry extends PendingStock {
   margin_of_safety: number | null
   has_margin_of_safety: boolean
   buy_below_price: number | null
-  pad_mosee: number | null
-  dcf_mosee: number | null
-  book_mosee: number | null
+  mosee_score: number | null
 }
 
 // Row shape consumed by the Screener page (latest-per-ticker, screening fields)
@@ -127,9 +125,7 @@ export interface StockSummary {
   valuation_conservative: number | null
   valuation_base: number | null
   valuation_optimistic: number | null
-  pad_mosee: number | null
-  dcf_mosee: number | null
-  book_mosee: number | null
+  mosee_score: number | null
   confidence_level: string | null
   confidence_score: number | null
   implied_annual_return: number | null
@@ -139,7 +135,7 @@ export interface StockSummary {
 export type PickRow = Pick<StockSummary,
   | 'ticker' | 'company_name' | 'industry' | 'country' | 'cap_size'
   | 'current_price' | 'verdict' | 'quality_grade' | 'margin_of_safety'
-  | 'has_margin_of_safety' | 'buy_below_price' | 'pad_mosee' | 'dcf_mosee' | 'book_mosee'
+  | 'has_margin_of_safety' | 'buy_below_price' | 'mosee_score'
 >
 
 export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
@@ -189,7 +185,8 @@ export interface StockAnalysis {
   pad_mos: number | null
   dcf_mos: number | null
   book_mos: number | null
-  pad_mosee: number | null
+  mosee_score: number | null // worked out on read, see moseeParts
+  pad_mosee: number | null // stored on the old scale: show through rescaleMosee
   dcf_mosee: number | null
   book_mosee: number | null
   confidence_level: string | null
@@ -609,6 +606,138 @@ export function formatMoS(value: number | null | undefined): string {
   if (value < 0) return 'N/A (Neg. Value)'
   if (value > 10) return '>10x'
   return `${(value * 100).toFixed(0)}%`
+}
+
+// ---------------------------------------------------------------------------
+// The MOSEE score: Margin of Safety x Earnings to Equity.
+//
+//   0 = most overvalued, 1 = priced correctly, 2 = EUR 2 for every EUR 1 paid, 10 = EUR 10.
+//
+// Each half is measured so that 1 is fair:
+//   safety   = middle value / price
+//   earnings = normal yearly earnings for each 1 paid / the 1/15 a fairly priced share earns
+// Price is in both halves, so the plain product would count it twice. The square root
+// undoes that: half the price is exactly double the score.
+//
+// Worked out when a row is read, from stored figures. The rating does not use it. The
+// engine's own check (MOSEE/mosee_intelligence.py) is the same formula on the cautious
+// value and the old scale, where its limit of 0.05 is 0.87 here.
+
+/** 15 times earnings: the engine's starting multiple (`industry_pe`). */
+export const FAIR_MULTIPLE = 15
+
+const isPositive = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+
+/** An old-scale score (value / price x earnings / price) on the new scale. */
+export function rescaleMosee(raw: number | null | undefined): number | null {
+  return isPositive(raw) ? Math.sqrt(raw * FAIR_MULTIPLE) : null
+}
+
+export interface MoseeInputs {
+  industry?: string | null
+  verdict: Verdict | null
+  current_price: number | null
+  valuation_base: number | null
+  valuation_conservative?: number | null
+}
+
+export interface MoseeParts {
+  score: number
+  safety: number
+  earnings: number
+  /** The same score on the cautious value. */
+  cautious: number | null
+}
+
+/**
+ * The score and its halves, or null where MOSEE has no value it stands behind (insurers,
+ * old rules, too little data) or the company does not earn money on average.
+ */
+export function moseeParts(stock: MoseeInputs, earningsEquity: unknown): MoseeParts | null {
+  const { current_price: price, valuation_base: worth, valuation_conservative: cautiousWorth } = stock
+  if (isInsurer(stock.industry) || stock.verdict === OLD_RULES || stock.verdict === 'INSUFFICIENT DATA') return null
+  if (!isPositive(price) || !isPositive(worth) || !isPositive(earningsEquity)) return null
+  return {
+    score: Math.sqrt((worth / price) * earningsEquity * FAIR_MULTIPLE),
+    safety: worth / price,
+    earnings: earningsEquity * FAIR_MULTIPLE,
+    cautious: isPositive(cautiousWorth) ? Math.sqrt((cautiousWorth / price) * earningsEquity * FAIR_MULTIPLE) : null,
+  }
+}
+
+export function formatMosee(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  return value.toFixed(value >= 10 ? 1 : 2)
+}
+
+/** What the score means, in one line. */
+export function moseeMeaning(value: number): string {
+  return `About €${value.toFixed(2)} of value for every €1 you pay`
+}
+
+const MOSEE_DIMMED_VERDICTS: ReadonlySet<Verdict> = new Set<Verdict>(['REDUCE', 'SELL', 'AVOID', 'WATCHLIST'])
+
+/** The rating or the quality grade warns about this stock, so its score is never green. */
+export function isMoseeWarned(verdict: Verdict | null, grade: QualityGrade | null): boolean {
+  return (verdict !== null && MOSEE_DIMMED_VERDICTS.has(verdict)) || grade === 'D' || grade === 'F'
+}
+
+export function moseeColor(value: number | null | undefined, verdict: Verdict | null, grade: QualityGrade | null): string {
+  if (value == null || !Number.isFinite(value)) return 'text-gray-400'
+  if (value < 0.5) return 'text-red-500'
+  if (value < 1) return 'text-orange-500'
+  if (isMoseeWarned(verdict, grade)) return 'text-gray-700 font-medium'
+  return 'text-green-600 font-medium'
+}
+
+/**
+ * Stored rating notes quote the engine's check on the old scale. Put them on the new one.
+ * `cautious` is the stock's own cautious score; without it the quoted figure is converted.
+ */
+export function plainMoseeText(text: string, cautious: number | null = null): string {
+  const show = (raw: string) => formatMosee(cautious ?? rescaleMosee(Number(raw)) ?? 0)
+  const name = (at: number) => at === 0 ? 'Cautious MOSEE' : 'cautious MOSEE'
+  const limit = (raw: string) => formatMosee(rescaleMosee(Number(raw)))
+  return text
+    .replace(/MOSEE score (\d+\.\d+) < (\d+\.\d+) threshold/g, (_, raw, min, at) => show(raw) === limit(min)
+      ? `${name(at)} is just below the ${limit(min)} needed`
+      : `${name(at)} ${show(raw)} is below the ${limit(min)} needed`)
+    .replace(/MOSEE (\d+\.\d+) >= (\d+\.\d+)/g, (_, raw, min, at) => `${name(at)} ${show(raw)} meets the ${limit(min)} needed`)
+    .replace(/MOSEE score \((\d+\.\d+)\)/g, (_, raw) => `cautious MOSEE (${show(raw)})`)
+}
+
+/** Add the score to a row read from the database, and put its notes on the same scale. */
+export function withMosee(row: Record<string, unknown>): Record<string, unknown> {
+  const { earnings_equity: listed, ...rest } = row
+  const metrics = rest.all_metrics as Record<string, unknown> | null | undefined
+  const parts = moseeParts(rest as unknown as MoseeInputs, metrics ? metrics.earnings_equity : listed)
+  const result: Record<string, unknown> = { ...rest, mosee_score: parts?.score ?? null }
+
+  const plain = (text: unknown) => typeof text === 'string' ? plainMoseeText(text, parts?.cautious) : text
+  for (const list of ['strengths', 'concerns']) {
+    if (!Array.isArray(result[list])) continue
+    // Praise or blame for a score the page does not show would contradict it.
+    const notes = (result[list] as unknown[]).filter(note => parts || !/MOSEE score \(/.test(String(note)))
+    result[list] = notes.map(plain)
+  }
+  // Likewise, a stock with no score has none by method either.
+  if (!parts) for (const field of ['pad_mosee', 'dcf_mosee', 'book_mosee']) if (field in result) result[field] = null
+  const rationale = metrics?.verdict_rationale as VerdictRationale | null | undefined
+  if (metrics) {
+    result.all_metrics = {
+      ...metrics,
+      ...(metrics.recommendation_text ? { recommendation_text: plain(metrics.recommendation_text) } : {}),
+      ...(rationale ? {
+        verdict_rationale: {
+          ...rationale,
+          summary: plain(rationale.summary),
+          ...(rationale.gates ? { gates: rationale.gates.map(gate => ({ ...gate, detail: plain(gate.detail) })) } : {}),
+        },
+      } : {}),
+    }
+  }
+  return result
 }
 
 // ---------------------------------------------------------------------------

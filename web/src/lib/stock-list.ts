@@ -48,9 +48,7 @@ export function toTickerEntries({ analysed, pending }: StockList): TickerEntry[]
       margin_of_safety: null,
       has_margin_of_safety: false,
       buy_below_price: null,
-      pad_mosee: null,
-      dcf_mosee: null,
-      book_mosee: null,
+      mosee_score: null,
     })),
   ]
 }

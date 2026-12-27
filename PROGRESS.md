@@ -13,6 +13,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - Re-Analyse stops with a clear message if the database or the company details cannot be reached
 - 550 Python tests pass; ratings of the real stocks tried are unchanged. Astra: four rounds. Registry +1
 
+## 2026-12-27 — New MOSEE score
+
+- MOSEE is now one readable number: 0 = most overvalued, 1 = priced correctly, 2 = EUR 2 for every EUR 1, 10 = EUR 10. Score = sqrt((middle value / price) x (earnings to equity x 15))
+- Worked out when a row is read (`moseeParts` / `withMosee` in `web/src/types/mosee.ts`). No schema change, no engine change, ratings unchanged. Registry +1
+- 2,390 of 6,229 stocks have a score: 547 at 1 or more, 95 at 2 or more. No score for loss-makers, insurers, old-rules rows or INSUFFICIENT DATA
+- All 6,229 matched an independent calculation; every other list field identical to the live site. 30 web tests, 519 Python tests, build pass. Astra: 6 display faults, all fixed
+
 ## 2026-12-27 — Wrong currencies and missing profits
 
 - `a11cc09` fix(data): statement currency comes from Yahoo's per-figure tags. Unverified or conflicting currency is skipped, never saved. 20 stocks re-run
