@@ -154,10 +154,6 @@ export type TickerEntry = ListStock & { analyzed: boolean }
 
 export type TopPick = Omit<DashboardRow, 'country' | 'cap_size'> & Pick<StockSummary, 'strengths'>
 
-// A stock that fails only on price. Both prices are always present: the query requires them.
-export type NearPick = Pick<DashboardRow, 'ticker' | 'company_name' | 'industry' | 'quality_grade' | 'quality_score'>
-  & { current_price: number; buy_below_price: number }
-
 export interface Perspective {
   philosopher: string
   score: number

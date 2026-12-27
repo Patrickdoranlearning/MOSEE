@@ -1,9 +1,9 @@
-import { getTopPicks, getNearPicks, getAnalysisStats, getStockList } from '@/lib/db'
+import { getTopPicks, getAnalysisStats, getStockList } from '@/lib/db'
 import { pageError } from '@/lib/page-error'
 import { FIRST_ROWS } from '@/lib/stock-list'
 import { HeroSearch } from '@/components/HeroSearch'
 import { TopPicksShowcase } from '@/components/TopPicksShowcase'
-import { NearPicks } from '@/components/NearPicks'
+import { BestReturns } from '@/components/BestReturns'
 import { MarketPulse } from '@/components/MarketPulse'
 import { StockDashboard } from '@/components/StockDashboard'
 
@@ -14,15 +14,13 @@ export const revalidate = 300
 export default async function Home() {
   let summaries: Awaited<ReturnType<typeof getStockList>> = []
   let topPicks: Awaited<ReturnType<typeof getTopPicks>> = []
-  let nearPicks: Awaited<ReturnType<typeof getNearPicks>> = []
   let stats: Awaited<ReturnType<typeof getAnalysisStats>> = null
   let dbError: string | null = null
 
   try {
-    ;[summaries, topPicks, nearPicks, stats] = await Promise.all([
+    ;[summaries, topPicks, stats] = await Promise.all([
       getStockList(),
       getTopPicks(10),
-      getNearPicks(),
       getAnalysisStats(),
     ])
   } catch (e) {
@@ -46,7 +44,7 @@ export default async function Home() {
 
       {/* 2. Top Picks Showcase */}
       <TopPicksShowcase topPicks={topPicks} />
-      <NearPicks stocks={nearPicks} hasBuys={topPicks.length > 0} />
+      <BestReturns stocks={summaries} />
 
       {/* 3. Market Pulse */}
       <MarketPulse analyses={summaries} />

@@ -6,6 +6,12 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — "Best 5-year return" on Home
+
+- Replaces "Closest to a buy": stocks at 20% a year or more, the ones that passed every check first (grade C or better), then up to 6 "Not proven yet" with what is still to settle on each
+- Stocks rated REDUCE or SELL are left out. No engine, rating or schema change; one database query fewer on Home
+- 51 web tests, 51 insurer tests, build pass. Astra: two rounds, 2 faults fixed
+
 ## 2026-12-27 — One set of filters on every list page
 
 - Home, Picks, Screener and Stocks share one filter bar (`FilterBar.tsx`, `stock-filters.ts`): minimums for MOSEE, grade, return and confidence; tick-as-many for rating, country, sector, industry and size; a live count beside every option

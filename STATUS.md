@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — "Best 5-year return" replaces "Closest to a buy" (branch `job/best-returns`)
+- **From**: Patrick: "we are focusing a little bit too much on a small dip before buying". The old list ranked by how far the price had to fall (67% or more) and none of its 34 stocks reached his 20% a year.
+- **Where**: `web/src/lib/best-returns.ts` (which stocks, what order), `web/src/components/BestReturns.tsx`. It reads the list Home already loads, so `getNearPicks` and its query are gone.
+- **Keep**: proven and unproven stocks stay in separate groups. The highest returns are mostly thin data. The top group needs grade C or better (Patrick). REDUCE and SELL stocks are left out of both. The checks are `returnDoubts`, the same as the return filter.
+- **Known**: "survival not proven" covers both a failed check and a missing figure; the list does not carry which. Returns above 40% a year are still blanked by the engine.
+
 ### 2026-12-27 — One set of filters (branch `job/filters`)
 - **From**: Patrick: "we need to improve the filters for mosee". Agreed list built; details in `PROGRESS.md`.
 - **Where**: meaning, counts and address in `web/src/lib/stock-filters.ts`; order in `stock-sort.ts`; page state in `use-stock-view.ts`; screen in `components/FilterBar.tsx`. Add a filter there, never on one page.
@@ -69,7 +75,7 @@
 ### 2026-12-27 — Search by name, "Closest to a buy", fresh list pages (branch `job/search-and-picks`)
 - **From**: Patrick's screen recording of the live site, 27 Dec 01:56.
 - **Search**: the universe file had no names, so every analysis stored the ticker as the company name. `scripts/add_company_names.py` filled a `name` column (6,216 of 7,049; the rest have no Yahoo quote). `web/src/lib/company-names.ts` fills it on read, so stored rows were not touched. One search (`web/src/lib/search.ts`) serves all five boxes and forgives small typos.
-- **Home**: `getNearPicks` lists good companies that fail on price alone. It must keep excluding unknown or negative earnings, short history and unproven survival: the cheapest-looking stocks are mostly bad data.
+- **Home** *(replaced the same day by "Best 5-year return")*: `getNearPicks` lists good companies that fail on price alone. It must keep excluding unknown or negative earnings, short history and unproven survival: the cheapest-looking stocks are mostly bad data.
 - **Stale pages**: list pages rebuild on a visit after 5 minutes (was 1 hour), and `market-refresh.yml` opens them after each run.
 - **Price chart**: labelled in the trading currency. It showed reais, yen and pence prices as "$".
 - **Wrong numbers, fixed**: BOSCHLTD.NS (split on the day it was analysed) re-run, now REDUCE.

@@ -165,9 +165,9 @@ def test_a_valued_insurer_is_watchlist_at_any_price(price):
     assert r.verdict.value == 'WATCHLIST'
     assert r.margin_of_safety == pytest.approx(price / r.valuation.composite_conservative)
     assert (r.has_margin_of_safety, r.buy_below_price, r.confidence) == (False, None, 'LOW')
-    assert compute_implied_annual_return(r, metrics) is None
+    assert compute_implied_annual_return(r, metrics) is None  # keeps it out of "Best 5-year return"
     failed = [g['gate'] for g in r.verdict_rationale['gates'] if not g['passed']]
-    assert 'Reserves and solvency' in failed      # keeps it out of "Closest to a buy"
+    assert 'Reserves and solvency' in failed
     assert 'never a BUY' in r.recommendation and r.summary()
     direct = r.valuation.get_verdict(price)
     assert direct['recommendation'] == 'Research only' and direct['buy_below_price'] is None

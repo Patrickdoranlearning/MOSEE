@@ -8,7 +8,7 @@
 import { sql } from '@/lib/pg'
 import { withCompanyDetails } from '@/lib/company-names'
 import { hideInsurerValue, hideOldRating, OLD_RULES, withMosee } from '@/types/mosee'
-import type { StockAnalysis, StockRow, TopPick, NearPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
+import type { StockAnalysis, StockRow, TopPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
 
 // True for a rating made under the old rules: its run has no methodology stamp, or a
 // "bagger" one. Any later stamp counts as current. For use inside SELECTs that read
@@ -141,44 +141,6 @@ export async function getTopPicks(limit: number = 10): Promise<TopPick[]> {
   `, [limit])
 
   return rows.map(row => convertNumericFields(row))
-}
-
-/**
- * Good companies that are only too dear, nearest to their buy price first.
- *
- * Wrong or missing data is what makes a stock look cheapest, so only price may fail:
- * the margin of safety, and an earnings score that is known and merely low. Unknown or
- * negative earnings, short history and unproven survival all keep a stock out.
- */
-export async function getNearPicks(limit: number = 6): Promise<NearPick[]> {
-  const { rows } = await sql.query(`
-    SELECT a.ticker, a.company_name, a.industry, a.current_price, a.quality_grade,
-           a.quality_score, a.buy_below_price
-    FROM (
-      SELECT DISTINCT ON (ticker) id, quality_score, margin_of_safety, ${IS_OLD_RULES} AS old_rules
-      FROM mosee_stock_analyses
-      ORDER BY ticker, analysis_date DESC
-    ) latest
-    JOIN mosee_stock_analyses a ON a.id = latest.id
-    WHERE NOT latest.old_rules
-      AND latest.quality_score >= 65
-      AND latest.margin_of_safety > 0
-      AND a.buy_below_price > 0
-      AND a.current_price > a.buy_below_price
-      AND jsonb_array_length(a.all_metrics->'verdict_rationale'->'gates') > 0
-      AND NOT EXISTS (
-        SELECT 1 FROM jsonb_array_elements(a.all_metrics->'verdict_rationale'->'gates') gate
-        WHERE gate->>'passed' = 'false'
-          AND gate->>'gate' <> 'Margin of Safety'
-          AND NOT (gate->>'gate' = 'Earnings Power' AND gate->>'detail' LIKE 'MOSEE score%')
-      )
-      AND a.all_metrics->'return_screen' @>
-        '{"short_history": false, "research_capped": false, "survival_capped": false}'
-    ORDER BY a.buy_below_price / a.current_price DESC
-    LIMIT $1
-  `, [limit])
-
-  return rows.map(row => convertNumericFields(row) as unknown as NearPick)
 }
 
 /**
