@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Re-Analyse on the live site
+
+- `596f4e1` feat(web): the live button calls a second Vercel project, `mosee-analysis`, which runs the same engine and saves to Supabase. 9-18 s a stock. Live since 2026-12-22
+- `b1816a6` fix(web): abandoned runs are closed, a late connection is closed, clearer message if the two projects' keys differ
+- One run per stock and three at once; a failed save shows an error. Registry +3
+- validator: validated, no must-fix. 396 Python tests, tsc, web tests and lint on touched files pass
+
 ## 2026-12-22 — Missing-interest rule and backup-refresh fix
 
 - `6164ac7`, `2d31ce7`: when the interest line is missing, survival passes if EBIT is at least 25% of debt; otherwise it stays unknown, never fails. No verdict changed on 60 frozen stocks. quant-reviewer approved. Plan: `plans/PLAN-steady-growth-and-inferred-interest.md`

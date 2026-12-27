@@ -159,7 +159,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Protected until**: permanent
 
 ### On-demand runs excluded from the deep-dive cooldown
-- **File**: `scripts/run_on_demand.py` (~91, `start_analysis_run(kind='on_demand', ...)`) and `web/src/lib/db.ts` (`getLatestRun`/`getActiveRun` + `AnalysisRun.kind`)
+- **File**: `scripts/run_on_demand.py` and `MOSEE/db_client.py` (`claim_on_demand_run`, `start_analysis_run(kind='on_demand', ...)`) and `web/src/lib/db.ts` (`getLatestRun`/`getActiveRun` + `AnalysisRun.kind`)
 - **Lines**: see functions above
 - **What was fixed**: a single-ticker web re-analyse wrote a `mosee_analysis_runs` row with the default `kind='scheduled'`; the cooldown/active readers had no kind filter, so a routine re-analyse re-armed the monthly cooldown and the full-market deep dive could be perpetually skipped (and an in-flight on-demand run 409'd the deep-dive trigger / showed as the "latest deep dive")
 - **What the fix looks like**: on-demand runs are tagged `kind='on_demand'` (Python write side); `getLatestRun` and `getActiveRun` both carry `WHERE ... kind <> 'on_demand'` (TS read side); `AnalysisRun.kind` union includes `'on_demand'`. This is a DUAL-STACK pair — the write tag and BOTH read filters must stay together. No CHECK constraint on `kind`, so no DDL. Never drop the read filters while keeping the write tag (or vice versa)
@@ -224,7 +224,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Protected until**: permanent
 
 ### On-demand analysis passes db_client (warehouse-first reads)
-- **File**: `scripts/run_on_demand.py` (~77-90)
+- **File**: `scripts/run_on_demand.py` (`run_on_demand`, `_analyse_and_save`)
 - **Lines**: see above
 - **What was fixed**: the on-demand path called `run_single_analysis` without `db_client`, skipping warehouse-first history reads — every web re-analyse re-fetched everything from yfinance
 - **What the fix looks like**: `MOSEEDatabaseClient` constructed before the engine call, passed as `db_client=db`, reused for the save block; DB failure falls back to `db=None` (non-fatal). `kind='on_demand'` tagging and cooldown exclusion untouched (see that entry)
@@ -357,4 +357,25 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What was fixed**: closes were divided by the split factor after Yahoo had already done so, shrinking every pre-split price (NVDA Jan 2023: 1.43 instead of 14.31)
 - **What the fix looks like**: `auto_adjust=False` turns off only the DIVIDEND adjustment; `Close` arrives split-adjusted and is used as is. Never apply the `Stock Splits` column to it. Test-pinned: `tests/test_stock_prices.py`
 - **Date**: 2026-12-21
+- **Protected until**: permanent
+
+### Re-Analyse never reports success unless the result was saved
+- **File**: `scripts/run_on_demand.py` (`_analyse_and_save`, `run_on_demand`)
+- **What was fixed**: a failed database save was only logged, so the site said "Updated!" while showing the old figures
+- **What the fix looks like**: `saved` must be true before `status: success`; every path closes its run row and its database connection. Test-pinned: `tests/test_on_demand_run.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### One on-demand run per stock, three at once, enforced in the database
+- **File**: `MOSEE/db_client.py` (`claim_on_demand_run`)
+- **What was fixed**: the only guard was an in-memory set, which does nothing when Vercel serves two clicks from different servers
+- **What the fix looks like**: a transaction-scoped advisory lock (safe on the port 6543 pooler; session locks are not) around the sweep, count and insert. Runs older than 3 minutes are marked failed; keep that longer than the service's 120 s limit
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### Live analysis runs in its own Vercel project behind a shared key
+- **File**: `api/analyze.py`, `api/requirements.txt`, root `vercel.json`, `web/src/lib/python.ts` (`analysisService`, `canAnalyse`), `web/src/app/api/analyze/[ticker]/route.ts`
+- **What was fixed**: the live site had no Python, so Re-Analyse was hidden
+- **What the fix looks like**: the web route checks the session, then calls `mosee-analysis` with `ANALYSIS_SERVICE_KEY`; an empty or wrong key is refused. Any new package the engine imports must also go in `api/requirements.txt`. Never point it at the root `requirements.txt` (AI packages exceed the size limit)
+- **Date**: 2026-12-27
 - **Protected until**: permanent
