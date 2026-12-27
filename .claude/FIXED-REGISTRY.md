@@ -115,6 +115,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Lines**: see above
 - **What was fixed**: `generate_mosee_intelligence` risk-adjusts `required_mos` to 0.60 (cyclical/turnaround) or 0.50 (distressed) and uses it correctly for the actual `has_mos` gate decision, but `_determine_verdict` hardcoded `0.70` in both the disclosed `thresholds` dict and the printed Gate 3 rationale string — so a cyclical stock failing at MoS 0.65 showed a rationale claiming "0.65 > 0.70 threshold — FAILED", which is arithmetically false. Verified live: SHEL.L (classified Cyclical) now correctly discloses "MoS ratio 1.52 > 0.60 threshold"; 7203.T (not cyclical) correctly discloses the standard "0.70 threshold"
 - **What the fix looks like**: `required_mos` is threaded as an explicit parameter into `_determine_verdict` and used in place of any hardcoded 0.70 in both the thresholds payload and the detail string. This is a disclosure-only fix — it must never change what `has_mos`/the verdict actually decides, only what the rationale says was decided
+- **AMENDED 2026-12-27 (Patrick-approved)**: the 0.70/0.60/0.50 thresholds are gone. The buy price is `BUY_PRICE_FRACTION` (50c) of the middle value for every stock, with grade C or better (`MIN_BUY_QUALITY`). What stays protected: the disclosed thresholds and gate text come from the same constants the decision uses, and each gate's pass or fail is the decision's own input (`tests/test_buy_price.py::test_reasons_match_the_decision`)
 - **Date**: 2026-07-06
 - **Protected until**: permanent
 

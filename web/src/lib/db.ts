@@ -51,6 +51,7 @@ const EXPRESSIONS: Record<string, string> = {
   analysis_date: 'analysis_date::text AS analysis_date',
   return_screen: "all_metrics->'return_screen' AS return_screen",
   earnings_equity: "all_metrics->'earnings_equity' AS earnings_equity",
+  half_value: "all_metrics->'verdict_rationale'->'thresholds'->'buy_price_fraction' IS NOT NULL AS half_value",
 }
 
 // Only interpolate column names from the fixed lists below. Older databases
@@ -123,7 +124,7 @@ export async function getStockList(): Promise<StockRow[]> {
 }
 
 export async function getTopPicks(limit: number = 10): Promise<TopPick[]> {
-  const { rows } = await queryListings([...cardColumns, 'strengths'], `
+  const { rows } = await queryListings([...cardColumns, 'strengths', 'half_value'], `
     WHERE verdict IN ('STRONG BUY', 'BUY', 'ACCUMULATE')
     ORDER BY
       CASE verdict

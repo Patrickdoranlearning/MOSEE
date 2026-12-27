@@ -293,7 +293,10 @@ class CompositeValuationRange:
     
     def get_verdict(self, current_price: float, required_mos: float = 0.7) -> Dict[str, Any]:
         """
-        Generate investment verdict with full context.
+        Where the price sits in the range, against the cautious value only.
+
+        NOT MOSEE's rating or buy price: those need quality, earnings and the other
+        checks. Use generate_mosee_intelligence for them.
         
         Returns actionable insight acknowledging the range nature of value.
         """

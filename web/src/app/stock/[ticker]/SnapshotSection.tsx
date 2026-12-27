@@ -32,7 +32,6 @@ export interface SnapshotData {
   valuationConservative: number | null
   valuationOptimistic: number | null
   marginOfSafety: number | null
-  hasMarginOfSafety: boolean
   buyBelowPrice: number | null
   caveat: string | null
   earningsEquity: number | null
@@ -93,7 +92,7 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
           label="Cautious Upside"
           value={mosUpside != null ? `${mosUpside >= 0 ? '+' : ''}${mosUpside.toFixed(0)}%` : '—'}
           sublabel={data.buyBelowPrice ? `Buy below ${formatPrice(data.buyBelowPrice)}` : undefined}
-          color={data.hasMarginOfSafety ? 'text-green-600' : mosUpside != null && mosUpside < 0 ? 'text-red-500' : 'text-orange-500'}
+          color={mosUpside == null ? 'text-orange-500' : mosUpside < 0 ? 'text-red-500' : 'text-green-600'}
         />
         <MetricTile
           label="Years to Payback"

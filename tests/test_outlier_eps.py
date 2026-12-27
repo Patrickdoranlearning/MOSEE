@@ -33,6 +33,7 @@ def test_nelly_outlier_remains_at_least_as_cautious():
     assert round(value.conservative, 2) == 1.75 <= 2.63
 
 
+@pytest.mark.usefixtures('good_company')
 @pytest.mark.parametrize('latest, expected', [(175, (4 * 75 + 175) / 5), (50, 50)])
 def test_refusal_caps_buy_even_with_six_observations(latest, expected):
     income = income_statement_data_dic(statement([75.] * 5 + [latest], ebit=-1))
@@ -83,6 +84,7 @@ def test_fallback_does_not_reach_past_a_gap():
     assert years == 4 and amount == (10 + 20 + 40 + 50) / 4
 
 
+@pytest.mark.usefixtures('good_company')
 def test_recovery_interest_guard_and_research_cap():
     frame = statement([75.] * 5 + [20.])
     frame.loc['Interest Expense'] = 30.

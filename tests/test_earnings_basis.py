@@ -6,6 +6,7 @@ from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import generate_mosee_intelligence
 
 
+@pytest.mark.usefixtures('good_company')
 @pytest.mark.parametrize('values,years', [
     ([10.] * 5, 5), ([10.] * 6, 6), ([10.] * 5 + [float('nan')], 5),
 ])

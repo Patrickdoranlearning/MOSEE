@@ -14,7 +14,7 @@ import { PickButton } from '@/components/PickButton'
 import { StockRowCard } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { formatCurrency, formatMosee, formatMoS, moseeColor, type StockRow, type TickerEntry } from '@/types/mosee'
+import { formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, type StockRow, type TickerEntry } from '@/types/mosee'
 
 const PAGE_SIZES = [50, 100, 200]
 
@@ -58,7 +58,7 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
               key={stock.ticker}
               stock={stock}
               figures={stock.analyzed ? [
-                { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
+                { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: belowCautious(stock.margin_of_safety) ? 'font-medium text-green-600' : 'text-orange-500' },
                 { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
                 { label: 'Country', value: stock.country || 'N/A' },
                 ...extras.map(({ label, text, className }) => ({ label, value: text(stock), className: className?.(stock) })),
@@ -126,7 +126,7 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm">
                       {stock.analyzed ? (
-                        <span className={stock.has_margin_of_safety ? 'text-green-600 font-medium' : 'text-orange-500'}>
+                        <span className={belowCautious(stock.margin_of_safety) ? 'text-green-600 font-medium' : 'text-orange-500'}>
                           {formatMoS(stock.margin_of_safety)}
                         </span>
                       ) : <span className="text-gray-300">-</span>}

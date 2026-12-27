@@ -644,17 +644,17 @@ export async function GET(
       if (caveat) {
         mosText = `${(mosRatio * 100).toFixed(0)}% - Not checked`
       } else if (hasMoS) {
-        mosText = `${(mosRatio * 100).toFixed(0)}% - Good MoS`
+        mosText = `${(mosRatio * 100).toFixed(0)}% - At buy price`
       } else if (mosRatio < 1.0) {
         mosText = `${(mosRatio * 100).toFixed(0)}% - Fair`
       } else {
-        mosText = `${(mosRatio * 100).toFixed(0)}% - No MoS`
+        mosText = `${(mosRatio * 100).toFixed(0)}% - Above buy price`
       }
     }
 
     autoTable(pdf, {
       startY: yPos,
-      head: [['Current Price', 'Quality', 'Margin of Safety', 'Buy Below']],
+      head: [['Current Price', 'Quality', 'Price / Cautious Value', 'Buy Below']],
       body: [[
         formatCurrency(stock.current_price),
         `${qualityGrade} (${qualityScore}/100)`,

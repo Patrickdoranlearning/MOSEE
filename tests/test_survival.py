@@ -54,6 +54,7 @@ def test_deposits_at_a_bank_are_not_net_cash():
     assert 'normal_leverage_basis' not in bank
 
 
+@pytest.mark.usefixtures('good_company')
 def test_net_cash_leaves_every_other_check_alone():
     cash = dict(net_debt=-1, normal_ebitda=None)
     assert checks(**cash)['overall'] == 'pass'
@@ -68,6 +69,7 @@ def test_net_cash_leaves_every_other_check_alone():
     assert report(**dict(cash, net_debt=1)).verdict.value == 'WATCHLIST'
 
 
+@pytest.mark.usefixtures('good_company')
 def test_net_cash_does_not_lift_the_short_history_cap():
     metrics = dict(earnings_equity=.2, eps=10, book_value_per_share=80, owner_earnings_per_share=10,
                    shares_outstanding=1, free_cash_flow=10, observed_income_years=4,
@@ -77,6 +79,7 @@ def test_net_cash_does_not_lift_the_short_history_cap():
     assert 'short history' in result.recommendation
 
 
+@pytest.mark.usefixtures('good_company')
 @pytest.mark.parametrize('cover,state', [(None, 'unknown'), (1.49, 'fail')])
 def test_only_buy_side_capped(cover, state):
     good = report()
@@ -87,10 +90,11 @@ def test_only_buy_side_capped(cover, state):
     assert 'buy' not in str(capped.action_items).lower()
     assert capped.margin_of_safety == good.margin_of_safety > 0
     assert capped.valuation.composite_conservative == good.valuation.composite_conservative > 0
-    for price in (good.valuation.composite_conservative * .95, 10000):
+    for price in (good.valuation.composite_base * .51, 10000):
         assert report(price, interest_coverage=cover).verdict == report(price).verdict
 
 
+@pytest.mark.usefixtures('good_company')
 @pytest.mark.parametrize('cash,state', [(59, 'fail'), (60, 'pass'), (None, 'unknown')])
 def test_runway_is_required_to_lift_average_cap(cash, state):
     assert checks(fcf_latest=-40, cash_latest=cash)['checks']['cash runway'] == state
@@ -104,6 +108,7 @@ def test_runway_is_required_to_lift_average_cap(cash, state):
         assert f'survival {state}: cash runway' in result.recommendation
 
 
+@pytest.mark.usefixtures('good_company')
 def test_normal_ebitda_uses_earnings_window_and_never_substitutes_current():
     dates = pd.date_range('2005-12-31', periods=20, freq='YE')
     frame = pd.DataFrame({'Net Income': 75., 'Total Revenue': 1000., 'EBIT': 100.,
@@ -166,6 +171,7 @@ def test_inference_at_threshold_uses_worse_debt_and_lower_profit():
     assert result['total_debt'] == 500
 
 
+@pytest.mark.usefixtures('good_company')
 def test_estimate_reaches_verdict_without_overriding_other_checks():
     inputs = missing_interest(original_reporting_currency='GBp', prior_debt=None, operating_income=None)
     for normal, passed in [(200, True), (None, False)]:
@@ -176,6 +182,7 @@ def test_estimate_reaches_verdict_without_overriding_other_checks():
         assert (result.verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')) is passed
 
 
+@pytest.mark.usefixtures('good_company')
 def test_direct_intelligence_uses_the_same_missing_interest_rule():
     metrics = dict(missing_interest(), earnings_equity=.2, eps=10, book_value_per_share=80,
                    owner_earnings_per_share=10, shares_outstanding=1, free_cash_flow=10,
@@ -187,6 +194,7 @@ def test_direct_intelligence_uses_the_same_missing_interest_rule():
     assert generate_mosee_intelligence('X', 1, metrics).verdict.value == 'WATCHLIST'
 
 
+@pytest.mark.usefixtures('good_company')
 def test_direct_observed_cover_keeps_existing_survival_cap():
     metrics = dict(earnings_equity=.2, eps=10, book_value_per_share=80,
                    owner_earnings_per_share=10, shares_outstanding=1, free_cash_flow=10,
@@ -197,6 +205,7 @@ def test_direct_observed_cover_keeps_existing_survival_cap():
     assert 'survival unknown: normal leverage' in result.recommendation
 
 
+@pytest.mark.usefixtures('good_company')
 def test_inferred_pass_never_lifts_unknown_interest_earnings_guard():
     dates = pd.date_range('2020-12-31', periods=6, freq='YE')
     frame = pd.DataFrame({'Net Income': [75.] * 5 + [20.], 'Total Revenue': 1000.,

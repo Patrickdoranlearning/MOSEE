@@ -1173,8 +1173,7 @@ def run_single_analysis(
         intel_report = generate_mosee_intelligence(
             ticker=ticker,
             current_price=current_price,
-            metrics=all_metrics,
-            required_mos=0.7
+            metrics=all_metrics
         )
 
         # Store individual valuation range details for frontend transparency

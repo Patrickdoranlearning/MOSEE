@@ -62,6 +62,23 @@ test('a row gains its score and keeps everything else, stored row untouched', ()
   assert.equal('earnings_equity' in listed, false)
 })
 
+test('a rating under the 50c buy price quotes the score on the page, not the cautious one', () => {
+  const gates = [{ gate: 'Earnings Power', passed: true, detail: 'MOSEE 0.240 >= 0.05' }]
+  const rated = thresholds => withMosee({
+    ...stock(), strengths: ['Excellent MOSEE score (0.240)'],
+    all_metrics: { earnings_equity: 0.24, verdict_rationale: { summary: '', gates, thresholds } },
+  })
+  const now = rated({ mosee_min: 0.05, buy_price_fraction: 0.5 })
+  assert.equal(now.all_metrics.verdict_rationale.gates[0].detail, 'MOSEE score 1.90 meets the 0.87 needed')
+  assert.equal(now.strengths[0], 'Excellent MOSEE score (1.90)')
+  assert.equal(formatMosee(now.mosee_score), '1.90')
+  assert.equal(rated({ mosee_min: 0.05, mos_required: 0.7 }).strengths[0], 'Excellent cautious MOSEE (1.34)')
+  // Home cards carry no rating reasons, only the flag.
+  const card = half_value => withMosee({ ...stock(), earnings_equity: 0.24, half_value, strengths: ['Good MOSEE score (0.240)'] })
+  assert.deepEqual([card(true).strengths[0], card(false).strengths[0]], ['Good MOSEE score (1.90)', 'Good cautious MOSEE (1.34)'])
+  assert.equal('half_value' in card(true), false)
+})
+
 test('a stock with no score shows none anywhere: not by method, not in its notes', () => {
   const row = { ...stock({ verdict: 'INSUFFICIENT DATA' }), pad_mosee: 0.1, dcf_mosee: 0.2, book_mosee: null, strengths: ['Good MOSEE score (0.120)', 'Strong ROE'], concerns: ['Low MOSEE score (0.010) - poor'], all_metrics: { earnings_equity: 0.1 } }
   const result = withMosee(row)

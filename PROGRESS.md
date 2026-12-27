@@ -6,6 +6,18 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — 50c buy price (`half-value-1`)
+
+- **What**: the buy price is half the middle value for every stock. It was the cautious value less 30% to 50%. A buy also needs quality grade C or better (score 60). The earnings check uses the middle value too. 35c or less is a STRONG BUY (score 65 or more) or a BUY (60 to 64); 50c or less is a BUY or an ACCUMULATE.
+- **Unchanged**: every cap (survival, 6 years of accounts, unreliable profits, missing inputs, two valuation methods, banks/insurers/property). A stock that is not a buy is still rated on its cautious value.
+- **Before/after**: the old code matched the saved rating on all 3,418 stocks compared. 57 ratings change: 1 HOLD to BUY (Innoviva), 32 to WATCHLIST (cheap enough now, held by a cap), 24 to HOLD (22 cheap stocks below grade C, 2 that now pass the earnings check).
+- **Follows from it**: 232 of the 3,418 are now at or below their buy price (38 before), so that count on Home rises. 88 of them stay SELL or REDUCE because quality or earnings are too weak, and their page says so.
+- **Dropped on purpose**: the bigger discount for cyclical, turnaround and distressed companies.
+- **Not tested**: whether past 50c picks made money.
+- **Checked**: 613 Python and 52 web tests. quant-reviewer approved, its 4 conditions fixed. Astra: 7 faults, all fixed.
+- **Open**: nothing limits how far a buy can sit above its cautious value. Of the 47 stocks that pass on price, grade and earnings, 30 do; 5983.KL is at 18 times. Settle this before adding longer foreign accounts.
+- **Not used by the site**: `valuation_range.py` still has its own `get_verdict`, `is_buyable` and `buy_below_price` on the old 0.7 rule. Only tests call them.
+
 ## 2026-12-27 — My picks, and sign-in repaired
 
 - A star on every stock in Stocks, Screener, Picks and phone lists, and a button on the stock's own page. Picks has two tabs, "All picks" and "My picks" (`/picks?mine=1`), and the account menu links to it

@@ -25,7 +25,7 @@ MOSEE is built on three foundational principles:
 
 1. **Value is a Range, Not a Number** - We acknowledge uncertainty in all valuations
 2. **Quality Affects Fair Value** - Better businesses deserve higher multiples
-3. **Margin of Safety is Non-Negotiable** - Always buy below conservative value
+3. **Margin of Safety is Non-Negotiable** - Pay at most half the middle value, for grade C companies or better
 
 ## Source Books
 

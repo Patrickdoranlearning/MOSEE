@@ -142,8 +142,8 @@ Current Price: $175
 
 Margin of Safety Check:
 - MoS Ratio: $175 / $140 = 1.25
-- Has MoS: NO (1.25 > 0.70)
-- Buy Below: $140 × 0.7 = $98
+- Buy Below: $175 × 0.5 = $87.50
+- At or below the buy price: NO
 
 VERDICT: WATCHLIST
 - Excellent business (Quality: A)

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 from enum import Enum
 
+from .constants import BUY_PRICE_FRACTION, DEEP_DISCOUNT_FRACTION, MIN_BUY_QUALITY
 from .insurers import value_insurer
 from .sectors import outside_model
 from .scoring.quality_capitulation import survival_checks
@@ -508,6 +509,17 @@ def _create_fisher_lens(metrics: Dict[str, Any]) -> InvestmentLens:
     )
 
 
+def _cost(value_ratio: Optional[float]) -> str:
+    """Price as cents for each 1 euro of middle value. Rounded up, so a price just over
+    a limit never reads as meeting it."""
+    if value_ratio is None:
+        return "unknown"
+    return f"{math.ceil(round(value_ratio * 1000, 6)) / 10:.1f}c for each €1 of middle value"
+
+
+BUY_SIDE = (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY, InvestmentVerdict.ACCUMULATE)
+
+
 def _determine_verdict(
     has_mos: bool,
     quality_score: float,
@@ -516,7 +528,7 @@ def _determine_verdict(
     mosee_score: float = None,
     years_to_payback: float = None,
     earnings_equity: float = None,
-    required_mos: float = 0.70,
+    value_ratio: Optional[float] = None,
     is_unmodeled_financial: bool = False,
     industry: str = None,
     num_valuation_methods: int = None,
@@ -532,11 +544,12 @@ def _determine_verdict(
     Determine final investment verdict with rationale.
 
     Key principles:
-    1. ALWAYS require margin of safety.
-    2. Quality affects what we're willing to pay, but doesn't remove MoS requirement.
+    1. A buy needs a price at or below BUY_PRICE_FRACTION of the middle value
+       (has_mos; value_ratio is price / middle value) AND grade C or better.
+    2. Any stock that is not a buy is rated on mos_ratio, price / cautious value.
     3. MOSEE score and years to payback are critical - high payback years = poor investment.
 
-    MOSEE thresholds:
+    MOSEE thresholds (on the middle value):
     - >= 0.15: Excellent (undervalued + strong earnings)
     - >= 0.10: Good
     - >= 0.05: Fair
@@ -552,19 +565,20 @@ def _determine_verdict(
         Tuple of (InvestmentVerdict, rationale_dict)
     """
     is_quality = quality_score >= 65
+    buy_quality = quality_score >= MIN_BUY_QUALITY
 
     # Build rationale as we go through each gate
     gates = []
     thresholds = {
         "mosee_min": 0.05,
         "payback_max": 50,
-        # Risk-adjusted required MoS actually used for the has_mos gate decision
-        # (tightened to 0.60/0.50 for cyclical/turnaround/distressed upstream).
-        # Never hardcode 0.70 here — the disclosed threshold must match the gate.
-        "mos_required": required_mos,
+        # The constants the buy decision uses — the disclosed threshold must match
+        # the gate. The website tells old and new ratings apart by
+        # buy_price_fraction: ratings without it used the cautious value.
+        "buy_price_fraction": BUY_PRICE_FRACTION,
+        "deep_discount_fraction": DEEP_DISCOUNT_FRACTION,
+        "min_buy_quality": MIN_BUY_QUALITY,
         "quality_min": 65,
-        "strong_buy_mos": 0.50,
-        "buy_mos": 0.70,
         # Phase 1.7: a directional verdict requires >= this many valuation methods.
         "min_valuation_methods": MIN_VALUATION_METHODS,
     }
@@ -734,7 +748,10 @@ def _determine_verdict(
         has_poor_earnings_power = True
         earnings_details.append("Negative average earnings")
 
-    if mosee_score is not None and mosee_score < 0.05:
+    if mosee_score is not None and mosee_score <= 0:
+        has_poor_earnings_power = True
+        earnings_details.append("No usable value to set the earnings against")
+    elif mosee_score is not None and mosee_score < 0.05:
         has_poor_earnings_power = True
         earnings_details.append(f"MOSEE score {mosee_score:.3f} < 0.05 threshold")
 
@@ -773,87 +790,67 @@ def _determine_verdict(
         return _finalize(InvestmentVerdict.INSUFFICIENT_DATA,
                          "INSUFFICIENT DATA: burns cash without positive latest earnings")
 
+    # Gate 3: the buy price. Gate 4: quality.
+    cost = _cost(value_ratio)
+    shown_quality = f"{math.floor(quality_score * 10) / 10:.1f}"  # rounded down: 59.96 is not 60
+    gates.append({
+        "gate": "Margin of Safety",
+        "passed": has_mos,
+        "detail": f"Price is {cost}. {BUY_PRICE_FRACTION * 100:.0f}c or less is needed to buy"
+    })
+    gates.append({
+        "gate": "Quality Check",
+        "passed": buy_quality,
+        "detail": f"Quality score {shown_quality}/100. {MIN_BUY_QUALITY} (grade C) or more is needed to buy"
+    })
+
     # If poor earnings power, downgrade verdict significantly
     if has_poor_earnings_power:
         if mos_ratio <= 1.0:
             verdict = InvestmentVerdict.WATCHLIST if is_quality else InvestmentVerdict.HOLD
-            gates.append({
-                "gate": "Margin of Safety",
-                "passed": True,
-                "detail": f"MoS ratio {mos_ratio:.2f} <= 1.00 (trading below intrinsic value)"
-            })
-            gates.append({
-                "gate": "Quality Check",
-                "passed": is_quality,
-                "detail": f"Quality score {quality_score:.0f} {'≥' if is_quality else '<'} 65"
-            })
-            summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) but poor earnings power ({'; '.join(earnings_details)}). Even with margin of safety, earnings are too low to justify a BUY."
+            summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) but poor earnings power ({'; '.join(earnings_details)}). Even below the cautious value, earnings are too low to justify a BUY."
         elif mos_ratio <= 1.5:
             verdict = InvestmentVerdict.REDUCE
-            gates.append({
-                "gate": "Margin of Safety",
-                "passed": False,
-                "detail": f"MoS ratio {mos_ratio:.2f} — no margin of safety"
-            })
-            summary = f"REDUCE: Poor earnings power combined with no margin of safety (MoS {mos_ratio:.0%}). Consider trimming."
+            summary = f"REDUCE: Poor earnings power, and the price is {mos_ratio:.0%} of the cautious value. Consider trimming."
         else:
             verdict = InvestmentVerdict.SELL if not is_quality else InvestmentVerdict.REDUCE
-            gates.append({
-                "gate": "Margin of Safety",
-                "passed": False,
-                "detail": f"MoS ratio {mos_ratio:.2f} — significantly overvalued"
-            })
-            summary = f"{verdict.value}: Poor earnings power and significantly overvalued (MoS {mos_ratio:.0%})."
+            summary = f"{verdict.value}: Poor earnings power, and the price is {mos_ratio:.0%} of the cautious value."
 
         return _finalize(verdict, summary)
 
-    # Gate 3: Margin of Safety
-    gates.append({
-        "gate": "Margin of Safety",
-        "passed": has_mos,
-        "detail": f"MoS ratio {mos_ratio:.2f} {'<=' if has_mos else '>'} {required_mos:.2f} threshold — {'trading below' if has_mos else 'trading above'} conservative intrinsic value"
-    })
-
-    # Gate 4: Quality Check
-    gates.append({
-        "gate": "Quality Check",
-        "passed": is_quality,
-        "detail": f"Quality score {quality_score:.0f}/100 {'≥' if is_quality else '<'} 65 threshold"
-    })
-
     # Standard verdict logic for stocks with acceptable earnings power
-    if has_mos:  # Price below conservative value
-        if mos_ratio <= 0.5:
-            verdict = InvestmentVerdict.STRONG_BUY if is_quality else InvestmentVerdict.BUY
-            summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) trading at just {mos_ratio:.0%} of conservative value — excellent margin of safety."
-        elif mos_ratio <= 0.7:
-            verdict = InvestmentVerdict.BUY if is_quality else InvestmentVerdict.ACCUMULATE
-            summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) trading at {mos_ratio:.0%} of conservative value with good margin of safety."
-        else:  # mos 0.7-1.0
-            verdict = InvestmentVerdict.ACCUMULATE if is_quality else InvestmentVerdict.HOLD
-            summary = f"{verdict.value}: Trading at {mos_ratio:.0%} of conservative value. {'Quality business worth accumulating.' if is_quality else 'Modest discount but quality concerns.'}"
-    else:  # No margin of safety
+    if has_mos and buy_quality:
+        deep = value_ratio <= DEEP_DISCOUNT_FRACTION
+        if is_quality:
+            verdict = InvestmentVerdict.STRONG_BUY if deep else InvestmentVerdict.BUY
+        else:
+            verdict = InvestmentVerdict.BUY if deep else InvestmentVerdict.ACCUMULATE
+        summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {shown_quality}) at {cost}."
+    else:  # Not a buy: rated on the cautious value
         if mos_ratio <= 1.15:  # Slightly overvalued
             if is_quality:
                 verdict = InvestmentVerdict.WATCHLIST
                 summary = f"WATCHLIST: Quality company (score {quality_score:.0f}) but trading at {mos_ratio:.0%} of conservative value — no margin of safety. Wait for price below buy-below target."
             else:
                 verdict = InvestmentVerdict.HOLD
-                summary = f"HOLD: Trading near fair value (MoS {mos_ratio:.0%}) with below-threshold quality (score {quality_score:.0f}). No action needed."
+                summary = f"HOLD: Trading near fair value (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). No action needed."
         elif mos_ratio <= 1.5:
             if not is_quality:
                 verdict = InvestmentVerdict.REDUCE
-                summary = f"REDUCE: Overvalued (MoS {mos_ratio:.0%}) with below-threshold quality (score {quality_score:.0f}). Consider trimming."
+                summary = f"REDUCE: Overvalued (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). Consider trimming."
             else:
                 verdict = InvestmentVerdict.HOLD
                 summary = f"HOLD: Quality company (score {quality_score:.0f}) but overvalued at {mos_ratio:.0%} of conservative value. Hold existing position but don't add."
         else:  # Significantly overvalued
             if not is_quality:
                 verdict = InvestmentVerdict.SELL
-                summary = f"SELL: Significantly overvalued (MoS {mos_ratio:.0%}) with poor quality (score {quality_score:.0f}). Exit position."
+                summary = f"SELL: Significantly overvalued (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). Exit position."
             else:
                 verdict = InvestmentVerdict.REDUCE
                 summary = f"REDUCE: Quality company (score {quality_score:.0f}) but significantly overvalued at {mos_ratio:.0%} of conservative value. Consider trimming."
+        if has_mos:  # Cheap enough, so say that quality is what stops it
+            summary = (f"{verdict.value}: Price is {cost}, but quality (score {shown_quality}) is below the "
+                       f"{MIN_BUY_QUALITY} (grade C) needed to buy. Price is {mos_ratio:.0%} of the cautious value.")
 
     return _finalize(verdict, summary)
 
@@ -862,12 +859,16 @@ def _generate_action_items(
     verdict: InvestmentVerdict,
     buy_below: Optional[float],
     current_price: float,
-    ticker: str
+    ticker: str,
+    has_mos: bool = False
 ) -> List[str]:
     """Generate specific action items based on verdict."""
     if buy_below is None:
         return []
     items = []
+
+    if has_mos and verdict not in BUY_SIDE + (InvestmentVerdict.INSUFFICIENT_DATA,):
+        return ["Price is low enough, but do not buy until the failed checks are resolved"]
 
     if verdict in [InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY]:
         items.append(f"Consider initiating or adding to position in {ticker}")
@@ -922,8 +923,7 @@ def _verdict_survival(metrics: Dict[str, Any]) -> dict:
 def generate_mosee_intelligence(
     ticker: str,
     current_price: float,
-    metrics: Dict[str, Any],
-    required_mos: float = 0.7
+    metrics: Dict[str, Any]
 ) -> MOSEEIntelligenceReport:
     """
     Generate complete MOSEE Intelligence Report.
@@ -934,7 +934,6 @@ def generate_mosee_intelligence(
         ticker: Stock ticker symbol
         current_price: Current stock price
         metrics: Dictionary containing all calculated metrics
-        required_mos: Required margin of safety (default 0.7 = 30% discount)
 
     Returns:
         MOSEEIntelligenceReport with full analysis
@@ -954,12 +953,7 @@ def generate_mosee_intelligence(
     # ONE canonical grade scale (FIXED-REGISTRY #4) applied to the business score.
     quality_grade = _calculate_quality_grade(quality_score)
 
-    # Risk-adjusted MoS: cyclical/distressed companies need MORE margin of safety
     earnings_classification = metrics.get('earnings_classification', 'Unknown')
-    if earnings_classification in ('Cyclical', 'Turnaround'):
-        required_mos = min(required_mos, 0.60)  # 40% discount required
-    elif earnings_classification == 'Distressed':
-        required_mos = min(required_mos, 0.50)  # 50% discount required
 
     # Build range-based valuation
     survival = _verdict_survival(metrics)
@@ -999,7 +993,7 @@ def generate_mosee_intelligence(
         verdict, rationale = _determine_verdict(
             False, quality_score, mos_ratio,
             "SPECULATIVE" if count < MIN_VALUATION_METHODS else None,
-            required_mos=required_mos, is_unmodeled_financial=True, survival=survival,
+            is_unmodeled_financial=True, survival=survival,
             industry=metrics.get('industry'), num_valuation_methods=count,
             dropped_methods=metrics.get('dropped_methods'), insurer=insurer)
         concern = ("Sector not modelled" if insurer is None else insurer['caveat'] if valuation
@@ -1024,8 +1018,14 @@ def generate_mosee_intelligence(
 
     # Calculate margin of safety
     mos_ratio = valuation.margin_of_safety(current_price)
-    has_mos = mos_ratio is not None and mos_ratio <= required_mos
-    buy_below = None if mos_ratio is None else valuation.composite_conservative * required_mos
+    # The buy price comes from the middle value. It is withheld when there is no
+    # positive cautious value: a downside of nothing is not a margin of safety.
+    middle = valuation.composite_base
+    # Rounded so that a price exactly on a limit is not pushed over it by float division.
+    value_ratio = (round(current_price / middle, 12) if mos_ratio is not None and math.isfinite(mos_ratio)
+                   and _finite_positive(middle) and _finite_positive(current_price) else None)
+    has_mos = value_ratio is not None and value_ratio <= BUY_PRICE_FRACTION
+    buy_below = None if value_ratio is None else middle * BUY_PRICE_FRACTION
 
     # Calculate MOSEE score and years to payback
     # Earnings equity = Net Income / Market Cap (how much of market cap you earn per year)
@@ -1037,13 +1037,16 @@ def generate_mosee_intelligence(
     if earnings_equity is None and market_cap and net_income and market_cap > 0:
         earnings_equity = net_income / market_cap
 
-    # MOSEE score = (1 / MoS) * earnings_equity
+    # MOSEE score = (middle value / price) * earnings_equity
     # Higher is better: combines value (MoS) with earnings power
     mosee_score = None
     years_to_payback = None
 
     if earnings_equity is not None and earnings_equity > 0:
-        mosee_score = (1 / mos_ratio) * earnings_equity if mos_ratio is not None and mos_ratio > 0 else None
+        if value_ratio is not None and value_ratio > 0:
+            mosee_score = round(earnings_equity / value_ratio, 12)
+        elif mos_ratio is not None:
+            mosee_score = 0.0  # no positive value to set the earnings against: fails the gate
         years_to_payback = min(1 / earnings_equity, 999)  # Cap at 999 years to prevent extreme values
 
     # Create multi-lens perspectives
@@ -1082,7 +1085,7 @@ def generate_mosee_intelligence(
         mosee_score=mosee_score,
         years_to_payback=years_to_payback,
         earnings_equity=earnings_equity,
-        required_mos=required_mos,
+        value_ratio=value_ratio,
         is_unmodeled_financial=bool(metrics.get('is_unmodeled_financial')),
         industry=metrics.get('industry'),
         num_valuation_methods=valuation.method_count,
@@ -1104,7 +1107,9 @@ def generate_mosee_intelligence(
                                 + ", ".join(valuation.ignored_methods)})
 
     if (verdict_rationale.get("survival_cap") or verdict_rationale.get("research_cap")
-            or valuation.burns_cash or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST)):
+            or valuation.burns_cash or (has_mos and verdict not in BUY_SIDE + (InvestmentVerdict.INSUFFICIENT_DATA,))
+            or (buy_below is None and verdict == InvestmentVerdict.WATCHLIST)
+            or (valuation.averaged_fcf and verdict == InvestmentVerdict.WATCHLIST)):
         recommendation = verdict_rationale["summary"]
     elif verdict == InvestmentVerdict.STRONG_BUY:
         recommendation = f"Strong Buy - Quality business with excellent margin of safety"
@@ -1139,7 +1144,7 @@ def generate_mosee_intelligence(
     if (metrics.get('roic') or 0) >= 0.12:
         strengths.append(f"Excellent ROIC of {metrics['roic']:.1%}")
     if has_mos:
-        strengths.append(f"Trading with margin of safety ({mos_ratio:.0%} of conservative value)")
+        strengths.append(f"At or below the buy price ({_cost(value_ratio)})")
     if metrics.get('peg_ratio') and metrics['peg_ratio'] < 1:
         strengths.append(f"Attractive PEG ratio of {metrics['peg_ratio']:.2f}")
     _ic = metrics.get('interest_coverage')
@@ -1149,7 +1154,8 @@ def generate_mosee_intelligence(
     if valuation.burns_cash:
         concerns.append("Company burns cash on average.")
     elif not has_mos:
-        concerns.append(f"No margin of safety - trading at {mos_ratio:.0%} of conservative value")
+        concerns.append(f"Above the buy price - costs {_cost(value_ratio)}"
+                        if value_ratio is not None else "No buy price - no usable price or value")
     if quality_score < 50:
         concerns.append(f"Below average quality (score: {quality_score:.0f})")
     # debt_to_equity is None when equity <= 0/unknown (Phase 1.3) — a negative-
@@ -1183,7 +1189,7 @@ def generate_mosee_intelligence(
     elif years_to_payback is not None and years_to_payback > 25:
         concerns.append(f"High years to payback ({years_to_payback:.0f} years)")
 
-    if mosee_score is not None and mosee_score < 0.05:
+    if mosee_score is not None and 0 < mosee_score < 0.05:
         concerns.append(f"Low MOSEE score ({mosee_score:.3f}) - poor combination of value and earnings")
 
     # MOSEE and years to payback strengths
@@ -1198,7 +1204,7 @@ def generate_mosee_intelligence(
     # Generate action items
     action_items = (["Review additional annual statements before considering an investment."]
                     if verdict_rationale.get("research_cap")
-                    else _generate_action_items(verdict, buy_below, current_price, ticker))
+                    else _generate_action_items(verdict, buy_below, current_price, ticker, has_mos))
 
     if verdict_rationale.get("survival_cap"):
         action_items = ["Review debt, interest costs and available cash before investing."]

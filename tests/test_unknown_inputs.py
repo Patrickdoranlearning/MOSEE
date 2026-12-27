@@ -6,6 +6,7 @@ import pytest
 from MOSEE.analysis_runner import run_single_analysis
 from MOSEE.data_retrieval import fundamental_data as fd, market_data as market
 from MOSEE.fundamental_analysis.valuation import book_value
+from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.mosee_intelligence import _determine_verdict, InvestmentVerdict
 
 
@@ -121,8 +122,9 @@ def test_blank_latest_is_unknown_and_penalized(inputs, statement, row, label):
                                             (3, InvestmentVerdict.SELL)])
 def test_missing_method_caps_only_buy_side(ratio, expected):
     verdict, rationale = _determine_verdict(
-        ratio < 0.7, 60, ratio, 'HIGH', mosee_score=.2, years_to_payback=5,
-        earnings_equity=.2, num_valuation_methods=2, dropped_methods={'DCF': ['capex']})
+        ratio <= 0.5, 60, ratio, 'HIGH', value_ratio=ratio, mosee_score=.2, years_to_payback=5,
+        earnings_equity=.2, num_valuation_methods=2, dropped_methods={'DCF': ['capex']},
+        survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1))
     assert verdict == expected
     assert 'capex' in next(g['detail'] for g in rationale['gates']
                            if g['gate'] == 'Missing valuation inputs')

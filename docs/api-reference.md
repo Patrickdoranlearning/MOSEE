@@ -14,7 +14,7 @@ mos = mos_dollar(market_value=100, value_marker=150)
 # Returns: 0.67 (paying $0.67 for each $1 of value)
 ```
 
-#### `generate_mosee_intelligence(ticker, current_price, metrics, required_mos=0.7)`
+#### `generate_mosee_intelligence(ticker, current_price, metrics)`
 Generate comprehensive intelligence report.
 
 ```python
@@ -23,8 +23,7 @@ from MOSEE import generate_mosee_intelligence
 report = generate_mosee_intelligence(
     ticker="AAPL",
     current_price=185.00,
-    metrics={...},
-    required_mos=0.7
+    metrics={...}
 )
 
 print(report.summary())
@@ -256,6 +255,8 @@ print(f"Optimistic: ${valuation.composite_optimistic}")
 **Returns:** `CompositeValuationRange`
 
 ### `CompositeValuationRange.get_verdict(current_price, required_mos=0.7)`
+**Not MOSEE's rating or buy price.** It looks only at the cautious value. For the rating, which needs grade C or better and half the middle value, use `generate_mosee_intelligence`.
+
 ```python
 verdict = valuation.get_verdict(current_price=185.00)
 

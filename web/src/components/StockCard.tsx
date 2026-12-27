@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { TopPick, formatCurrency, formatMosee, formatMoS, moseeColor, moseeMeaning } from '@/types/mosee'
+import { TopPick, formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, moseeMeaning } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
@@ -51,7 +51,7 @@ export function StockCard({ stock }: StockCardProps) {
           </div>
           <div>
             <p className="text-gray-500">MoS</p>
-            <p className={`font-semibold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>
+            <p className={`font-semibold ${belowCautious(stock.margin_of_safety) ? 'text-green-600' : 'text-orange-500'}`}>
               {formatMoS(stock.margin_of_safety)}
             </p>
           </div>

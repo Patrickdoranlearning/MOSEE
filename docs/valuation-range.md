@@ -50,8 +50,7 @@ When analysts say "fair value is $150," they imply precision that doesn't exist.
                           │
                     "Most Likely"
                     
-  MoS Entry Point: Buy below CONSERVATIVE value ($120 × 0.7 = $84)
-  Not the base case!
+  Buy price: half the BASE (middle) value, for grade C or better
 ```
 
 ### Three Scenarios
@@ -95,16 +94,16 @@ flowchart TB
 
 ### Key Principle
 
-**Margin of Safety is always measured against the CONSERVATIVE end of the range, not the base case.**
+**The MoS ratio is measured against the CONSERVATIVE end of the range. Since 27 December 2026 it no longer sets the buy price: that is half the base (middle) value (`BUY_PRICE_FRACTION`), for quality grade C or better. The ratio still decides HOLD, REDUCE or SELL for stocks that are not a buy.**
 
 ```
 Conservative Value: $120
-Required MoS: 30% (ratio of 0.7)
-Buy Below Price: $120 × 0.7 = $84
+Base Value: $150
+Buy Below Price: $150 × 0.5 = $75
 
 Current Price: $100
 MoS Ratio: $100 / $120 = 0.83
-Verdict: NO margin of safety (0.83 > 0.70)
+Verdict: not a buy ($100 is above $75)
 ```
 
 ### Why Conservative, Not Base?

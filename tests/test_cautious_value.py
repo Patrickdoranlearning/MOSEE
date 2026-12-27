@@ -98,6 +98,7 @@ def cash(values):
     return dict(free_cash_flow=data['fcf_latest'], average_free_cash_flow=data['fcf_avg'])
 
 
+@pytest.mark.usefixtures('good_company')
 def test_average_skips_gaps_does_not_count_and_caps_buy():
     for values in ([10, 10, -5], [10, np.nan, 10, -5]):
         data = cash(values)

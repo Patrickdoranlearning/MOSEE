@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
@@ -242,7 +242,6 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
           valuationConservative: stock.valuation_conservative,
           valuationOptimistic: stock.valuation_optimistic,
           marginOfSafety: stock.margin_of_safety,
-          hasMarginOfSafety: stock.has_margin_of_safety,
           buyBelowPrice: stock.buy_below_price,
           caveat: insurerCaveat(stock.all_metrics),
           earningsEquity: typeof m.earnings_equity === 'number' ? m.earnings_equity : null,
@@ -333,7 +332,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
             <h2 className="text-lg font-bold text-gray-900 mb-4">Margin of Safety</h2>
             <div className={`text-center p-4 rounded-lg ${stock.has_margin_of_safety ? 'bg-green-50' : 'bg-orange-50'}`}>
               <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
-              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : insurerCaveat(stock.all_metrics) ?? (stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS')}</div>
+              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : insurerCaveat(stock.all_metrics) ?? (stock.has_margin_of_safety ? 'At or below the buy price' : 'Above the buy price')}</div>
             </div>
             {stock.margin_of_safety != null && (
               <p className="mt-2 text-center text-xs text-gray-500">Price as a share of the cautious value ({formatCurrency(stock.valuation_conservative)}). Lower is better.</p>
@@ -342,6 +341,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
               <div className="mt-4 text-center">
                 <div className="text-sm text-gray-500">Buy Below Price</div>
                 <div className="text-xl font-bold text-green-600">{formatCurrency(stock.buy_below_price)}</div>
+                {usesHalfValue(verdictRationale) && <p className="mt-1 text-xs text-gray-500">Half the middle value ({formatCurrency(stock.valuation_base)})</p>}
               </div>
             )}
           </div>
@@ -436,7 +436,7 @@ function MOSEEScoreCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeo
           </div>
           <div className="pt-3 border-t border-gray-100">
             <div className="flex justify-between"><span className="text-gray-700">Cautious MOSEE</span><span className="font-semibold text-gray-900">{formatMosee(parts.cautious)}</span></div>
-            <p className="text-xs text-gray-500">The same score using MOSEE&apos;s cautious value. The rating checks this one.</p>
+            <p className="text-xs text-gray-500">The same score using MOSEE&apos;s cautious value.{!usesHalfValue(stock.all_metrics?.verdict_rationale as VerdictRationale | undefined) && ' The rating checks this one.'}</p>
           </div>
           <div className="flex justify-between"><span className="text-gray-700">Years to earn back the price</span><span className="font-semibold text-gray-900">{Math.min(FAIR_MULTIPLE / parts.earnings, 999).toFixed(1)}</span></div>
         </div>

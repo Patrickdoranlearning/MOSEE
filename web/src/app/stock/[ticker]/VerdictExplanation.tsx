@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { formatMosee, rescaleMosee, VerdictRationale, VerdictGate } from '@/types/mosee'
+import { formatMosee, rescaleMosee, usesHalfValue, VerdictRationale, VerdictGate } from '@/types/mosee'
 
 interface VerdictExplanationProps {
   rationale: VerdictRationale | null | undefined
@@ -54,6 +54,7 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
   const gates = rationale?.gates || []
   const summary = rationale?.summary
   const thresholds = rationale?.thresholds
+  const halfValue = usesHalfValue(rationale)
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
@@ -98,13 +99,31 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
               </h4>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                 <div>
-                  <span className="text-gray-500">Cautious MOSEE min: </span>
+                  <span className="text-gray-500">{halfValue ? 'MOSEE' : 'Cautious MOSEE'} min: </span>
                   <span className="font-mono font-medium text-gray-700">{formatMosee(rescaleMosee(thresholds.mosee_min))}</span>
                 </div>
                 <div>
                   <span className="text-gray-500">Payback max: </span>
                   <span className="font-mono font-medium text-gray-700">{thresholds.payback_max} yrs</span>
                 </div>
+                {halfValue ? (<>
+                <div>
+                  <span className="text-gray-500">Buy price: </span>
+                  <span className="font-mono font-medium text-gray-700">{(thresholds.buy_price_fraction * 100).toFixed(0)}c per €1 of middle value</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Strong buy price: </span>
+                  <span className="font-mono font-medium text-gray-700">{(thresholds.deep_discount_fraction * 100).toFixed(0)}c per €1</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Quality to buy: </span>
+                  <span className="font-mono font-medium text-gray-700">{thresholds.min_buy_quality}/100 (grade C)</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Quality for a strong buy: </span>
+                  <span className="font-mono font-medium text-gray-700">{thresholds.quality_min}/100</span>
+                </div>
+                </>) : (<>
                 <div>
                   <span className="text-gray-500">MoS required: </span>
                   <span className="font-mono font-medium text-gray-700">{(thresholds.mos_required * 100).toFixed(0)}%</span>
@@ -121,6 +140,7 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
                   <span className="text-gray-500">Buy MoS: </span>
                   <span className="font-mono font-medium text-gray-700">≤{(thresholds.buy_mos * 100).toFixed(0)}%</span>
                 </div>
+                </>)}
               </div>
             </div>
           )}

@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — 50c buy price (branch `job/fifty-cent-buy`)
+- **From**: Patrick: "yes, build the 50c buy price and earnings check". Details and counts in `PROGRESS.md`.
+- **Where**: `BUY_PRICE_FRACTION`, `DEEP_DISCOUNT_FRACTION` and `MIN_BUY_QUALITY` in `MOSEE/constants.py`, used by `_determine_verdict` and `generate_mosee_intelligence`. The site tells old and new ratings apart with `usesHalfValue` (`web/src/types/mosee.ts`).
+- **Known**: stocks keep their old buy price until the nightly refresh re-rates them.
+- **Next**: longer accounts for foreign companies. The 6-year rule is what holds back most good companies under 50c, Jet2 and Kia among them.
+
 ### 2026-12-27 — My picks and the sign-in fix (branch `job/my-picks`)
 - **From**: Patrick: "There is no button to add to favourites or to my pick". One list was built, not two.
 - **Live table**: `mosee_user_picks` was created on 2026-12-27 with the website's own login (`mosee_app`), before the push. Released without Astra's check of the final version, on Patrick's word.
@@ -39,7 +45,7 @@
 - **Done**: net cash passes the debt check. See PROGRESS.
 - **Finding 1, not changed**: 571 of the 668 good companies with a value have under 6 years of accounts, so they can never be more than WATCHLIST. Nearly all are outside the US, where Yahoo gives 4 years. Closest on price among them: Jet2 (15%), Yalla (19%), 0151.HK (20%), Kia (23%), Betsson (28%), Toyo Tire (28%).
 - **Finding 2, not changed**: the buy price is the lowest credible cautious value less 30% to 50%. For the middle good company that is 24c per euro of middle value; Patrick's own target is 50c.
-- **Next**: Patrick to decide on both. Either is a methodology change.
+- **Next**: finding 2 is settled by the 50c buy price above. Finding 1 is open.
 
 ### 2026-12-27 — "Best 5-year return" replaces "Closest to a buy" (branch `job/best-returns`)
 - **From**: Patrick: "we are focusing a little bit too much on a small dip before buying". The old list ranked by how far the price had to fall (67% or more) and none of its 34 stocks reached his 20% a year.

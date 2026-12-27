@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { capSizeLabel } from '@/lib/cap-size'
 import type { SortField } from '@/lib/stock-sort'
 import type { StockView } from '@/lib/use-stock-view'
-import { formatCurrency, formatMosee, formatMoS, moseeColor, type StockRow } from '@/types/mosee'
+import { formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, type StockRow } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 import { extraFigures } from './extra-figures'
@@ -40,7 +40,7 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
           figures={[
             { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
             { label: 'Buy below', value: stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—', className: 'font-medium text-green-600' },
-            { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
+            { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: belowCautious(stock.margin_of_safety) ? 'font-medium text-green-600' : 'text-orange-500' },
             ...extras.map(({ label, text, className }) => ({ label, value: text(stock), className: className?.(stock) })),
           ]}
         />
@@ -111,7 +111,7 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    <span className={stock.has_margin_of_safety ? 'text-green-600 font-medium' : 'text-orange-500'}>
+                    <span className={belowCautious(stock.margin_of_safety) ? 'text-green-600 font-medium' : 'text-orange-500'}>
                       {formatMoS(stock.margin_of_safety)}
                     </span>
                   </Link>

@@ -53,6 +53,7 @@ def test_non_financial_not_capped():
         survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,
         mos_ratio=0.4,
+        value_ratio=0.3,
         confidence="HIGH",
         mosee_score=0.15,
         years_to_payback=8,
@@ -71,6 +72,7 @@ def test_single_method_caps_buy_side_to_watchlist():
         has_mos=True,
         survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,          # is_quality
+        value_ratio=0.3,
         mos_ratio=0.4,             # → STRONG_BUY pre-cap
         confidence="LOW",
         mosee_score=0.15,
@@ -104,6 +106,7 @@ def test_two_methods_not_capped():
         survival=survival_checks(total_debt=0, net_debt=0, current_ebitda=1, normal_ebitda=1, fcf_latest=1),
         quality_score=70,
         mos_ratio=0.4,
+        value_ratio=0.3,
         confidence="HIGH",
         mosee_score=0.15,
         years_to_payback=8,

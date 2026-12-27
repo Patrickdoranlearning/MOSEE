@@ -130,7 +130,9 @@ export default function AboutPage() {
             <h3 className="text-lg font-bold text-gray-900 mb-2">Margin of Safety</h3>
             <p className="text-gray-600">
               The difference between a stock&apos;s market price and its estimated intrinsic value. 
-              We require a meaningful margin of safety before recommending any stock as a buy. 
+              The buy price is half the middle value: pay at most 50c for each €1 a company is worth.
+              A buy also needs quality grade C or better, enough earnings for the price, and a pass
+              on every debt, cash and accounts check.
               This protects against both analytical errors and unexpected business challenges.
             </p>
           </div>
@@ -182,7 +184,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-green-600 text-white rounded text-xs font-medium">STRONG BUY</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  High quality, significant margin of safety, multiple perspectives bullish
+                  Quality score 65 or more, at 35c or less for each €1 of middle value
                 </td>
               </tr>
               <tr>
@@ -190,7 +192,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-green-500 text-white rounded text-xs font-medium">BUY</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Good quality, adequate margin of safety, generally favorable outlook
+                  Quality score 65 or more at over 35c and up to 50c, or score 60 to 64 at 35c or less
                 </td>
               </tr>
               <tr>
@@ -198,7 +200,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-blue-500 text-white rounded text-xs font-medium">ACCUMULATE</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Worth adding to existing positions gradually
+                  Quality score 60 to 64, at over 35c and up to 50c for each €1 of middle value
                 </td>
               </tr>
               <tr>

@@ -607,6 +607,11 @@ export function compareValuation(a: number | null | undefined, b: number | null 
   return direction === 'asc' ? a - b : b - a
 }
 
+/** Price at or below the cautious value. Not the buy price, which is half the middle value. */
+export function belowCautious(value: number | null | undefined): boolean {
+  return value != null && value >= 0 && value <= 1
+}
+
 // Helper to format MoS ratio
 export function formatMoS(value: number | null | undefined): string {
   if (value == null || !isFinite(value)) return '—'
@@ -626,15 +631,20 @@ export function formatMoS(value: number | null | undefined): string {
 // Price is in both halves, so the plain product would count it twice. The square root
 // undoes that: half the price is exactly double the score.
 //
-// Worked out when a row is read, from stored figures. The rating does not use it. The
-// engine's own check (MOSEE/mosee_intelligence.py) is the same formula on the cautious
-// value and the old scale, where its limit of 0.05 is 0.87 here.
+// Worked out when a row is read, from stored figures. The rating makes the same check
+// (MOSEE/mosee_intelligence.py) on the old scale, where its limit of 0.05 is 0.87 here.
+// Ratings from before the 50c buy price checked the cautious value: see usesHalfValue.
 
 /** 15 times earnings: the engine's starting multiple (`industry_pe`). */
 export const FAIR_MULTIPLE = 15
 
 const isPositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
+
+/** Rated under the 50c buy price (2026-12-27 on). Earlier ratings used the cautious value. */
+export function usesHalfValue(rationale: VerdictRationale | null | undefined): boolean {
+  return rationale?.thresholds?.buy_price_fraction != null
+}
 
 /** An old-scale score (value / price x earnings / price) on the new scale. */
 export function rescaleMosee(raw: number | null | undefined): number | null {
@@ -700,28 +710,32 @@ export function moseeColor(value: number | null | undefined, verdict: Verdict | 
 
 /**
  * Stored rating notes quote the engine's check on the old scale. Put them on the new one.
- * `cautious` is the stock's own cautious score; without it the quoted figure is converted.
+ * `score` is the stock's own score, the one its rating checked; without it the quoted
+ * figure is converted. `middle` says that the rating checked the middle value.
  */
-export function plainMoseeText(text: string, cautious: number | null = null): string {
-  const show = (raw: string) => formatMosee(cautious ?? rescaleMosee(Number(raw)) ?? 0)
-  const name = (at: number) => at === 0 ? 'Cautious MOSEE' : 'cautious MOSEE'
+export function plainMoseeText(text: string, score: number | null = null, middle = false): string {
+  const show = (raw: string) => formatMosee(score ?? rescaleMosee(Number(raw)) ?? 0)
+  const name = (at: number) => middle ? 'MOSEE score' : at === 0 ? 'Cautious MOSEE' : 'cautious MOSEE'
   const limit = (raw: string) => formatMosee(rescaleMosee(Number(raw)))
   return text
     .replace(/MOSEE score (\d+\.\d+) < (\d+\.\d+) threshold/g, (_, raw, min, at) => show(raw) === limit(min)
       ? `${name(at)} is just below the ${limit(min)} needed`
       : `${name(at)} ${show(raw)} is below the ${limit(min)} needed`)
     .replace(/MOSEE (\d+\.\d+) >= (\d+\.\d+)/g, (_, raw, min, at) => `${name(at)} ${show(raw)} meets the ${limit(min)} needed`)
-    .replace(/MOSEE score \((\d+\.\d+)\)/g, (_, raw) => `cautious MOSEE (${show(raw)})`)
+    .replace(/MOSEE score \((\d+\.\d+)\)/g, (_, raw) => `${name(1)} (${show(raw)})`)
 }
 
 /** Add the score to a row read from the database, and put its notes on the same scale. */
 export function withMosee(row: Record<string, unknown>): Record<string, unknown> {
-  const { earnings_equity: listed, ...rest } = row
+  const { earnings_equity: listed, half_value: listedHalfValue, ...rest } = row
   const metrics = rest.all_metrics as Record<string, unknown> | null | undefined
   const parts = moseeParts(rest as unknown as MoseeInputs, metrics ? metrics.earnings_equity : listed)
   const result: Record<string, unknown> = { ...rest, mosee_score: parts?.score ?? null }
+  const rationale = metrics?.verdict_rationale as VerdictRationale | null | undefined
+  const middle = metrics ? usesHalfValue(rationale) : listedHalfValue === true
 
-  const plain = (text: unknown) => typeof text === 'string' ? plainMoseeText(text, parts?.cautious) : text
+  const plain = (text: unknown) => typeof text === 'string'
+    ? plainMoseeText(text, middle ? parts?.score : parts?.cautious, middle) : text
   for (const list of ['strengths', 'concerns']) {
     if (!Array.isArray(result[list])) continue
     // Praise or blame for a score the page does not show would contradict it.
@@ -730,7 +744,6 @@ export function withMosee(row: Record<string, unknown>): Record<string, unknown>
   }
   // Likewise, a stock with no score has none by method either.
   if (!parts) for (const field of ['pad_mosee', 'dcf_mosee', 'book_mosee']) if (field in result) result[field] = null
-  const rationale = metrics?.verdict_rationale as VerdictRationale | null | undefined
   if (metrics) {
     result.all_metrics = {
       ...metrics,

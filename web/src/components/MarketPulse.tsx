@@ -111,7 +111,7 @@ export function MarketPulse({ analyses }: MarketPulseProps) {
               <span className="text-lg font-bold text-gray-900">{mosCount}</span>
               <span className="text-sm text-gray-400">/{analyses.length}</span>
             </div>
-            <p className="text-xs text-gray-500">stocks below fair value</p>
+            <p className="text-xs text-gray-500">at or below the buy price</p>
           </div>
 
           {/* Top Industries */}
