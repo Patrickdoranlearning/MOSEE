@@ -21,6 +21,11 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Limit against the cautious value (branch `job/cautious-limit`)
+- **From**: Patrick: "put it live and add the cautious value limit". He did not name a number; 1.5 times was chosen from the comparison in `PROGRESS.md`.
+- **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
+- **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
+
 ### 2026-12-27 — 50c buy price (branch `job/fifty-cent-buy`)
 - **From**: Patrick: "yes, build the 50c buy price and earnings check". Details and counts in `PROGRESS.md`.
 - **Where**: `BUY_PRICE_FRACTION`, `DEEP_DISCOUNT_FRACTION` and `MIN_BUY_QUALITY` in `MOSEE/constants.py`, used by `_determine_verdict` and `generate_mosee_intelligence`. The site tells old and new ratings apart with `usesHalfValue` (`web/src/types/mosee.ts`).

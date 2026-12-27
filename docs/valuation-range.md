@@ -22,8 +22,9 @@ flowchart TB
         RANGE --> BASE2[Base: $150]
         RANGE --> OPT2[Optimistic: $180]
         
-        CONS2 --> MOSCHECK[MoS Check Against Conservative]
-        MOSCHECK --> BUY_BELOW[Buy Below: $84]
+        BASE2 --> BUY_BELOW[Buy Below: $75, half the base]
+        CONS2 --> LIMIT[Never above $180, 1.5 times conservative]
+        LIMIT --> BUY_BELOW
     end
 ```
 
@@ -50,7 +51,8 @@ When analysts say "fair value is $150," they imply precision that doesn't exist.
                           │
                     "Most Likely"
                     
-  Buy price: half the BASE (middle) value, for grade C or better
+  Buy price: half the BASE (middle) value, never over 1.5 times
+  the CONSERVATIVE (cautious) value, for grade C or better
 ```
 
 ### Three Scenarios
@@ -94,12 +96,12 @@ flowchart TB
 
 ### Key Principle
 
-**The MoS ratio is measured against the CONSERVATIVE end of the range. Since 27 December 2026 it no longer sets the buy price: that is half the base (middle) value (`BUY_PRICE_FRACTION`), for quality grade C or better. The ratio still decides HOLD, REDUCE or SELL for stocks that are not a buy.**
+**The MoS ratio is measured against the CONSERVATIVE end of the range. Since 27 December 2026 it no longer sets the buy price on its own: that is the lower of half the base (middle) value (`BUY_PRICE_FRACTION`) and 1.5 times the conservative value (`MAX_BUY_OVER_CAUTIOUS`), for quality grade C or better. The ratio still decides HOLD, REDUCE or SELL for other stocks that are not a buy. One that fails only the 1.5 times limit is WATCHLIST.**
 
 ```
 Conservative Value: $120
 Base Value: $150
-Buy Below Price: $150 × 0.5 = $75
+Buy Below Price: lower of $150 × 0.5 = $75 and $120 × 1.5 = $180, so $75
 
 Current Price: $100
 MoS Ratio: $100 / $120 = 0.83

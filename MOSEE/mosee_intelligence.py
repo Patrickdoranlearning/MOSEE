@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 from enum import Enum
 
-from .constants import BUY_PRICE_FRACTION, DEEP_DISCOUNT_FRACTION, MIN_BUY_QUALITY
+from .constants import BUY_PRICE_FRACTION, DEEP_DISCOUNT_FRACTION, MAX_BUY_OVER_CAUTIOUS, MIN_BUY_QUALITY
 from .insurers import value_insurer
 from .sectors import outside_model
 from .scoring.quality_capitulation import survival_checks
@@ -517,6 +517,13 @@ def _cost(value_ratio: Optional[float]) -> str:
     return f"{math.ceil(round(value_ratio * 1000, 6)) / 10:.1f}c for each €1 of middle value"
 
 
+def _share_of_cautious(mos_ratio: float) -> str:
+    """Price against the cautious value, rounded up for the same reason as _cost."""
+    if not math.isfinite(mos_ratio):
+        return "unknown"
+    return f"{math.ceil(round(mos_ratio * 1000, 6)) / 10:.1f}%"
+
+
 BUY_SIDE = (InvestmentVerdict.STRONG_BUY, InvestmentVerdict.BUY, InvestmentVerdict.ACCUMULATE)
 
 
@@ -545,8 +552,10 @@ def _determine_verdict(
 
     Key principles:
     1. A buy needs a price at or below BUY_PRICE_FRACTION of the middle value
-       (has_mos; value_ratio is price / middle value) AND grade C or better.
-    2. Any stock that is not a buy is rated on mos_ratio, price / cautious value.
+       (value_ratio is price / middle value), no more than MAX_BUY_OVER_CAUTIOUS
+       times the cautious value (has_mos covers both), AND grade C or better.
+    2. A stock that fails only the cautious part of (1) is WATCHLIST. Any other stock
+       that is not a buy is rated on mos_ratio, price / cautious value.
     3. MOSEE score and years to payback are critical - high payback years = poor investment.
 
     MOSEE thresholds (on the middle value):
@@ -577,6 +586,7 @@ def _determine_verdict(
         # buy_price_fraction: ratings without it used the cautious value.
         "buy_price_fraction": BUY_PRICE_FRACTION,
         "deep_discount_fraction": DEEP_DISCOUNT_FRACTION,
+        "max_buy_over_cautious": MAX_BUY_OVER_CAUTIOUS,
         "min_buy_quality": MIN_BUY_QUALITY,
         "quality_min": 65,
         # Phase 1.7: a directional verdict requires >= this many valuation methods.
@@ -796,7 +806,8 @@ def _determine_verdict(
     gates.append({
         "gate": "Margin of Safety",
         "passed": has_mos,
-        "detail": f"Price is {cost}. {BUY_PRICE_FRACTION * 100:.0f}c or less is needed to buy"
+        "detail": f"Price is {cost}. {BUY_PRICE_FRACTION * 100:.0f}c or less is needed to buy, and no more than "
+                  f"{MAX_BUY_OVER_CAUTIOUS:.0%} of the cautious value (now {_share_of_cautious(mos_ratio)})"
     })
     gates.append({
         "gate": "Quality Check",
@@ -826,6 +837,12 @@ def _determine_verdict(
         else:
             verdict = InvestmentVerdict.BUY if deep else InvestmentVerdict.ACCUMULATE
         summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {shown_quality}) at {cost}."
+    elif buy_quality and value_ratio is not None and value_ratio <= BUY_PRICE_FRACTION:
+        # Under half the middle value but over the limit on the cautious one: the value is
+        # too uncertain to buy yet, which is no reason to tell an owner to sell.
+        verdict = InvestmentVerdict.WATCHLIST
+        summary = (f"WATCHLIST: Price is {cost}, but {_share_of_cautious(mos_ratio)} of the "
+                   f"cautious value. {MAX_BUY_OVER_CAUTIOUS:.0%} is the most a buy can cost.")
     else:  # Not a buy: rated on the cautious value
         if mos_ratio <= 1.15:  # Slightly overvalued
             if is_quality:
@@ -1024,8 +1041,10 @@ def generate_mosee_intelligence(
     # Rounded so that a price exactly on a limit is not pushed over it by float division.
     value_ratio = (round(current_price / middle, 12) if mos_ratio is not None and math.isfinite(mos_ratio)
                    and _finite_positive(middle) and _finite_positive(current_price) else None)
-    has_mos = value_ratio is not None and value_ratio <= BUY_PRICE_FRACTION
-    buy_below = None if value_ratio is None else middle * BUY_PRICE_FRACTION
+    has_mos = (value_ratio is not None and value_ratio <= BUY_PRICE_FRACTION
+               and round(mos_ratio, 12) <= MAX_BUY_OVER_CAUTIOUS)
+    buy_below = None if value_ratio is None else min(
+        middle * BUY_PRICE_FRACTION, valuation.composite_conservative * MAX_BUY_OVER_CAUTIOUS)
 
     # Calculate MOSEE score and years to payback
     # Earnings equity = Net Income / Market Cap (how much of market cap you earn per year)
@@ -1096,6 +1115,8 @@ def generate_mosee_intelligence(
         dropped_methods=metrics.get('dropped_methods'),
     )
     
+    if buy_below is not None:  # decided here on unrounded values, so the site need not work it out
+        verdict_rationale["buy_price_basis"] = "middle" if buy_below == middle * BUY_PRICE_FRACTION else "cautious"
     gates = verdict_rationale["gates"]
     if valuation.book_excluded:
         gates.append({"gate": "Book value", "passed": True,
@@ -1154,7 +1175,8 @@ def generate_mosee_intelligence(
     if valuation.burns_cash:
         concerns.append("Company burns cash on average.")
     elif not has_mos:
-        concerns.append(f"Above the buy price - costs {_cost(value_ratio)}"
+        concerns.append(f"Above the buy price - costs {_cost(value_ratio)}, "
+                        f"and {_share_of_cautious(mos_ratio)} of the cautious value"
                         if value_ratio is not None else "No buy price - no usable price or value")
     if quality_score < 50:
         concerns.append(f"Below average quality (score: {quality_score:.0f})")

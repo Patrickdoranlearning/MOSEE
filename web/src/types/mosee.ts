@@ -326,6 +326,7 @@ export interface VerdictRationale {
   gates: VerdictGate[]
   thresholds: Record<string, number>
   summary: string
+  buy_price_basis?: 'middle' | 'cautious'
 }
 
 export interface QualityComponent {
@@ -607,7 +608,7 @@ export function compareValuation(a: number | null | undefined, b: number | null 
   return direction === 'asc' ? a - b : b - a
 }
 
-/** Price at or below the cautious value. Not the buy price, which is half the middle value. */
+/** Price at or below the cautious value. Not the buy price: see buyPriceBasis. */
 export function belowCautious(value: number | null | undefined): boolean {
   return value != null && value >= 0 && value <= 1
 }
@@ -644,6 +645,16 @@ const isPositive = (value: unknown): value is number =>
 /** Rated under the 50c buy price (2026-12-27 on). Earlier ratings used the cautious value. */
 export function usesHalfValue(rationale: VerdictRationale | null | undefined): boolean {
   return rationale?.thresholds?.buy_price_fraction != null
+}
+
+/** Which of the two limits set the buy price. Ratings saved before the second one used only the first. */
+export function buyPriceBasis(
+  stock: { valuation_base: number | null, valuation_conservative: number | null },
+  rationale: VerdictRationale | null | undefined,
+): string {
+  return rationale?.buy_price_basis === 'cautious'
+    ? `${rationale.thresholds.max_buy_over_cautious} times the cautious value (${formatCurrency(stock.valuation_conservative)})`
+    : `Half the middle value (${formatCurrency(stock.valuation_base)})`
 }
 
 /** An old-scale score (value / price x earnings / price) on the new scale. */

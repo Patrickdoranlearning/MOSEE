@@ -142,20 +142,18 @@ Current Price: $175
 
 Margin of Safety Check:
 - MoS Ratio: $175 / $140 = 1.25
-- Buy Below: $175 × 0.5 = $87.50
+- Buy Below: lower of $175 × 0.5 = $87.50 and $140 × 1.5 = $210, so $87.50
 - At or below the buy price: NO
 
-VERDICT: WATCHLIST
+VERDICT: HOLD
 - Excellent business (Quality: A)
-- But NO margin of safety
-- Wait for price below $98 for adequate MoS
-- Or below $140 for minimal safety
+- But NO margin of safety: 125% of the cautious value
+- Wait for $87.50 or less to buy
 
 ACTION ITEMS:
-1. Add to watchlist
-2. Set price alert at $98 (ideal entry)
-3. Set price alert at $140 (consider entry)
-4. Monitor quarterly for any quality deterioration
+1. No action needed if already owned
+2. Set price alert at $87.50
+3. Monitor quarterly for any quality deterioration
 ```
 
 ## Multi-Lens Perspective

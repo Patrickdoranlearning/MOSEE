@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compareValuation, formatMosee, moseeColor, moseeParts, OLD_RULES, plainMoseeText, rescaleMosee, withMosee } from '../src/types/mosee.ts'
+import { buyPriceBasis, compareValuation, formatMosee, moseeColor, moseeParts, OLD_RULES, plainMoseeText, rescaleMosee, withMosee } from '../src/types/mosee.ts'
 
 const stock = (over = {}) => ({ industry: 'Airlines', verdict: 'HOLD', current_price: 100, valuation_base: 100, valuation_conservative: 50, ...over })
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`)
@@ -98,4 +98,13 @@ test('green needs a score of 1 and nothing warning against the stock', () => {
 
 test('stocks with no score sort last both ways', () => {
   for (const direction of ['asc', 'desc']) assert.equal([null, 2, 0.5].sort((a, b) => compareValuation(a, b, direction)).at(-1), null)
+})
+
+test('the buy price says which limit set it, and older ratings keep theirs', () => {
+  const thresholds = { buy_price_fraction: 0.5, max_buy_over_cautious: 1.5 }
+  // Rounded for storage, 60 and 20 no longer show which limit was lower. The saved answer does.
+  const basis = saved => buyPriceBasis({ valuation_base: 60, valuation_conservative: 20 }, { summary: '', gates: [], thresholds, ...saved })
+  assert.equal(basis({ buy_price_basis: 'cautious' }), '1.5 times the cautious value ($20.00)')
+  assert.equal(basis({ buy_price_basis: 'middle' }), 'Half the middle value ($60.00)')
+  assert.equal(basis({ thresholds: { buy_price_fraction: 0.5 } }), 'Half the middle value ($60.00)')
 })

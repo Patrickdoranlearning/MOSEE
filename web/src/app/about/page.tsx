@@ -131,6 +131,7 @@ export default function AboutPage() {
             <p className="text-gray-600">
               The difference between a stock&apos;s market price and its estimated intrinsic value. 
               The buy price is half the middle value: pay at most 50c for each €1 a company is worth.
+              It is never more than 1.5 times the cautious value.
               A buy also needs quality grade C or better, enough earnings for the price, and a pass
               on every debt, cash and accounts check.
               This protects against both analytical errors and unexpected business challenges.

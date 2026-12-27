@@ -111,6 +111,10 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
                   <span className="text-gray-500">Buy price: </span>
                   <span className="font-mono font-medium text-gray-700">{(thresholds.buy_price_fraction * 100).toFixed(0)}c per €1 of middle value</span>
                 </div>
+                {thresholds.max_buy_over_cautious != null && <div>
+                  <span className="text-gray-500">Never above: </span>
+                  <span className="font-mono font-medium text-gray-700">{(thresholds.max_buy_over_cautious * 100).toFixed(0)}% of the cautious value</span>
+                </div>}
                 <div>
                   <span className="text-gray-500">Strong buy price: </span>
                   <span className="font-mono font-medium text-gray-700">{(thresholds.deep_discount_fraction * 100).toFixed(0)}c per €1</span>

@@ -86,11 +86,15 @@ def price_history_start_date(end_date: Optional[str] = None,
 # later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
 # The website labels ratings with no stamp, or a "bagger" one, as old rules
 # (IS_OLD_RULES in web/src/lib/db.ts), so every entry script must write it.
-METHODOLOGY_VERSION = "half-value-1"
+METHODOLOGY_VERSION = "half-value-2"
 
 # The buy price (Patrick, 2026-12-27): pay at most 50c for each 1 euro of middle
 # value, the same for every stock, and only for grade C or better. The deeper line
 # is where a BUY becomes a STRONG BUY. Defined once, here.
 BUY_PRICE_FRACTION = 0.50
 DEEP_DISCOUNT_FRACTION = 0.35
+# A buy price is never above this many times the cautious value (Patrick, 2026-12-27).
+# The same line past which _determine_verdict calls a stock significantly overvalued:
+# move the two together. A cheap stock over the limit is WATCHLIST, not REDUCE or SELL.
+MAX_BUY_OVER_CAUTIOUS = 1.50
 MIN_BUY_QUALITY = 60  # grade C on the one grade scale (_calculate_quality_grade)

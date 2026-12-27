@@ -6,6 +6,16 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Limit against the cautious value (`half-value-2`)
+
+- **What**: the buy price is the lower of half the middle value and 1.5 times the cautious value (`MAX_BUY_OVER_CAUTIOUS`). It is part of the buy price, not an extra check, so the price on the page is always one MOSEE would accept.
+- **Why 1.5**: above it MOSEE already calls a stock significantly overvalued. For companies of grade C or better the typical buy price stays at 50c per €1 of middle value. A limit at the cautious value itself would cut that to 36c.
+- **A cheap stock over the limit is WATCHLIST**: under half the middle value, grade C or better, enough earnings, but over 1.5 times the cautious value. The first version called it REDUCE or SELL, so one cent above the buy price turned a STRONG BUY into a sell (quant-reviewer).
+- **Before/after** (3,418 saved ratings): no rating changes against `half-value-1`. Innoviva is still the only buy. Stocks at or below their buy price: 171, not 232. The limit sets the buy price for 384 of the 1,013 companies of grade C or better with a value.
+- **Reviews**: quant-reviewer approved with 4 conditions, Astra found 4 faults. Fixed: the cliff above, the page naming the wrong limit after rounding (the rating now saves `buy_price_basis`), tests that skipped the engine's own check, and two docs examples. Left: when the gap is under a cent, a price can look equal to the buy price and still be above it.
+- **Checked**: 626 Python and 65 web tests, build.
+- **Closes** the open point in the entry below.
+
 ## 2026-12-27 — 50c buy price (`half-value-1`)
 
 - **What**: the buy price is half the middle value for every stock. It was the cautious value less 30% to 50%. A buy also needs quality grade C or better (score 60). The earnings check uses the middle value too. 35c or less is a STRONG BUY (score 65 or more) or a BUY (60 to 64); 50c or less is a BUY or an ACCUMULATE.
@@ -15,7 +25,7 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Dropped on purpose**: the bigger discount for cyclical, turnaround and distressed companies.
 - **Not tested**: whether past 50c picks made money.
 - **Checked**: 613 Python and 52 web tests. quant-reviewer approved, its 4 conditions fixed. Astra: 7 faults, all fixed.
-- **Open**: nothing limits how far a buy can sit above its cautious value. Of the 47 stocks that pass on price, grade and earnings, 30 do; 5983.KL is at 18 times. Settle this before adding longer foreign accounts.
+- **Open (closed by `half-value-2`)**: nothing limits how far a buy can sit above its cautious value. Of the 47 stocks that pass on price, grade and earnings, 30 do; 5983.KL is at 18 times. Settle this before adding longer foreign accounts.
 - **Not used by the site**: `valuation_range.py` still has its own `get_verdict`, `is_buyable` and `buy_below_price` on the old 0.7 rule. Only tests call them.
 
 ## 2026-12-27 — My picks, and sign-in repaired

@@ -255,7 +255,7 @@ print(f"Optimistic: ${valuation.composite_optimistic}")
 **Returns:** `CompositeValuationRange`
 
 ### `CompositeValuationRange.get_verdict(current_price, required_mos=0.7)`
-**Not MOSEE's rating or buy price.** It looks only at the cautious value. For the rating, which needs grade C or better and half the middle value, use `generate_mosee_intelligence`.
+**Not MOSEE's rating or buy price.** It looks only at the cautious value. For the rating, which needs grade C or better and the 50c buy price, use `generate_mosee_intelligence`.
 
 ```python
 verdict = valuation.get_verdict(current_price=185.00)

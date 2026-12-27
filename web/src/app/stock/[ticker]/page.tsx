@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { buyPriceBasis, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
@@ -341,7 +341,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
               <div className="mt-4 text-center">
                 <div className="text-sm text-gray-500">Buy Below Price</div>
                 <div className="text-xl font-bold text-green-600">{formatCurrency(stock.buy_below_price)}</div>
-                {usesHalfValue(verdictRationale) && <p className="mt-1 text-xs text-gray-500">Half the middle value ({formatCurrency(stock.valuation_base)})</p>}
+                {usesHalfValue(verdictRationale) && <p className="mt-1 text-xs text-gray-500">{buyPriceBasis(stock, verdictRationale)}</p>}
               </div>
             )}
           </div>
