@@ -13,8 +13,8 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Saved**: `financial_statements.balance_sheet.customers_money`, one figure a year. No database column, no rating change.
 - **Measured** on 4,898 stocks with a debt sign (1,330 more are not checked): 60 go from OK to not known, none to worse, and no headline changes. Of the 60, 33 would be worse without the money, 18 have no profit now to cover what is left, and 9 had none in their usual years. The card shows a second figure on 2,315 stocks. Jet2 stays OK: 0.2 years to repay without customers' money.
 - **Limit**: without a reported figure the ceiling can hold other things, such as rebates owed, so "may be customers' money" is a maybe.
-- **Reviews**: the first build changed 96, of which 40 came from gaps in the yearly figures. quant-reviewer blocked it for that. Astra found the same and two rounding faults. All fixed.
-- **Checked**: 1008 Python and 116 web tests, build.
+- **Reviews**: the first build changed 96, of which 40 came from gaps in the yearly figures. quant-reviewer blocked it for that. Astra found the same and two rounding faults. Second look: quant-reviewer approved with one condition, Astra found 2 small points. All fixed; neither has seen those last fixes.
+- **Checked**: 1010 Python and 116 web tests, build.
 
 ## 2026-12-27 — Talk to FAF, and FAF in the PDF
 

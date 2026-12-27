@@ -129,10 +129,11 @@ def _debt(debt, cash, ebitda, last_year, prepaid) -> Dict[str, Any]:
         return sign
     recent = (last_year - 1, last_year)
     # The year before may have no figure of its own: take the latest. Earlier years without one keep
-    # all their cash, the hardest comparison, so a gap in the figures cannot raise a doubt by itself.
+    # all their cash, the hardest comparison, so debt that is heavy now is not cleared by a gap.
     taken = {y: min(amount, max(cash.get(y, 0.0), 0.0))
              for y, amount in {recent[0]: prepaid[last_year], **prepaid}.items()}
-    if not any(taken[y] > 0 for y in recent):
+    # A doubt needs real money in a recent year, not a guess or a crumb from currency conversion.
+    if not any(y in prepaid and taken[y] > 1e-9 * abs(cash.get(y, 0.0)) for y in recent):
         return sign
     own = {y: cash[y] - taken.get(y, 0.0) for y in cash}
     for y in set(own) & set(debt):

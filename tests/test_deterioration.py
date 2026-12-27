@@ -324,6 +324,8 @@ def test_figures_from_a_currency_conversion():
     crumb = dict(debt=(100e6 * rate,) * 7, cash=(170e6 * rate,) * 7, prepaid=(70e6 * rate,) * 7, ebit=(20,) * 5 + (-5, -5))
     assert 170e6 * rate - 70e6 * rate < 100e6 * rate
     assert signs(check_deterioration(company(**crumb)))['Debt'] == 'ok'
+    small = dict(**RICH, prepaid=(0,) * 5 + (.5, .5), ebit=(20,) * 5 + (-5, -5))  # small, but real
+    assert signs(check_deterioration(company(**small)))['Debt'] == 'unknown'
 
 
 def test_negative_cash_is_left_as_it_is():
@@ -371,8 +373,15 @@ def test_a_light_debt_stays_ok_whatever_came_before():
     assert signs(check_deterioration(company(**case, prepaid=(10,) * 5 + (75, 75))))['Debt'] == 'unknown'
 
 
+def test_a_guess_for_the_year_before_raises_no_doubt_by_itself():
+    result = check_deterioration(company(debt=(100,) * 7, cash=(100,) * 6 + (0,), prepaid=(75,)))
+    assert signs(result)['Debt'] == 'ok' and 'customers' not in detail(result, 'Debt')
+
+
 def test_customers_money_only_in_the_past_raises_no_doubt_now():
-    case = company(debt=(100,) * 7, cash=(100,) + (45,) * 6, ebit=(-9, 20, 20, -9, -9, 20, 20), prepaid=(50,) + (0,) * 6)
+    crumb = 100e6 * .57 - 80e6 * .57 - 20e6 * .57  # nothing, but for floating point
+    assert crumb > 0
+    case = company(debt=(100,) * 7, cash=(100,) + (45,) * 6, ebit=(-9, 20, 20, -9, -9, 20, 20), prepaid=(50,) + (0,) * 4 + (crumb,) * 2)
     assert signs(check_deterioration(case))['Debt'] == 'ok'
 
 

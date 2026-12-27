@@ -598,7 +598,9 @@ def balance_sheet_data_dic(balance_sheet_statements):
     balance_sheet['cash_and_investments'] = liquid
     balance_sheet['cash_onhand'] = cash_onhand
     balance_sheet['customers_money'] = customers_money(balance_sheet_statements)
-    balance_sheet['customers_money_by_year'] = customers_money_by_year(balance_sheet_statements)
+    # Only years with a cash figure to take it from, so it adds no empty year to the site's table.
+    by_year = customers_money_by_year(balance_sheet_statements)
+    balance_sheet['customers_money_by_year'] = by_year.iloc[:0] if liquid is None else by_year.where(liquid.notna())
     # current_assets / current_liabilities / total_debt / stockholders_equity
     # are stored as None when absent so the metric scalars propagate "unknown".
     balance_sheet['current_assets'] = current_assets

@@ -85,6 +85,17 @@ def test_prepaid_money_reaches_the_checks_and_net_cash(inputs):
     assert [[row['value'] for row in rows] for rows in saved] == [[], [12] * 4, [8] * 4]
 
 
+def test_customers_money_is_saved_only_for_years_with_cash(inputs):
+    sheet = inputs['balance_sheet_statements']
+    sheet.loc['Current Deferred Revenue'] = 8.
+    cash = [row for row in sheet.index if 'Cash' in row]
+    assert cash
+    sheet.loc[cash, sheet.columns[0]] = float('nan')
+    saved = analyze()['all_metrics']['financial_statements']['balance_sheet']
+    years = [row['year'] for row in saved['customers_money']]
+    assert years == [row['year'] for row in saved['cash_and_investments']] and len(years) == 3
+
+
 def test_a_banks_deferred_lines_are_not_saved_as_customers_money(inputs, monkeypatch):
     from MOSEE import analysis_runner
     inputs['balance_sheet_statements'].loc['Current Deferred Revenue'] = 8.
