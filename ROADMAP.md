@@ -19,6 +19,7 @@ Managed via `jimmy roadmap` commands (`show` / `add` / `plan` / `sync` / `releas
 | Land in-flight cron + deep-dive work | done (2026-06-11, `4fe67fd`) | — | — | P1 |
 | Configure Vercel env vars for deep-dive (GITHUB_REPO, GITHUB_DISPATCH_TOKEN, CRON_SECRET) | planned | — | — | P1 |
 | Re-Analyse on the live site (Vercel project `mosee-analysis`) | done (2026-12-22, `596f4e1`, `b1816a6`) | — | — | P1 |
+| MOSEE as a phone app (PWA), and production fixes | in-progress: built on `job/mobile-app`, waiting for Patrick to put it live | `plans/completed/MINI-mobile-app.md` | — | P1 |
 | Run a first analysis from the live site for stocks with no saved rating | planned | — | — | P2 |
 | Find out why the full refresh rates no stock BUY | planned | — | — | P1 |
 | World-class MOSEE remediation (deep-dive findings: security P0s, methodology, data, validation, UX) | planned — **blocked on Patrick decisions D1–D4** | `plans/PLAN-world-class-mosee.md` | — | P0 |

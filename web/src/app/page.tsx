@@ -1,4 +1,6 @@
-import { getTopPicks, getNearPicks, getAnalysisStats, getStockListings } from '@/lib/db'
+import { getTopPicks, getNearPicks, getAnalysisStats, getStockList } from '@/lib/db'
+import { pageError } from '@/lib/page-error'
+import { FIRST_ROWS } from '@/lib/stock-list'
 import { HeroSearch } from '@/components/HeroSearch'
 import { TopPicksShowcase } from '@/components/TopPicksShowcase'
 import { NearPicks } from '@/components/NearPicks'
@@ -10,7 +12,7 @@ import { StockDashboard } from '@/components/StockDashboard'
 export const revalidate = 300
 
 export default async function Home() {
-  let summaries: Awaited<ReturnType<typeof getStockListings>> = []
+  let summaries: Awaited<ReturnType<typeof getStockList>> = []
   let topPicks: Awaited<ReturnType<typeof getTopPicks>> = []
   let nearPicks: Awaited<ReturnType<typeof getNearPicks>> = []
   let stats: Awaited<ReturnType<typeof getAnalysisStats>> = null
@@ -18,13 +20,13 @@ export default async function Home() {
 
   try {
     ;[summaries, topPicks, nearPicks, stats] = await Promise.all([
-      getStockListings(),
+      getStockList(),
       getTopPicks(10),
       getNearPicks(),
       getAnalysisStats(),
     ])
   } catch (e) {
-    dbError = e instanceof Error ? e.message : 'Failed to connect to database'
+    dbError = pageError(e)
   }
 
   return (
@@ -40,7 +42,7 @@ export default async function Home() {
       )}
 
       {/* 1. Command Center Search */}
-      <HeroSearch stocks={summaries} stats={stats} />
+      <HeroSearch stats={stats} />
 
       {/* 2. Top Picks Showcase */}
       <TopPicksShowcase topPicks={topPicks} />
@@ -50,7 +52,7 @@ export default async function Home() {
       <MarketPulse analyses={summaries} />
 
       {/* 4. All Stocks Dashboard */}
-      <StockDashboard stocks={summaries} />
+      <StockDashboard firstStocks={summaries.slice(0, FIRST_ROWS)} total={summaries.length} />
     </div>
   )
 }

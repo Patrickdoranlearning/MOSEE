@@ -14,29 +14,28 @@ export type Verdict =
 
 export type QualityGrade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
 
-// Entry for the full ticker universe (analyzed + unanalyzed)
-export interface TickerEntry {
+// A stock in the universe file that MOSEE has not analysed yet
+export interface PendingStock {
   ticker: string
   company_name: string | null
   industry: string | null
   country: string | null
   cap_size: string | null
-  currency: string | null
+}
+
+// Entry for the full ticker universe (analyzed + unanalyzed)
+export interface TickerEntry extends PendingStock {
   analyzed: boolean
   // Only present if analyzed
   current_price: number | null
-  market_cap: number | null
   verdict: Verdict | null
   quality_grade: QualityGrade | null
-  quality_score: number | null
   margin_of_safety: number | null
   has_margin_of_safety: boolean
   buy_below_price: number | null
   pad_mosee: number | null
   dcf_mosee: number | null
   book_mosee: number | null
-  confidence_level: string | null
-  confidence_score: number | null
 }
 
 // Row shape consumed by the Screener page (latest-per-ticker, screening fields)
@@ -48,14 +47,12 @@ export interface ScreenerRow {
   cap_size: string | null
   analysis_date: string
   current_price: number | null
-  market_cap: number | null
   verdict: Verdict
   quality_grade: QualityGrade | null
   quality_score: number | null
   margin_of_safety: number | null
   valuation_conservative: number | null
   valuation_base: number | null
-  valuation_optimistic: number | null
   valuation_confidence: string | null
   confidence_score: number | null
   confidence_level: string | null
@@ -74,8 +71,6 @@ export interface ScreenerRow {
   qc_status: string | null
   qc_band: string | null
   qc_drawdown: number | null
-  qc_normalized_ebit: number | null
-  qc_net_debt_ebitda: number | null
   qc_statement_years: number | null
 }
 
@@ -148,6 +143,8 @@ export type PickRow = Pick<StockSummary,
 >
 
 export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
+// One row of the shared stock list: enough for every list page, the screener and search
+export type StockRow = ScreenerRow & DashboardRow
 export type TopPick = Omit<DashboardRow, 'country' | 'cap_size'> & Pick<StockSummary, 'strengths'>
 
 // A stock that fails only on price. Both prices are always present: the query requires them.

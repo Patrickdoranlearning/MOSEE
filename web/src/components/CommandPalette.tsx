@@ -4,16 +4,20 @@ import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { searchStocks } from '@/lib/search'
 import { useMarketSearch } from '@/lib/use-market-search'
-import { StockSummary, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { StockRow, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
+
+const NONE: StockRow[] = []
 
 export function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [stocks, setStocks] = useState<StockSummary[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
-  const [loaded, setLoaded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
+  const { list, failed } = useStockList(isOpen)
+  const stocks = list?.analysed ?? NONE
+  const loading = !list && !failed
 
   // Cmd+K / Ctrl+K to open
   useEffect(() => {
@@ -27,27 +31,11 @@ export function CommandPalette() {
     return () => document.removeEventListener('keydown', handler)
   }, [])
 
-  // Fetch stock data on first open
-  useEffect(() => {
-    if (isOpen && !loaded) {
-      fetch('/api/search')
-        .then(res => res.json())
-        .then(data => {
-          if (Array.isArray(data)) {
-            setStocks(data)
-            setLoaded(true)
-          }
-        })
-        .catch(() => {})
-    }
-  }, [isOpen, loaded])
-
-  // Auto-focus input when opening
+  // Start clean each time
   useEffect(() => {
     if (isOpen) {
       setQuery('')
       setSelectedIndex(0)
-      setTimeout(() => inputRef.current?.focus(), 50)
     }
   }, [isOpen])
 
@@ -97,7 +85,7 @@ export function CommandPalette() {
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]">
+    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-2 sm:pt-[15vh]">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -113,13 +101,19 @@ export function CommandPalette() {
           </svg>
           <input
             ref={inputRef}
-            type="text"
+            type="search"
+            autoFocus
+            enterKeyHint="search"
+            autoCapitalize="off"
+            autoCorrect="off"
+            aria-label="Search stocks"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search stocks..."
             className="w-full px-3 py-4 text-base focus:outline-none placeholder-gray-400"
           />
+          <button onClick={close} className="sm:hidden py-3 pl-2 text-sm font-medium text-blue-600">Cancel</button>
           <kbd className="hidden sm:inline-flex items-center px-2 py-1 text-xs font-mono text-gray-400 bg-gray-100 rounded border border-gray-200">
             Esc
           </kbd>
@@ -127,7 +121,14 @@ export function CommandPalette() {
 
         {/* Results */}
         <div className="max-h-80 overflow-y-auto">
-          {results.length === 0 && marketCandidates.length === 0 && query.trim() && (
+          {loading && <div className="px-4 py-6 text-center text-sm text-gray-500">Loading stocks…</div>}
+          {!list && failed && (
+            <div role="alert" className="px-4 py-4 text-center text-sm text-amber-800">
+              The stock list did not load, so search is limited.{' '}
+              <button onClick={() => void loadStockList()} className="font-semibold underline">Try again</button>
+            </div>
+          )}
+          {list && results.length === 0 && marketCandidates.length === 0 && query.trim() && (
             <div className="px-4 py-6 text-center text-sm text-gray-500">
               No analyzed stocks match &ldquo;{query}&rdquo;
             </div>
@@ -135,7 +136,7 @@ export function CommandPalette() {
 
           {results.map((stock, i) => (
             <button
-              key={stock.id}
+              key={stock.ticker}
               className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${
                 i === selectedIndex ? 'bg-blue-50' : 'hover:bg-gray-50'
               }`}
@@ -210,7 +211,7 @@ export function CommandPalette() {
         </div>
 
         {/* Footer hint */}
-        <div className="flex items-center justify-between px-4 py-2 border-t border-gray-100 bg-gray-50 text-xs text-gray-400">
+        <div className="hidden sm:flex items-center justify-between px-4 py-2 border-t border-gray-100 bg-gray-50 text-xs text-gray-400">
           <span>
             <kbd className="px-1.5 py-0.5 bg-white border border-gray-200 rounded font-mono">↑↓</kbd> navigate
             <span className="mx-2">|</span>

@@ -1,8 +1,10 @@
 'use client'
 
 import { Verdict, QualityGrade } from '@/types/mosee'
+import { FilterPanel } from './ListControls'
 
 interface DashboardFiltersProps {
+  ready: boolean
   // Quick filter
   quickFilter: string
   onQuickFilterChange: (filter: string) => void
@@ -39,6 +41,7 @@ const QUICK_FILTERS = [
 ]
 
 export function DashboardFilters({
+  ready,
   quickFilter, onQuickFilterChange,
   selectedVerdict, selectedIndustry, selectedCountry, selectedGrade,
   onVerdictChange, onIndustryChange, onCountryChange, onGradeChange,
@@ -48,6 +51,7 @@ export function DashboardFilters({
   filteredCount, totalCount,
 }: DashboardFiltersProps) {
   return (
+    <FilterPanel ready={ready} active={filteredCount !== totalCount}>
     <div className="space-y-3">
       {/* Quick Filter Chips */}
       <div className="flex flex-wrap items-center gap-2">
@@ -87,7 +91,7 @@ export function DashboardFilters({
           className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="">All Industries</option>
-          {industries.sort().map(v => (
+          {[...industries].sort().map(v => (
             <option key={v} value={v}>{v}</option>
           ))}
         </select>
@@ -99,7 +103,7 @@ export function DashboardFilters({
           className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="">All Countries</option>
-          {countries.sort().map(v => (
+          {[...countries].sort().map(v => (
             <option key={v} value={v}>{v}</option>
           ))}
         </select>
@@ -139,7 +143,7 @@ export function DashboardFilters({
         </div>
 
         {/* View toggle */}
-        <div className="flex items-center bg-gray-100 rounded-lg p-0.5">
+        <div className="hidden md:flex items-center bg-gray-100 rounded-lg p-0.5">
           <button
             onClick={() => onViewModeChange('table')}
             className={`p-1.5 rounded-md transition-colors ${
@@ -166,7 +170,7 @@ export function DashboardFilters({
       </div>
 
       {/* Result count */}
-      <div className="text-sm text-gray-500">
+      {ready && <div className="text-sm text-gray-500">
         Showing <span className="font-medium text-gray-700">{filteredCount}</span> of {totalCount} stocks
         {filteredCount !== totalCount && (
           <button
@@ -176,7 +180,8 @@ export function DashboardFilters({
             Clear filters
           </button>
         )}
-      </div>
+      </div>}
     </div>
+    </FilterPanel>
   )
 }

@@ -4,29 +4,31 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { searchStocks } from '@/lib/search'
 import { useMarketSearch } from '@/lib/use-market-search'
-import { DashboardRow, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { VERDICT_COLORS, formatCurrency } from '@/types/mosee'
 
 interface HeroSearchProps {
-  stocks: DashboardRow[]
   stats: { totalAnalyzed: number; buyCount: number; analysisDate: string | null } | null
 }
 
-export function HeroSearch({ stocks, stats }: HeroSearchProps) {
+export function HeroSearch({ stats }: HeroSearchProps) {
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const { list, failed } = useStockList(isOpen)
+  const stocks = list?.analysed
 
   const results = useMemo(() => {
-    if (!query.trim()) return []
+    if (!query.trim() || !stocks) return []
     return searchStocks(stocks, query).slice(0, 8)
   }, [query, stocks])
 
   const marketCandidates = useMarketSearch(query, results.map(s => s.ticker))
   // The raw lookup only works for an exact ticker, so it is the last resort.
-  const showLookup = query.trim() !== '' && results.length === 0 && marketCandidates.length === 0
+  const showLookup = query.trim() !== '' && (stocks || failed) && results.length === 0 && marketCandidates.length === 0
 
   useEffect(() => {
     setSelectedIndex(0)
@@ -104,7 +106,11 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
             </svg>
             <input
               ref={inputRef}
-              type="text"
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="off"
+              autoCorrect="off"
+              aria-label="Search stocks"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setIsOpen(true) }}
               onFocus={() => setIsOpen(true)}
@@ -120,6 +126,7 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
               ref={dropdownRef}
               className="absolute z-50 w-full mt-2 bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden"
             >
+              {!stocks && !failed && <div className="px-4 py-3 text-sm text-gray-500">Searching…</div>}
               {results.map((stock, i) => (
                 <button
                   key={stock.ticker}
@@ -190,7 +197,13 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
                 </button>
               )}
 
-              {showLookup && (
+              {!stocks && failed && (
+                <div role="alert" className="px-4 py-3 text-sm text-amber-800">
+                  The stock list did not load, so search is limited.{' '}
+                  <button onClick={() => void loadStockList()} className="font-semibold underline">Try again</button>
+                </div>
+              )}
+              {stocks && showLookup && (
                 <div className="px-4 py-3 text-sm text-gray-500 border-b border-gray-100">
                   No analyzed stocks match &ldquo;{query}&rdquo;
                 </div>

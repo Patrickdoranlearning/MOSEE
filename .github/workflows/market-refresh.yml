@@ -102,6 +102,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          for page in "" picks stocks screener; do
+          for page in "" picks stocks screener api/stocks; do
             curl -sS --max-time 60 --retry 2 -o /dev/null -w "/$page %{http_code}\n" "https://mosee.vercel.app/$page"
           done

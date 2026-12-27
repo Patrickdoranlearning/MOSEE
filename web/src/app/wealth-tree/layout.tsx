@@ -41,7 +41,7 @@ export default async function WealthTreeLayout({
   const userName = session.user.name || session.user.email || 'User'
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)]">
+    <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]">
       {/* Sidebar -- hidden on mobile, visible on md+ */}
       <aside className="hidden md:flex md:flex-col md:w-64 bg-white border-r border-gray-200 shrink-0">
         {/* User section */}
@@ -84,26 +84,24 @@ export default async function WealthTreeLayout({
         </div>
       </aside>
 
-      {/* Mobile nav bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200">
-        <div className="flex justify-around py-2">
-          {NAV_ITEMS.slice(0, 5).map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex flex-col items-center gap-0.5 px-2 py-1 text-gray-600 hover:text-gray-900"
-            >
-              <SidebarIcon d={item.icon} />
-              <span className="text-[10px]">{item.label}</span>
-            </Link>
-          ))}
-        </div>
-      </div>
+      {/* On a phone the bottom of the screen holds the site's own tabs */}
+      <nav aria-label="Wealth Tree" className="md:hidden flex gap-2 overflow-x-auto border-b border-gray-200 bg-white px-4 py-2">
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700 active:bg-gray-200"
+          >
+            <SidebarIcon d={item.icon} />
+            {item.label}
+          </Link>
+        ))}
+      </nav>
 
       {/* Main content */}
-      <main className="flex-1 overflow-y-auto pb-20 md:pb-0 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
-      </main>
+      </div>
     </div>
   )
 }

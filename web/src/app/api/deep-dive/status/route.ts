@@ -1,23 +1,22 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { ensureDeepDiveSchema, getActiveRun, getDataCoverage, getLatestRun, sweepStaleRuns } from '@/lib/db'
+import { getActiveRun, getDataCoverage, getLatestRun, sweepStaleRuns } from '@/lib/db'
 import type { AnalysisRun } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * triggered_by holds a user email. The route stays public so DeepDiveButton can
- * poll without a session, but we only expose triggered_by to authenticated
- * callers — anonymous responses omit it (clients tolerate the absent field).
+ * triggered_by holds a user email and error_message raw program output. The route stays public so DeepDiveButton can
+ * poll without a session, but only signed-in
+ * callers get either one.
  */
 function redactRun(run: AnalysisRun | null, includePii: boolean): AnalysisRun | null {
   if (!run || includePii) return run
-  return { ...run, triggered_by: null }
+  return { ...run, triggered_by: null, error_message: run.error_message && 'The last update failed.' }
 }
 
 export async function GET() {
   try {
-    await ensureDeepDiveSchema()
     await sweepStaleRuns()
     const [session, active, latest, coverage] = await Promise.all([
       auth(),
@@ -34,7 +33,7 @@ export async function GET() {
   } catch (e) {
     console.error('GET /api/deep-dive/status error:', e)
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Failed to load status' },
+      { error: 'The update status is not available right now.' },
       { status: 500 }
     )
   }

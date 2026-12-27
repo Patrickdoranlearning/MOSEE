@@ -209,7 +209,7 @@ export default async function DataPage({ params }: PageProps) {
             </h1>
             <p className="text-gray-600">{stock.company_name || stock.ticker}</p>
             <p className="text-sm text-gray-500 mt-1">
-              Analysis date: {String(stock.analysis_date)}
+              Analysis date: {new Date(stock.analysis_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -265,7 +265,7 @@ export default async function DataPage({ params }: PageProps) {
           <div>
             <div className="text-sm text-gray-500">Analysis Date</div>
             <div className="text-lg font-semibold text-gray-900">
-              {String(stock.analysis_date)}
+              {new Date(stock.analysis_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
           </div>
         </div>

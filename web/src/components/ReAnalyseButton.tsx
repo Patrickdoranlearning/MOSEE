@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { loadStockList } from '@/lib/use-stock-list'
 
 interface ReAnalyseButtonProps {
   ticker: string
@@ -53,6 +54,7 @@ export function ReAnalyseButton({ ticker }: ReAnalyseButtonProps) {
       if (data.status === 'success') {
         setState('success')
         router.refresh()
+        void loadStockList({ changed: true })
         // Reset to idle after page refreshes
         setTimeout(() => setState('idle'), 3000)
       } else {

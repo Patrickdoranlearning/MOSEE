@@ -1,11 +1,9 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
-import Image from 'next/image'
-import Link from 'next/link'
-import { SearchBar } from '@/components/SearchBar'
 import { CommandPalette } from '@/components/CommandPalette'
-import { AuthButton } from '@/components/AuthButton'
+import { OfflinePage } from '@/components/OfflinePage'
 import { SessionWrapper } from '@/components/SessionWrapper'
+import { SiteNav } from '@/components/SiteNav'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'] })
@@ -13,6 +11,15 @@ const inter = Inter({ subsets: ['latin'] })
 export const metadata: Metadata = {
   title: 'MOSEE - Stock Investment Intelligence',
   description: 'Margin of Safety & Earnings to Equity Analyzer - Weekly stock picks powered by investment book wisdom',
+  applicationName: 'MOSEE',
+  appleWebApp: { capable: true, title: 'MOSEE', statusBarStyle: 'default' },
+  // Phones otherwise turn long figures into telephone links.
+  formatDetection: { telephone: false },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#ffffff',
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -22,67 +29,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} bg-gray-50 min-h-screen`}>
+      <body className={`${inter.className} bg-gray-50 min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] xl:pb-0`}>
         <SessionWrapper>
-          {/* Navigation */}
-          <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between h-16">
-                <div className="flex items-center">
-                  <Link href="/" className="flex items-center gap-2">
-                    <Image src="/mosee-logo.png" alt="MOSEE" width={36} height={36} />
-                    <span className="font-bold text-xl text-gray-900">MOSEE</span>
-                  </Link>
-                </div>
-                <div className="flex items-center space-x-4">
-                  <SearchBar />
-                  <Link
-                    href="/"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Home
-                  </Link>
-                  <Link
-                    href="/stocks"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Stocks
-                  </Link>
-                  <Link
-                    href="/picks"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Weekly Picks
-                  </Link>
-                  <Link
-                    href="/screener"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Screener
-                  </Link>
-                  <Link
-                    href="/wealth-tree"
-                    className="text-green-600 hover:text-green-700 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Wealth Tree
-                  </Link>
-                  <Link
-                    href="/knowledge"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    Knowledge Base
-                  </Link>
-                  <Link
-                    href="/about"
-                    className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
-                  >
-                    About
-                  </Link>
-                  <AuthButton />
-                </div>
-              </div>
-            </div>
-          </nav>
+          <SiteNav />
+          <OfflinePage />
 
           {/* Command Palette (Cmd+K search) */}
           <CommandPalette />

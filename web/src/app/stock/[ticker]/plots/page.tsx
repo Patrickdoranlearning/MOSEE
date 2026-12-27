@@ -70,7 +70,7 @@ export default async function PlotsPage({ params }: PageProps) {
             </h1>
             <p className="text-gray-600">{stock.company_name || stock.ticker}</p>
             <p className="text-sm text-gray-500 mt-1">
-              Analysis date: {String(stock.analysis_date)}
+              Analysis date: {new Date(stock.analysis_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
           <div className="flex items-center gap-2">

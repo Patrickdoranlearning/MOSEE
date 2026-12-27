@@ -1,6 +1,4 @@
-'use client'
-
-import { DashboardRow, Verdict, VERDICT_COLORS, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
+import { DashboardRow, Verdict, VERDICT_PRIORITY, GRADE_COLORS, QualityGrade } from '@/types/mosee'
 import { VerdictDistributionBar } from './VerdictDistributionBar'
 
 interface MarketPulseProps {

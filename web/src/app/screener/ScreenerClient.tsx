@@ -4,6 +4,9 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import type { ScreenerRow, Verdict, QualityGrade } from '@/types/mosee'
 import { searchStocks } from '@/lib/search'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { FilterPanel, ListStatus, MobileSort } from '@/components/ListControls'
+import { StockRowCard, type RowFigure } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DOUBLER_RETURN, DOUBLER_MAX_MOS, DOUBLER_MIN_CONFIDENCE, meetsDoubler, meetsMinimumReturn } from '@/types/mosee'
@@ -56,10 +59,45 @@ function meetsCapitulation(s: ScreenerRow): boolean {
 }
 
 interface ScreenerClientProps {
-  stocks: ScreenerRow[]
+  /** Shown until the full list arrives. */
+  firstStocks: ScreenerRow[]
+  total: number
 }
 
-export function ScreenerClient({ stocks }: ScreenerClientProps) {
+// The stored value is a plain date, so read it as one: local time would show the day before in the US.
+function formatAnalysisDate(date: string): string {
+  return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+}
+
+function mobileFigures(stock: ScreenerRow, preset: Preset): RowFigure[] {
+  const age = daysSince(stock.analysis_date)
+  const analysed: RowFigure = age != null && age > STALE_DAYS
+    ? { label: 'Analysed', value: `${formatAnalysisDate(stock.analysis_date)} (stale)`, className: 'font-medium text-amber-700' }
+    : { label: 'Analysed', value: stock.analysis_date ? formatAnalysisDate(stock.analysis_date) : '—' }
+  if (preset === 'capitulation') {
+    return [
+      stock.qc_total != null
+        ? { label: 'QC', value: `${stock.qc_total.toFixed(0)}/100` }
+        : { label: 'QC', value: stock.qc_low != null ? `${stock.qc_low.toFixed(0)}/90` : '—' },
+      { label: 'Drawdown', value: stock.qc_drawdown != null ? `−${(stock.qc_drawdown * 100).toFixed(0)}%` : '—' },
+      analysed,
+    ]
+  }
+  const doubles = stock.implied_annual_return != null && stock.implied_annual_return >= DOUBLER_RETURN
+  const cheap = stock.margin_of_safety != null && stock.margin_of_safety <= 1
+  return [
+    { label: 'Return/yr', value: stock.implied_annual_return != null ? formatPercent(stock.implied_annual_return) : '—', className: doubles ? 'font-medium text-green-600' : undefined },
+    { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: cheap ? 'font-medium text-green-600' : 'text-orange-500' },
+    { label: 'Fair value', value: stock.valuation_base != null ? formatCurrency(stock.valuation_base) : '—' },
+    { label: 'Confidence', value: stock.confidence_score != null ? stock.confidence_score.toFixed(0) : '—' },
+    analysed,
+  ]
+}
+
+export function ScreenerClient({ firstStocks, total }: ScreenerClientProps) {
+  const { list, failed } = useStockList()
+  const ready = list !== null
+  const stocks: ScreenerRow[] = list?.analysed ?? firstStocks
   const [visibleCount, setVisibleCount] = useState(50)
   const [preset, setPreset] = useState<Preset>('all')
   const [textSearch, setTextSearch] = useState('')
@@ -71,8 +109,11 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   const [selectedCapSize, setSelectedCapSize] = useState('')
   const [selectedCountry, setSelectedCountry] = useState('')
   const [selectedIndustry, setSelectedIndustry] = useState('')
-  const [sortField, setSortField] = useState<SortField>('implied_return')
+  const [chosenSort, setSortField] = useState<SortField>('implied_return')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
+
+  // The capitulation columns only exist in that preset, so their sort ends with it.
+  const sortField: SortField = preset !== 'capitulation' && chosenSort.startsWith('qc_') ? 'implied_return' : chosenSort
 
   // Filter option lists derived from the data
   const verdicts = useMemo(() => [...new Set(stocks.filter(s => s.verdict).map(s => s.verdict))] as Verdict[], [stocks])
@@ -211,6 +252,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   }, [filteredStocks, sortField, sortDirection])
 
   const handleSort = (field: SortField) => {
+    if (!ready) return // sorting only the first rows would mislead
     if (field === sortField) {
       setSortDirection(d => (d === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -259,10 +301,10 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Preset pills */}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
+      <fieldset disabled={!ready} className="min-w-0 flex flex-wrap items-stretch gap-3 mb-4 disabled:opacity-60">
         <button
           onClick={() => applyPreset('doubler')}
-          className={`flex flex-col items-start px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
+          className={`flex flex-col items-start text-left px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
             preset === 'doubler'
               ? 'bg-green-600 text-white border-green-600 shadow-sm'
               : 'bg-green-50 text-green-800 border-green-200 hover:bg-green-100'
@@ -275,7 +317,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
         </button>
         <button
           onClick={() => applyPreset('capitulation')}
-          className={`flex flex-col items-start px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
+          className={`flex flex-col items-start text-left px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${
             preset === 'capitulation'
               ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
               : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
@@ -296,7 +338,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
         >
           All stocks
         </button>
-      </div>
+      </fieldset>
 
       {/* What the QC screen is, and what it deliberately does not tell you. */}
       {preset === 'capitulation' && (
@@ -328,7 +370,9 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
       )}
 
       {/* Adjustable filters */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
+      <div className="mb-4">
+      <FilterPanel ready={ready} active={hasAdjustableFilters}>
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col">
             <label className="text-xs font-medium text-gray-500 mb-1">Min return %/yr</label>
@@ -393,9 +437,12 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           </div>
         </div>
       </div>
+      </FilterPanel>
+      </div>
 
       {/* Result count + active filter summary */}
-      <div className="text-sm text-gray-500 mb-3">
+      <div className="mb-3"><ListStatus total={total} ready={ready} failed={failed} onRetry={() => void loadStockList()} /></div>
+      {ready && <div className="text-sm text-gray-500 mb-3">
         Matching <span className="font-medium text-gray-700">{sortedStocks.length.toLocaleString()}</span> of {stocks.length.toLocaleString()} analyzed stocks
         {activeFilterParts.length > 0 && (
           <span className="text-gray-400"> · {activeFilterParts.join(' · ')}</span>
@@ -405,11 +452,25 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
             Clear filters
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
+        <MobileSort
+          options={preset === 'capitulation'
+            ? [['qc_low', 'QC score'], ['qc_drawdown', 'Drawdown'], ['confidence', 'Confidence'], ['quality', 'Quality']]
+            : [['implied_return', 'Return per year'], ['mos', 'Margin of safety'], ['confidence', 'Confidence'], ['verdict', 'Verdict'], ['quality', 'Quality'], ['ticker', 'Ticker'], ['analysis_date', 'Date analysed']]}
+          field={sortField}
+          direction={sortDirection}
+          onSort={handleSort}
+          disabled={!ready}
+        />
+        <div className="md:hidden divide-y divide-gray-200">
+          {sortedStocks.slice(0, visibleCount).map(stock => (
+            <StockRowCard key={stock.ticker} stock={stock} figures={mobileFigures(stock, preset)} />
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -440,7 +501,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
                 return (
                   <tr key={stock.ticker} className="hover:bg-gray-50">
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <Link href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
+                      <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
                         <div className="font-medium text-blue-600 hover:text-blue-700">{stock.ticker}</div>
                         {stock.company_name && (
                           <div className="text-sm text-gray-500 max-w-[160px] truncate">{stock.company_name}</div>
@@ -537,7 +598,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-500">
                       {stock.analysis_date ? (
                         <span className="inline-flex items-center gap-1.5">
-                          {new Date(stock.analysis_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatAnalysisDate(stock.analysis_date)}
                           {stale && (
                             <span
                               className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700"
@@ -556,7 +617,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
           </table>
         </div>
 
-        {visibleCount < sortedStocks.length && (
+        {ready && visibleCount < sortedStocks.length && (
           <button className="block mx-auto py-4 text-sm text-blue-600 hover:underline" onClick={() => setVisibleCount(n => n + 50)}>
             Show more ({visibleCount} of {sortedStocks.length})
           </button>

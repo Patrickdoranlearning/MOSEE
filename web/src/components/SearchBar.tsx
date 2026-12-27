@@ -23,7 +23,8 @@ export function SearchBar() {
   return (
     <button
       onClick={triggerOpen}
-      className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-500 bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 hover:text-gray-700 transition-colors"
+      aria-label="Search stocks"
+      className="flex items-center gap-2 px-3 py-2 lg:py-1.5 text-sm text-gray-500 bg-gray-100 border border-gray-200 rounded-lg hover:bg-gray-200 hover:text-gray-700 transition-colors"
     >
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path

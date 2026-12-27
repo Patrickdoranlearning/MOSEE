@@ -1,17 +1,23 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { PickRow, Verdict } from '@/types/mosee'
+import { PickRow } from '@/types/mosee'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { ListStatus } from '@/components/ListControls'
 import { StockTable } from '@/components/StockTable'
 
 interface PicksFilterProps {
-  stocks: PickRow[]
-  verdicts: Verdict[]
-  industries: string[]
-  countries: string[]
+  /** Shown until the full list arrives. */
+  firstStocks: PickRow[]
+  total: number
 }
 
-export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFilterProps) {
+export function PicksFilter({ firstStocks, total }: PicksFilterProps) {
+  const { list, failed } = useStockList()
+  const stocks: PickRow[] = list?.analysed ?? firstStocks
+  const verdicts = useMemo(() => [...new Set(stocks.map(s => s.verdict))], [stocks])
+  const industries = useMemo(() => [...new Set(stocks.map(s => s.industry).filter(Boolean))].sort() as string[], [stocks])
+  const countries = useMemo(() => [...new Set(stocks.map(s => s.country).filter(Boolean))].sort() as string[], [stocks])
   const [visibleCount, setVisibleCount] = useState(50)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedVerdict, setSelectedVerdict] = useState<string>('')
@@ -35,26 +41,6 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
 
   const hasActiveFilters = selectedVerdict || selectedIndustry || selectedCountry
 
-  // Quick filter helpers
-  const applyQuickFilter = (type: string) => {
-    clearFilters()
-    switch (type) {
-      case 'buy':
-        setSelectedVerdict('')
-        // We'll filter in the memo below for multi-verdict
-        break
-      case 'mos':
-      case 'quality':
-      case 'large':
-        break
-    }
-  }
-
-  // For quick filters that need multi-value logic, apply separately
-  const quickFilteredStocks = useMemo(() => {
-    return filteredStocks
-  }, [filteredStocks])
-
   return (
     <div>
       <div className="mb-6">
@@ -74,7 +60,7 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
         </button>
 
         {showFilters && (
-          <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4">
+          <fieldset disabled={!list} className="min-w-0 bg-white rounded-lg border border-gray-200 p-4 mb-4 disabled:opacity-60">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Verdict Filter */}
               <div>
@@ -104,7 +90,7 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
                   onChange={(e) => setSelectedIndustry(e.target.value)}
                 >
                   <option value="">All Industries</option>
-                  {industries.sort().map(industry => (
+                  {industries.map(industry => (
                     <option key={industry} value={industry}>{industry}</option>
                   ))}
                 </select>
@@ -121,7 +107,7 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
                   onChange={(e) => setSelectedCountry(e.target.value)}
                 >
                   <option value="">All Countries</option>
-                  {countries.sort().map(country => (
+                  {countries.map(country => (
                     <option key={country} value={country}>{country}</option>
                   ))}
                 </select>
@@ -175,21 +161,22 @@ export function PicksFilter({ stocks, verdicts, industries, countries }: PicksFi
                 </button>
               )}
             </div>
-          </div>
+          </fieldset>
         )}
+        <ListStatus total={total} ready={list !== null} failed={failed} onRetry={() => void loadStockList()} />
       </div>
 
       {/* Results Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <StockTable stocks={quickFilteredStocks} limit={visibleCount} />
+        <StockTable stocks={filteredStocks} limit={visibleCount} sortable={list !== null} />
       </div>
 
       {/* Summary */}
-      {stocks.length > 0 && (
+      {list && (
         <div className="mt-4 text-sm text-gray-500 text-center">
-          Showing {Math.min(visibleCount, quickFilteredStocks.length)} of {quickFilteredStocks.length} stocks
+          Showing {Math.min(visibleCount, filteredStocks.length)} of {filteredStocks.length} stocks
           {hasActiveFilters && ` (filtered from ${stocks.length})`}
-          {visibleCount < quickFilteredStocks.length && (
+          {visibleCount < filteredStocks.length && (
             <button className="ml-4 text-blue-600 hover:underline" onClick={() => setVisibleCount(n => n + 50)}>
               Show more
             </button>

@@ -37,11 +37,41 @@ function getPool(): Pool {
   return pool
 }
 
-function query<Row extends QueryResultRow = QueryResultRow>(
+async function query<Row extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],
 ): Promise<QueryResult<Row>> {
-  return getPool().query<Row>(text, params)
+  try {
+    return await getPool().query<Row>(text, params)
+  } catch (error) {
+    // The pooler shares its connections between programs, and a session-wide read-only
+    // setting left by another one stays behind. The refused write changed nothing, so
+    // repeat it in a transaction that states what it needs.
+    if ((error as { code?: string })?.code !== READ_ONLY_TRANSACTION) throw error
+    return writeInTransaction<Row>(text, params)
+  }
+}
+
+const READ_ONLY_TRANSACTION = '25006'
+
+async function writeInTransaction<Row extends QueryResultRow>(
+  text: string,
+  params: unknown[],
+): Promise<QueryResult<Row>> {
+  const client = await getPool().connect()
+  let failure: Error | undefined
+  try {
+    await client.query('BEGIN READ WRITE')
+    const result = await client.query<Row>(text, params)
+    await client.query('COMMIT')
+    return result
+  } catch (error) {
+    failure = error as Error
+    throw error
+  } finally {
+    // Passing the error closes the connection, which also ends the transaction.
+    client.release(failure)
+  }
 }
 
 function tag<Row extends QueryResultRow = QueryResultRow>(

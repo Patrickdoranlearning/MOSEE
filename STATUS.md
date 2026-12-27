@@ -2,6 +2,7 @@
 
 ## RESUME POINT
 
+- **Phone app** *(2026-12-27)*: built and tested on branch `job/mobile-app` (lane `~/mosee-lanes/mobile-app`), **not pushed and not live**. See the handoff below.
 - **Current state** *(2026-12-27)*: `b1816a6` on `main`, pushed. Re-Analyse works on the live site through a second Vercel project, `mosee-analysis`. The first full refresh has been through the universe: 6,210 of 7,049 stocks have a rating from 22 December or later.
 - **What's next**: work out why **no stock is rated BUY, STRONG BUY or ACCUMULATE** in the full refresh (SELL 2,630, WATCHLIST 1,450, INSUFFICIENT DATA 1,235, REDUCE 764, HOLD 131). Decide how much is price, missing data, or gates that are too strict. Any rule change goes through `jimmy methodology`.
 - **Blockers / known state**: 839 stocks have no fresh rating (the 26 December run tried 786 and saved 278; failures not investigated). `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh. The leaked freecurrencyapi key (D1) is not confirmed as rotated. Another session has uncommitted work in the `search-and-picks` lane.
@@ -21,6 +22,14 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — MOSEE as a phone app, and production fixes (branch `job/mobile-app`)
+- **What it is**: an installable web app (PWA). On a phone: browser menu or Share button, then "Add to Home Screen". No app store. Plan and measurements: `plans/completed/MINI-mobile-app.md`.
+- **One stock list**: `getStockList()` in `db.ts` replaced four list queries. Pages render 50 rows; `/api/stocks` sends the rest once, by column, and `use-stock-list.ts` shares it between pages and search. Filters and sorting stay locked until the full list is in, because results from part of it mislead. Figures are never rounded on the way.
+- **Phone layout**: below 1280px the menu is a tab bar (`SiteNav.tsx`); below 768px tables become rows (`StockRowCard.tsx`).
+- **Offline**: `public/sw.js` only shows a "No connection" page. Do not make it store prices, ratings or Wealth Tree pages.
+- **Read-only incident**: at 02:25 UTC the live site could not save. A script on this Mac had read the database through the website's pool (port 6543) with a session-wide read-only setting, which stayed on the shared connection. It was reset at about 02:29. `pg.ts` now repeats a refused write in a read-write transaction. **Scripts must use port 5432, or set read-only per transaction.**
+- **Failure behaviour changed**: with a database configured, a list page that cannot load its data throws (`page-error.ts`). A failed rebuild keeps the last good page, and a failed build keeps the last good deployment.
+- **Open**: `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so "Update now" on Picks cannot work live. Sign-in has no limit on password attempts. Not yet tried on a real phone.
 ### 2026-12-27 — Search by name, "Closest to a buy", fresh list pages (branch `job/search-and-picks`)
 - **From**: Patrick's screen recording of the live site, 27 Dec 01:56.
 - **Search**: the universe file had no names, so every analysis stored the ticker as the company name. `scripts/add_company_names.py` filled a `name` column (6,216 of 7,049; the rest have no Yahoo quote). `web/src/lib/company-names.ts` fills it on read, so stored rows were not touched. One search (`web/src/lib/search.ts`) serves all five boxes and forgives small typos.

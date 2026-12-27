@@ -2,7 +2,11 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import type { TickerEntry, Verdict, QualityGrade } from '@/types/mosee'
+import type { StockRow, TickerEntry, Verdict, QualityGrade } from '@/types/mosee'
+import { toTickerEntries } from '@/lib/stock-list'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { FilterPanel, ListStatus, MobileSort } from '@/components/ListControls'
+import { StockRowCard } from '@/components/StockRowCard'
 import { searchStocksAndIndustries } from '@/lib/search'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -73,10 +77,18 @@ function getMOSEEColor(
 }
 
 interface StockLookupProps {
-  stocks: TickerEntry[]
+  /** Shown until the full list arrives. */
+  firstStocks: StockRow[]
+  total: number
 }
 
-export function StockLookup({ stocks }: StockLookupProps) {
+export function StockLookup({ firstStocks, total }: StockLookupProps) {
+  const { list, failed } = useStockList()
+  const ready = list !== null
+  const stocks: TickerEntry[] = useMemo(
+    () => toTickerEntries(list ?? { analysed: firstStocks, pending: [] }),
+    [list, firstStocks],
+  )
   const [textSearch, setTextSearch] = useState('')
   const [selectedCapSize, setSelectedCapSize] = useState('')
   const [selectedIndustry, setSelectedIndustry] = useState('')
@@ -104,11 +116,6 @@ export function StockLookup({ stocks }: StockLookupProps) {
     setSelectedVerdict('')
     setSelectedGrade('')
     setAnalysisFilter('all')
-    setCurrentPage(1)
-  }
-
-  const setFilterAndReset = (setter: (v: string) => void) => (value: string) => {
-    setter(value)
     setCurrentPage(1)
   }
 
@@ -177,6 +184,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
   const paginatedStocks = sortedStocks.slice(startIndex, startIndex + pageSize)
 
   const handleSort = (field: SortField) => {
+    if (!ready) return // sorting only the first rows would mislead
     if (field === sortField) {
       setSortDirection(d => d === 'asc' ? 'desc' : 'asc')
     } else {
@@ -203,13 +211,14 @@ export function StockLookup({ stocks }: StockLookupProps) {
 
   const hasActiveFilters = analysisFilter !== 'all' || selectedCapSize || selectedIndustry || selectedCountry || selectedVerdict || selectedGrade || textSearch
 
-  const SortHeader = ({ field, children, className = '' }: { field: SortField; children: React.ReactNode; className?: string }) => (
+  const renderSortHeader = (field: SortField, label: string) => (
     <th
-      className={`px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none ${className}`}
+      key={field}
+      className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
       onClick={() => handleSort(field)}
     >
       <div className="flex items-center gap-1">
-        {children}
+        {label}
         <span className="text-gray-400">
           {sortField === field ? (sortDirection === 'asc' ? '↑' : '↓') : '↕'}
         </span>
@@ -221,6 +230,8 @@ export function StockLookup({ stocks }: StockLookupProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Filters */}
       <div className="space-y-3 mb-4">
+        <FilterPanel ready={ready} active={Boolean(hasActiveFilters)}>
+        <div className="space-y-3">
         {/* Analysis status tabs */}
         <div className="flex flex-wrap items-center gap-2">
           {(['all', 'analyzed', 'unanalyzed'] as const).map(filter => (
@@ -233,9 +244,12 @@ export function StockLookup({ stocks }: StockLookupProps) {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              {filter === 'all' ? `All (${stocks.length.toLocaleString()})` :
-               filter === 'analyzed' ? `Analyzed (${stocks.filter(s => s.analyzed).length})` :
-               `Not Analyzed (${stocks.filter(s => !s.analyzed).length.toLocaleString()})`}
+              {{ all: 'All', analyzed: 'Analyzed', unanalyzed: 'Not Analyzed' }[filter]}
+              {list && ` (${{
+                all: stocks.length,
+                analyzed: list.analysed.length,
+                unanalyzed: list.pending.length,
+              }[filter].toLocaleString('en-US')})`}
             </button>
           ))}
         </div>
@@ -288,38 +302,63 @@ export function StockLookup({ stocks }: StockLookupProps) {
               value={textSearch}
               onChange={e => { setTextSearch(e.target.value); setCurrentPage(1) }}
               placeholder="Search ticker, name, industry..."
-              className="pl-8 pr-3 py-1.5 w-56 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400"
+              className="pl-8 pr-3 py-1.5 w-full md:w-56 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400"
             />
           </div>
         </div>
 
+        </div>
+        </FilterPanel>
+
+        <ListStatus total={total} ready={ready} failed={failed} onRetry={() => void loadStockList()} />
+
         {/* Result count */}
-        <div className="text-sm text-gray-500">
+        {ready && <div className="text-sm text-gray-500">
           Showing <span className="font-medium text-gray-700">{filteredStocks.length.toLocaleString()}</span> of {stocks.length.toLocaleString()} tickers
           {hasActiveFilters && (
             <button onClick={resetFilters} className="ml-2 text-blue-600 hover:text-blue-700 text-sm">
               Clear filters
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
+        <MobileSort
+          options={[['analyzed', 'Best verdict first'], ['quality', 'Quality'], ['mos', 'Margin of safety'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker'], ['country', 'Country']]}
+          field={sortField}
+          direction={sortDirection}
+          onSort={handleSort}
+          disabled={!ready}
+        />
+        <div className="md:hidden divide-y divide-gray-200">
+          {paginatedStocks.map(stock => (
+            <StockRowCard
+              key={stock.ticker}
+              stock={stock}
+              figures={stock.analyzed ? [
+                { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: stock.has_margin_of_safety ? 'font-medium text-green-600' : 'text-orange-500' },
+                { label: 'MOSEE', value: formatMOSEE(conservativeMOSEE(stock)), className: getMOSEEColor(conservativeMOSEE(stock), stock.verdict, stock.quality_grade) },
+                { label: 'Country', value: stock.country || 'N/A' },
+              ] : []}
+            />
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <SortHeader field="ticker">Ticker</SortHeader>
-                <SortHeader field="analyzed">Status</SortHeader>
-                <SortHeader field="verdict">Verdict</SortHeader>
-                <SortHeader field="quality">Quality</SortHeader>
-                <SortHeader field="price">Price</SortHeader>
-                <SortHeader field="mosee">MOSEE</SortHeader>
-                <SortHeader field="mos">MoS</SortHeader>
-                <SortHeader field="industry">Industry</SortHeader>
-                <SortHeader field="country">Country</SortHeader>
-                <SortHeader field="cap_size">Cap Size</SortHeader>
+                {renderSortHeader('ticker', 'Ticker')}
+                {renderSortHeader('analyzed', 'Status')}
+                {renderSortHeader('verdict', 'Verdict')}
+                {renderSortHeader('quality', 'Quality')}
+                {renderSortHeader('price', 'Price')}
+                {renderSortHeader('mosee', 'MOSEE')}
+                {renderSortHeader('mos', 'MoS')}
+                {renderSortHeader('industry', 'Industry')}
+                {renderSortHeader('country', 'Country')}
+                {renderSortHeader('cap_size', 'Cap Size')}
                 <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
               </tr>
             </thead>
@@ -336,9 +375,6 @@ export function StockLookup({ stocks }: StockLookupProps) {
                       (stock.quality_grade && LOW_QUALITY.has(stock.quality_grade))
                         ? ' Dimmed because verdict/quality is bearish.'
                         : '')
-                const href = stock.analyzed
-                  ? `/stock/${encodeURIComponent(stock.ticker)}`
-                  : `/api/preview/${encodeURIComponent(stock.ticker)}`
 
                 return (
                   <tr key={stock.ticker} className={`hover:bg-gray-50 ${stock.analyzed ? '' : 'bg-gray-50/30'}`}>
@@ -395,6 +431,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm">
                       {stock.analyzed ? (
                         <Link
+                          prefetch={false}
                           href={`/stock/${encodeURIComponent(stock.ticker)}`}
                           className="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-md transition-colors"
                         >
@@ -402,6 +439,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
                         </Link>
                       ) : (
                         <Link
+                          prefetch={false}
                           href={`/stock/${encodeURIComponent(stock.ticker)}`}
                           className="inline-flex items-center px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-medium rounded-md transition-colors"
                         >
@@ -418,7 +456,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
       </div>
 
       {/* Pagination */}
-      {filteredStocks.length > 0 && (
+      {ready && filteredStocks.length > 0 && (
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-sm text-gray-600">
             <span>Show</span>
@@ -438,7 +476,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <button
                 onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
                 disabled={safePage === 1}

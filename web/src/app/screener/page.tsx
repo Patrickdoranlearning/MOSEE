@@ -1,6 +1,8 @@
-import { getScreenerRows, getAnalysisStats } from '@/lib/db'
+import { getAnalysisStats, getStockList } from '@/lib/db'
+import { pageError } from '@/lib/page-error'
+import { FIRST_ROWS } from '@/lib/stock-list'
 import { ScreenerClient } from './ScreenerClient'
-import type { ScreenerRow } from '@/types/mosee'
+import { compareValuation, type StockRow } from '@/types/mosee'
 
 // A visit after this many seconds rebuilds the page. The daily refresh workflow opens the
 // list pages when it finishes, so the first visitor does not get the previous day's page.
@@ -12,19 +14,20 @@ export const metadata = {
 }
 
 export default async function ScreenerPage() {
-  let rows: ScreenerRow[] = []
+  let rows: StockRow[] = []
   let stats: Awaited<ReturnType<typeof getAnalysisStats>> = null
   let error: string | null = null
 
   try {
     const [screenerRows, analysisStats] = await Promise.all([
-      getScreenerRows(),
+      getStockList(),
       getAnalysisStats(),
     ])
-    rows = screenerRows
+    // The order the screener opens with.
+    rows = screenerRows.sort((a, b) => compareValuation(a.implied_annual_return, b.implied_annual_return, 'desc'))
     stats = analysisStats
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to load screener data'
+    error = pageError(e)
   }
 
   return (
@@ -60,7 +63,7 @@ export default async function ScreenerPage() {
       )}
 
       {/* Screener filters + table */}
-      {!error && <ScreenerClient stocks={rows} />}
+      {!error && <ScreenerClient firstStocks={rows.slice(0, FIRST_ROWS)} total={rows.length} />}
     </div>
   )
 }

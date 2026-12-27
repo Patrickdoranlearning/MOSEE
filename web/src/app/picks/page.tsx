@@ -1,4 +1,6 @@
-import { getPickRows } from '@/lib/db'
+import { getAnalysisStats, getStockList } from '@/lib/db'
+import { pageError } from '@/lib/page-error'
+import { FIRST_ROWS } from '@/lib/stock-list'
 import { PicksFilter } from './PicksFilter'
 import { DeepDiveButton } from './DeepDiveButton'
 
@@ -7,20 +9,17 @@ import { DeepDiveButton } from './DeepDiveButton'
 export const revalidate = 300
 
 export default async function PicksPage() {
-  let picks: Awaited<ReturnType<typeof getPickRows>>['picks'] = []
-  let analysisDate: string | undefined
+  let picks: Awaited<ReturnType<typeof getStockList>> = []
+  let analysisDate: string | null = null
   let error: string | null = null
 
   try {
-    ;({ picks, analysisDate } = await getPickRows())
+    const [stocks, stats] = await Promise.all([getStockList(), getAnalysisStats()])
+    picks = stocks
+    analysisDate = stats?.analysisDate ?? null
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to load analysis data'
+    error = pageError(e)
   }
-
-  // Extract unique values for filters
-  const verdicts = [...new Set(picks.map(p => p.verdict))]
-  const industries = [...new Set(picks.map(p => p.industry).filter(Boolean))] as string[]
-  const countries = [...new Set(picks.map(p => p.country).filter(Boolean))] as string[]
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -29,7 +28,7 @@ export default async function PicksPage() {
         <h1 className="text-3xl font-bold text-gray-900">Weekly Stock Picks</h1>
         <p className="text-gray-500 mt-1">
           {analysisDate
-            ? `Analysis from ${new Date(analysisDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`
+            ? `Updated ${new Date(analysisDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`
             : 'No analysis data available'
           }
         </p>
@@ -47,12 +46,7 @@ export default async function PicksPage() {
       )}
 
       {/* Filters + Table (client component handles both) */}
-      <PicksFilter
-        stocks={picks}
-        verdicts={verdicts}
-        industries={industries}
-        countries={countries}
-      />
+      <PicksFilter firstStocks={picks.slice(0, FIRST_ROWS)} total={picks.length} />
     </div>
   )
 }

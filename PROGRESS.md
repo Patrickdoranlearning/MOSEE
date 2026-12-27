@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — MOSEE as a phone app, and production fixes (branch `job/mobile-app`, not live yet)
+
+- Installs on iPhone and Android from the browser: icons, tab bar, phone stock lists, back button, "No connection" page
+- One shared stock list instead of all 6,229 stocks inside every page. Screener page 5.9 MB to about 0.2 MB. First visit on a simulated iPhone 2.4-3.1 MB to 0.3-0.8 MB
+- Every figure compared with the old lists on the live database: 0 differences, same order
+- Saves survive a shared connection left read-only (this stopped live saves on 27 December)
+- Failed rebuilds keep the last good page; raw error text is no longer public; security headers; `npm audit` at 0; `checks.yml` runs tests on each push
+- Astra check: 13 findings, 10 fixed, 1 was deliberate (Stocks opens with the best verdict first), 1 older and harmless, 1 already fixed. Plan: `plans/completed/MINI-mobile-app.md`
+
 ## 2026-12-27 — Re-Analyse on the live site
 
 - `596f4e1` feat(web): the live button calls a second Vercel project, `mosee-analysis`, which runs the same engine and saves to Supabase. 9-18 s a stock. Live since 2026-12-22

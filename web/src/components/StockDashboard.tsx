@@ -3,6 +3,8 @@
 import { useState, useMemo } from 'react'
 import { DashboardRow, Verdict, QualityGrade } from '@/types/mosee'
 import { searchStocksAndIndustries } from '@/lib/search'
+import { loadStockList, useStockList } from '@/lib/use-stock-list'
+import { ListStatus } from './ListControls'
 import { StockTable } from './StockTable'
 import { StockCard } from './StockCard'
 import { DashboardFilters } from './DashboardFilters'
@@ -10,10 +12,14 @@ import { DashboardFilters } from './DashboardFilters'
 const PAGE_SIZE_OPTIONS = [25, 50, 100]
 
 interface StockDashboardProps {
-  stocks: DashboardRow[]
+  /** Shown until the full list arrives. */
+  firstStocks: DashboardRow[]
+  total: number
 }
 
-export function StockDashboard({ stocks }: StockDashboardProps) {
+export function StockDashboard({ firstStocks, total }: StockDashboardProps) {
+  const { list, failed } = useStockList()
+  const stocks: DashboardRow[] = list?.analysed ?? firstStocks
   const [quickFilter, setQuickFilter] = useState('all')
   const [selectedVerdict, setSelectedVerdict] = useState('')
   const [selectedIndustry, setSelectedIndustry] = useState('')
@@ -112,6 +118,7 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
       <h2 className="text-xl font-bold text-gray-900 mb-4">All Stocks</h2>
 
       <DashboardFilters
+        ready={list !== null}
         quickFilter={quickFilter}
         onQuickFilterChange={handleQuickFilterChange}
         selectedVerdict={selectedVerdict}
@@ -134,6 +141,8 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
         totalCount={stocks.length}
       />
 
+      <div className="mt-3"><ListStatus total={total} ready={list !== null} failed={failed} onRetry={() => void loadStockList()} /></div>
+
       {/* Content */}
       <div className="mt-4">
         {filteredStocks.length === 0 ? (
@@ -148,7 +157,7 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
           </div>
         ) : viewMode === 'table' ? (
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <StockTable stocks={paginatedStocks} compact />
+            <StockTable stocks={paginatedStocks} compact sortable={list !== null} />
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
@@ -160,7 +169,7 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
       </div>
 
       {/* Pagination Controls */}
-      {filteredStocks.length > 0 && (
+      {list && filteredStocks.length > 0 && (
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           {/* Page size selector */}
           <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -182,7 +191,7 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
 
           {/* Page navigation */}
           {totalPages > 1 && (
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <button
                 onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
                 disabled={safePage === 1}

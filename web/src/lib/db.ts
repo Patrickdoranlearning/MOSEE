@@ -6,9 +6,9 @@
  */
 
 import { sql } from '@/lib/pg'
-import { withCompanyName } from '@/lib/company-names'
+import { withCompanyDetails } from '@/lib/company-names'
 import { hideOldRating, OLD_RULES } from '@/types/mosee'
-import type { StockAnalysis, StockSummary, DashboardRow, PickRow, TopPick, NearPick, StockRawData, RawFinancialStatement, ScreenerRow, Verdict, QCAssessment } from '@/types/mosee'
+import type { StockAnalysis, StockRow, TopPick, NearPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
 
 // True for a rating made under the old rules: its run has no methodology stamp, or a
 // "bagger" one. Any later stamp counts as current. For use inside SELECTs that read
@@ -32,7 +32,7 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
     'confidence_score', 'implied_annual_return'
   ]
 
-  const result = withCompanyName(hideOldRating(row))
+  const result = withCompanyDetails(hideOldRating(row))
 
   for (const field of numericFields) {
     if (result[field] !== null && result[field] !== undefined) {
@@ -45,15 +45,21 @@ function convertNumericFields(row: Record<string, unknown>): StockAnalysis {
   return result as unknown as StockAnalysis
 }
 
+// List fields that are not plain columns.
+const EXPRESSIONS: Record<string, string> = {
+  analysis_date: 'analysis_date::text AS analysis_date',
+  return_screen: "all_metrics->'return_screen' AS return_screen",
+}
+
 // Only interpolate column names from the fixed lists below. Older databases
 // may lack a display field. Retry undefined-column errors with nulls for those
 // fields, keeping ticker, analysis_date and verdict mandatory for ranking.
 async function queryListings(columns: string[], order: string, params: number[] = []) {
   const select = (fields: string[]) => sql.query(`
     SELECT ticker, verdict, ${columns.join(', ')} FROM (
-      SELECT DISTINCT ON (ticker) ticker, ${RATING}, ${fields.join(', ')}
+      SELECT DISTINCT ON (ticker) ticker, ${RATING}, ${fields.map(name => EXPRESSIONS[name] ?? name).join(', ')}
       FROM mosee_stock_analyses
-      ORDER BY ticker, analysis_date DESC
+      ORDER BY ticker, mosee_stock_analyses.analysis_date DESC
     ) latest
     ${order}
   `, params)
@@ -67,7 +73,7 @@ async function queryListings(columns: string[], order: string, params: number[] 
       WHERE attrelid = 'mosee_stock_analyses'::regclass AND NOT attisdropped
     `
     const available = new Set(rows.map(row => row.attname))
-    return select(columns.map(name => available.has(name) ? name : `NULL AS ${name}`))
+    return select(columns.map(name => available.has(name) || name in EXPRESSIONS ? name : `NULL AS ${name}`))
   }
 }
 
@@ -94,21 +100,23 @@ const listingOrder = `
     quality_score DESC NULLS LAST
 `
 
-export async function getStockListings(): Promise<DashboardRow[]> {
-  const { rows } = await queryListings([...cardColumns, 'country', 'cap_size'], listingOrder)
-  return rows.map(row => convertNumericFields(row))
-}
+const screenerColumns = [
+  'analysis_date', 'valuation_conservative', 'valuation_base', 'valuation_confidence',
+  'confidence_score', 'confidence_level', 'implied_annual_return', 'return_screen',
+  'qc_mechanical', 'qc_low', 'qc_total', 'qc_status', 'qc_band', 'qc_drawdown', 'qc_statement_years',
+]
 
-export async function getPickRows() {
-  const columns = [...cardColumns, 'country', 'cap_size', 'analysis_date']
-  const { rows } = await queryListings(columns, listingOrder)
-  const picks: PickRow[] = rows.map(row => {
-    const stock = { ...row }
-    delete stock.analysis_date
-    delete stock.quality_score
-    return convertNumericFields(stock)
+/** Every analysed stock, latest rating, best verdict first. The one list behind all list pages. */
+export async function getStockList(): Promise<StockRow[]> {
+  const { rows } = await queryListings([...cardColumns, 'country', 'cap_size', ...screenerColumns], listingOrder)
+  return rows.map(row => {
+    const stock = convertNumericFields(row) as unknown as Record<string, unknown>
+    for (const field of ['qc_mechanical', 'qc_low', 'qc_total', 'qc_drawdown', 'qc_statement_years']) {
+      const value = stock[field] == null ? null : Number(stock[field])
+      stock[field] = Number.isNaN(value) ? null : value
+    }
+    return stock as unknown as StockRow
   })
-  return { picks, analysisDate: rows[0]?.analysis_date as string | undefined }
 }
 
 export async function getTopPicks(limit: number = 10): Promise<TopPick[]> {
@@ -468,100 +476,6 @@ export async function markRunFailed(runId: string, message: string): Promise<voi
   `
 }
 
-/**
- * Get lightweight stock summaries for search and dashboard.
- * Excludes heavy JSON fields (all_metrics, perspectives, concerns, action_items).
- */
-export async function getStockSummaries(): Promise<StockSummary[]> {
-  // implied_annual_return is added by a Python migration that runs on the next
-  // analysis. In a DB that hasn't migrated yet the column is missing, so we try
-  // the full SELECT first and fall back to the legacy column list on error.
-  let rows: Record<string, unknown>[]
-  try {
-    const res = await sql.query(`
-      SELECT * FROM (
-        SELECT DISTINCT ON (ticker)
-          id, ticker, company_name, industry, country, cap_size,
-          current_price, market_cap, ${RATING}, quality_grade, quality_score,
-          margin_of_safety, has_margin_of_safety, buy_below_price,
-          valuation_conservative, valuation_base, valuation_optimistic,
-          pad_mosee, dcf_mosee, book_mosee,
-          confidence_level, confidence_score, implied_annual_return, strengths
-        FROM mosee_stock_analyses
-        ORDER BY ticker, analysis_date DESC
-      ) latest
-      ORDER BY
-        CASE verdict
-          WHEN 'STRONG BUY' THEN 1
-          WHEN 'BUY' THEN 2
-          WHEN 'ACCUMULATE' THEN 3
-          WHEN 'WATCHLIST' THEN 4
-          WHEN 'HOLD' THEN 5
-          WHEN 'REDUCE' THEN 6
-          WHEN 'SELL' THEN 7
-          WHEN 'AVOID' THEN 8
-          ELSE 9
-        END,
-        quality_score DESC NULLS LAST
-    `)
-    rows = res.rows as Record<string, unknown>[]
-  } catch {
-    const res = await sql.query(`
-      SELECT * FROM (
-        SELECT DISTINCT ON (ticker)
-          id, ticker, company_name, industry, country, cap_size,
-          current_price, market_cap, ${RATING}, quality_grade, quality_score,
-          margin_of_safety, has_margin_of_safety, buy_below_price,
-          valuation_conservative, valuation_base, valuation_optimistic,
-          pad_mosee, dcf_mosee, book_mosee,
-          confidence_level, confidence_score, strengths
-        FROM mosee_stock_analyses
-        ORDER BY ticker, analysis_date DESC
-      ) latest
-      ORDER BY
-        CASE verdict
-          WHEN 'STRONG BUY' THEN 1
-          WHEN 'BUY' THEN 2
-          WHEN 'ACCUMULATE' THEN 3
-          WHEN 'WATCHLIST' THEN 4
-          WHEN 'HOLD' THEN 5
-          WHEN 'REDUCE' THEN 6
-          WHEN 'SELL' THEN 7
-          WHEN 'AVOID' THEN 8
-          ELSE 9
-        END,
-        quality_score DESC NULLS LAST
-    `)
-    rows = res.rows as Record<string, unknown>[]
-  }
-
-  const summaryNumericFields = [
-    'current_price', 'market_cap', 'quality_score', 'margin_of_safety',
-    'buy_below_price', 'valuation_conservative', 'valuation_base', 'valuation_optimistic',
-    'pad_mosee', 'dcf_mosee', 'book_mosee', 'confidence_score', 'implied_annual_return'
-  ]
-
-  const qcFields = [
-    'qc_mechanical', 'qc_low', 'qc_total', 'qc_status', 'qc_band',
-    'qc_drawdown', 'qc_normalized_ebit', 'qc_net_debt_ebitda', 'qc_statement_years',
-  ]
-
-  return rows.map(row => {
-    const result = withCompanyName(hideOldRating(row))
-    if (!('implied_annual_return' in result)) result.implied_annual_return = null
-    // The fallback query above (pre-migration DB) selects none of the QC columns.
-    // Fill them explicitly so a row reads "not assessed" rather than undefined.
-    for (const f of qcFields) if (!(f in result)) result[f] = null
-    for (const field of summaryNumericFields) {
-      if (result[field] !== null && result[field] !== undefined) {
-        const converted = Number(result[field])
-        result[field] = isNaN(converted) ? null : converted
-      }
-    }
-    return result as unknown as StockSummary
-  })
-}
-
 // ─── Verdict outcomes (prospective validation ledger) ──────────────────────
 // Read-only consumer. The table + all writes are Python-only (enrollment in the
 // analysis runner, marking in scripts/mark_verdict_outcomes.py); the web never
@@ -645,7 +559,7 @@ function convertOutcomeNumericFields(row: Record<string, unknown>): VerdictOutco
 
 // The table is created by the Python migration; a web deploy that lands first
 // (or a fresh DB) simply has no table yet. Treat 42P01 (undefined_table) as
-// "no data yet" rather than an error — mirrors getStockSummaries' fallback.
+// "no data yet" rather than an error.
 function isUndefinedTable(e: unknown): boolean {
   return (e as { code?: string })?.code === '42P01'
 }
@@ -704,65 +618,6 @@ export async function getOutcomeCohortSummary(): Promise<OutcomeCohortSummary[]>
     if (isUndefinedTable(e)) return []
     throw e
   }
-}
-
-/**
- * Get latest-per-ticker rows for the Screener page.
- *
- * implied_annual_return is added by a Python migration that runs on the next
- * analysis. In a DB that hasn't migrated yet the column is missing, so we try
- * the SELECT that includes it first and fall back to the same SELECT without
- * it on error — those rows then carry implied_annual_return: null.
- */
-export async function getScreenerRows(): Promise<ScreenerRow[]> {
-  let rows: Record<string, unknown>[]
-  try {
-    const res = await sql.query(`
-      SELECT DISTINCT ON (ticker)
-        ticker, company_name, industry, country, cap_size, analysis_date,
-        current_price, market_cap, ${RATING}, quality_grade, quality_score,
-        margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
-        all_metrics->'return_screen' AS return_screen,
-        valuation_confidence, confidence_score, confidence_level, implied_annual_return,
-        qc_mechanical, qc_low, qc_total, qc_status, qc_band,
-        qc_drawdown, qc_normalized_ebit, qc_net_debt_ebitda, qc_statement_years
-      FROM mosee_stock_analyses
-      ORDER BY ticker, analysis_date DESC
-    `)
-    rows = res.rows as Record<string, unknown>[]
-  } catch {
-    const res = await sql.query(`
-      SELECT DISTINCT ON (ticker)
-        ticker, company_name, industry, country, cap_size, analysis_date,
-        current_price, market_cap, ${RATING}, quality_grade, quality_score,
-        margin_of_safety, valuation_conservative, valuation_base, valuation_optimistic,
-        all_metrics->'return_screen' AS return_screen,
-        valuation_confidence, confidence_score, confidence_level
-      FROM mosee_stock_analyses
-      ORDER BY ticker, analysis_date DESC
-    `)
-    rows = res.rows as Record<string, unknown>[]
-  }
-
-  const screenerNumericFields = [
-    'current_price', 'market_cap', 'quality_score', 'margin_of_safety',
-    'valuation_conservative', 'valuation_base', 'valuation_optimistic',
-    'confidence_score', 'implied_annual_return',
-    'qc_mechanical', 'qc_low', 'qc_total', 'qc_drawdown',
-    'qc_normalized_ebit', 'qc_net_debt_ebitda', 'qc_statement_years'
-  ]
-
-  return rows.map(row => {
-    const result = withCompanyName(hideOldRating(row))
-    if (!('implied_annual_return' in result)) result.implied_annual_return = null
-    for (const field of screenerNumericFields) {
-      if (result[field] !== null && result[field] !== undefined) {
-        const converted = Number(result[field])
-        result[field] = isNaN(converted) ? null : converted
-      }
-    }
-    return result as unknown as ScreenerRow
-  })
 }
 
 /**

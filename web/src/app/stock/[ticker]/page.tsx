@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
 import { formatCurrency, formatValuation, formatMoS, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
+import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
@@ -33,18 +34,19 @@ export default async function StockDetailPage({ params }: PageProps) {
   const ticker = decodeURIComponent(rawTicker)
 
   let stock: Awaited<ReturnType<typeof getStockAnalysis>> = null
-  let dbError: string | null = null
+  let dbFailed = false
   try {
     stock = await getStockAnalysis(ticker)
   } catch (e) {
-    dbError = e instanceof Error ? e.message : 'Database error'
+    console.error(`Stock page ${ticker} failed:`, e)
+    dbFailed = true
   }
 
-  if (dbError) {
+  if (dbFailed) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
         <h1 className="text-2xl font-bold text-gray-900 mb-4">Unable to load stock data</h1>
-        <p className="text-red-600 mb-4">{dbError}</p>
+        <p className="text-gray-600 mb-4">Please try again in a few minutes.</p>
         <Link href="/picks" className="text-blue-600 hover:text-blue-700">&larr; Back to picks</Link>
       </div>
     )
@@ -91,11 +93,11 @@ export default async function StockDetailPage({ params }: PageProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Breadcrumb */}
       <nav className="mb-4">
-        <Link href="/picks" className="text-blue-600 hover:text-blue-700">← Back to All Picks</Link>
+        <BackLink href="/picks" className="inline-block py-1 text-blue-600 hover:text-blue-700" />
       </nav>
 
       {/* Header */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6 mb-6">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div>
             <div className="flex items-center gap-4 mb-2">
@@ -103,7 +105,7 @@ export default async function StockDetailPage({ params }: PageProps) {
               <QualityBadge grade={stock.quality_grade} score={stock.quality_score} showScore />
             </div>
             <p className="text-lg text-gray-600">{stock.company_name || stock.ticker}</p>
-            <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-sm text-gray-500">
               <span>{stock.industry || 'N/A'}</span>
               <span>•</span>
               <span>{stock.country || 'N/A'}</span>
@@ -111,16 +113,16 @@ export default async function StockDetailPage({ params }: PageProps) {
               <span>{stock.cap_size || 'N/A'} cap</span>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-col items-start md:items-end gap-2">
             <VerdictBadge verdict={stock.verdict} size="lg" />
             {recommendationText && (
-              <p className="text-sm text-gray-600 text-right max-w-xs">{recommendationText}</p>
+              <p className="text-sm text-gray-600 md:text-right md:max-w-xs">{recommendationText}</p>
             )}
-            <div className="text-right mt-2">
+            <div className="md:text-right mt-2">
               <div className="text-3xl font-bold text-gray-900">{formatCurrency(stock.current_price)}</div>
               <div className="text-sm text-gray-500">Current Price</div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Live analysis spawns Python, which Vercel can't run (the API
                   returns 503 there) — so only offer the button where it works. */}
               {canAnalyse() && <ReAnalyseButton ticker={stock.ticker} />}
