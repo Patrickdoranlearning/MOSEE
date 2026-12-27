@@ -91,11 +91,13 @@ export function DeepDiveButton() {
     }
   }, [])
 
+  // Not `active` itself: every answer brings a new one, which would ask again at once.
+  const updating = active !== null
   useEffect(() => {
     fetchStatus()
-    const interval = setInterval(fetchStatus, active ? POLL_MS_ACTIVE : POLL_MS_IDLE)
+    const interval = setInterval(fetchStatus, updating ? POLL_MS_ACTIVE : POLL_MS_IDLE)
     return () => clearInterval(interval)
-  }, [fetchStatus, active])
+  }, [fetchStatus, updating])
 
   const onClick = async () => {
     setSubmitting(true)

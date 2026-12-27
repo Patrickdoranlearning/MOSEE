@@ -6,6 +6,10 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Picks no longer asks for progress non-stop (live)
+
+- **What**: during a market update, every open Picks page asked for the progress again the moment each answer came back. Measured on a throwaway copy: 3,091 requests in 16 seconds. It now asks every 5 seconds, as intended. Found by Astra. `DeepDiveButton.tsx`.
+
 ## 2026-12-27 — Missing market values (live)
 
 - **What**: 889 of 6,229 latest ratings had no market value, 732 of them from the 23 December refresh. Yahoo had listed the newest day without its price, and the market value was shares times that blank. All 889 had a share count and an older price. It now uses the last real close.
@@ -18,7 +22,7 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 - **Why**: anyone with the shared invite code could open an account and use up the month's FAF reports and chats.
 - **Approval**: a new account can read MOSEE and keep its own picks and money. FAF reports, FAF chat, AI report analysis and Re-Analyse need Patrick's approval, given or taken away on the owner's page `/people`. It is read from the database on each request, so a removal works at once, and a check that fails refuses.
-- **Added after**: writing an assessment and "Update now" on Picks need approval too. Astra looked at this and at the earlier fixes: 5 faults, 4 fixed (it has not seen those). Left, and older than this work: during a market update, Picks asks for its progress again straight after every answer instead of every 5 seconds (`DeepDiveButton.tsx`, the effect depends on `active`).
+- **Added after**: writing an assessment and "Update now" on Picks need approval too. Astra looked at this and at the earlier fixes: 5 faults, 4 fixed (it has not seen those).
 - **Assessments**: the written answers, and the email of whoever wrote them, went to every visitor. They now load for signed-in people only and the email is never sent. None had been saved, so nothing had been seen.
 - **Checked**: 156 web and 1,081 Python tests, build, over 50 requests by five kinds of visitor against a throwaway database, and the screens in Chrome at phone and computer width.
 - **Astra**: no way round the check and no missed AI route. 8 points, 5 fixed (it has not seen those fixes). Left: the public score's note still gives the verdict and conviction of an assessment, reading an unfinished FAF report moves it on within its own spending limit, and `access.test.mjs` reads the code instead of running it.
