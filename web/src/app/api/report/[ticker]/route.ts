@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { getStockAnalysis } from '@/lib/db'
+import { parseTicker } from '@/lib/ticker'
 import { formatCurrency, formatValuation, formatMoS, insurerCaveat } from '@/types/mosee'
 
 interface RouteContext {
@@ -498,7 +499,10 @@ export async function GET(
   context: RouteContext
 ): Promise<NextResponse> {
   const { ticker } = await context.params
-  const sanitizedTicker = ticker.toUpperCase().replace(/[^A-Z0-9.-]/g, '')
+  const sanitizedTicker = parseTicker(ticker)
+  if (!sanitizedTicker) {
+    return NextResponse.json({ error: 'Invalid ticker symbol' }, { status: 400 })
+  }
 
   try {
     // Fetch stock data from database

@@ -29,7 +29,8 @@ class handler(BaseHTTPRequestHandler):
             ticker = json.loads(self.rfile.read(min(size, 1000)))["ticker"].upper().strip()
         except (ValueError, KeyError, TypeError, AttributeError):
             ticker = ""
-        if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", ticker):
+        from MOSEE.constants import TICKER_PATTERN
+        if not re.fullmatch(TICKER_PATTERN, ticker):
             return self._reply(400, {"status": "error", "error": "Invalid ticker symbol"})
         try:
             from scripts.run_on_demand import run_on_demand

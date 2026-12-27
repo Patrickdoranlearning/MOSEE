@@ -27,7 +27,7 @@ from datetime import datetime
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from MOSEE.constants import METHODOLOGY_VERSION, price_history_start_date
+from MOSEE.constants import METHODOLOGY_VERSION, TICKER_PATTERN, price_history_start_date
 
 # Load environment variables from .env file if present
 try:
@@ -199,7 +199,7 @@ def main():
     ticker = sys.argv[1].upper().strip()
 
     # Validate ticker format
-    if not re.match(r'^[A-Z0-9.\-]{1,10}$', ticker):
+    if not re.fullmatch(TICKER_PATTERN, ticker):
         print(json.dumps({"status": "error", "ticker": ticker, "error": "Invalid ticker format"}))
         sys.exit(1)
 

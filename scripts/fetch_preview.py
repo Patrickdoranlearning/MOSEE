@@ -17,6 +17,7 @@ import re
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from MOSEE.constants import TICKER_PATTERN
 from MOSEE.data_retrieval.rate_limiter import get_ticker_info
 from MOSEE.data_retrieval.market_data import MINOR_TO_MAJOR
 
@@ -191,7 +192,7 @@ def main():
 
     ticker = sys.argv[1].upper().strip()
 
-    if not re.match(r"^[A-Z0-9.\-]{1,10}$", ticker):
+    if not re.fullmatch(TICKER_PATTERN, ticker):
         print(json.dumps({"status": "error", "ticker": ticker, "error": "Invalid ticker format"}))
         sys.exit(1)
 

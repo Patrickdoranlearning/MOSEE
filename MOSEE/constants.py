@@ -9,6 +9,9 @@ divergence waiting to happen — see PRICE_LOOKBACK_YEARS below.
 from datetime import date, timedelta
 from typing import Optional
 
+# The whole string must match. Keep in step with web/src/lib/ticker.ts.
+TICKER_PATTERN = r'[A-Z0-9][A-Z0-9.&-]{0,14}'
+
 # Annual base rate for projected cash flows and range scenarios.
 DISCOUNT_RATE = 0.10
 

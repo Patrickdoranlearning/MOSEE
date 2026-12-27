@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { pythonUnavailable, runPythonScript } from '@/lib/python'
 import { sql } from '@/lib/pg'
+import { parseTicker } from '@/lib/ticker'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -67,9 +68,9 @@ export async function POST(
   if (unavailable) return unavailable
 
   const { ticker } = await context.params
-  const sanitized = ticker.toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
+  const sanitized = parseTicker(ticker)
 
-  if (!sanitized || sanitized.length > 10) {
+  if (!sanitized) {
     return NextResponse.json(
       { status: 'error', error: 'Invalid ticker symbol' },
       { status: 400 }
@@ -129,9 +130,9 @@ export async function GET(
   context: RouteContext
 ): Promise<NextResponse> {
   const { ticker } = await context.params
-  const sanitized = ticker.toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
+  const sanitized = parseTicker(ticker)
 
-  if (!sanitized || sanitized.length > 10) {
+  if (!sanitized) {
     return NextResponse.json(
       { status: 'error', error: 'Invalid ticker symbol' },
       { status: 400 }
