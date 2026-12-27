@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Upload a CSV from any broker
+
+- **What**: My Money reads a broker's CSV, holdings or trades, by its column headings. The person sees every stock before it is saved, and can replace or add to what is there.
+- **Finding the stock**: by ISIN, else by ticker and currency, else by name. The unsure ones start unticked, and so do splits, prices far off and more sold than bought.
+- **Saving**: all or none, once only when sent twice, refused if a stock changed meanwhile. No database change.
+- **Reviews**: Astra, four rounds, 24 points. It has not seen the last two small fixes.
+- **Checked**: 141 web tests, build, route and browser tests on a throwaway database. Samples follow published layouts of Trading 212, DEGIRO, Interactive Brokers and Revolut, not real files. `d1200a3`.
+
 ## 2026-12-27 — Is the business weaker than it was? (live)
 
 - **What**: a card on every stock page comparing the last two years of accounts with the company's own earlier years. Three signs: sales, profitability (operating margin, return on capital and gross margin, counted once because one cause moves all three) and debt. Both recent years must be worse, and two signs make "Weaker than its own past". What cannot be tested is "not known", never a pass.

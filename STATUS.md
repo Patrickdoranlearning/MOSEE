@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — CSV upload on My Money (branch `job/csv-upload`, `d1200a3`)
+- **From**: Patrick: "we should be able to upload csv's", then "yes, put it live".
+- **Where**: reading the file, `web/src/lib/broker-file.ts` (browser); finding the stock, `find-listing.ts`; replace or add, `mergePosition` in `holdings.ts`; saving, `importShares` in `wealth-tree-db.ts`; screens, `ImportShares.tsx` and `ImportReview.tsx`.
+- **Keep**: today's price is never the price paid. Anything doubtful starts unticked with the reason. Saving is all or none.
+- **Known**: no real broker file has been tried yet. Trades must go back to the first purchase. Excel files are refused with an explanation.
+- **Next**: Patrick's own file. If a heading is not recognised, add it to `HEADINGS` with a test.
+
 ### 2026-12-27 — Is the business weaker than it was? (branch `job/getting-worse`, live)
 - **From**: Patrick: "once it's live, build the check for businesses getting worse". Builds task 3.4 of `plans/PLAN-bagger-methodology.md`, without the ownership parts.
 - **Where**: `MOSEE/scoring/deterioration.py`, saved as `all_metrics.deterioration`, shown by `OwnPastCard.tsx`. No database column. A page shows it once the stock has been refreshed.
@@ -33,7 +40,7 @@
 - **Database**: the live change was run as MOSEE's own login on port 5432. A table made as the Supabase admin cannot be read by the website.
 - **Keep**: no price or rate means no value, never 0 or 1. Ending a repeat detaches its past entries, so deleting one takes no others with it.
 - **Known**: a deleted newest automatic payment comes back on the next visit (it did before this too). Ending it on My Money works.
-- **Next**: upload from his broker. Waits on Patrick saying which broker or app holds his shares.
+- **Next**: done the same day, see the CSV upload above.
 
 ### 2026-12-27 — REDUCE and SELL need a reason to leave (branch `job/sell-rules`)
 - **From**: Patrick: "put the limit live and fix the other two jumps". He saw the before and after, then: "yes to all, then put it live" (1.5 times the middle value, missing earnings not a reason to sell, a failed debt or cash check above the middle value is REDUCE).

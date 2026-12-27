@@ -23,7 +23,7 @@ Managed via `jimmy roadmap` commands (`show` / `add` / `plan` / `sync` / `releas
 | MOSEE as a phone app (PWA), and production fixes | done (2026-12-27, `8d5f075`, `df41dc8`) | `plans/completed/MINI-mobile-app.md` | — | P1 |
 | Limit password attempts on sign-in | done (2026-12-27, `3a07a81`) | `plans/completed/MINI-my-money.md` | — | P1 |
 | My Money: stocks, savings, income and spending on one page | done (2026-12-27, `3a07a81`) | `plans/completed/MINI-my-money.md` | — | P1 |
-| Upload shares from Patrick's broker | planned — waits on which broker | `plans/completed/MINI-my-money.md` | — | P1 |
+| Upload shares as a CSV from any broker | done (2026-12-27, `d1200a3`) | `plans/completed/MINI-csv-upload.md` | — | P1 |
 | Run a first analysis from the live site for stocks with no saved rating | planned | — | — | P2 |
 | Find out why the full refresh rates no stock BUY | planned | — | — | P1 |
 | World-class MOSEE remediation (deep-dive findings: security P0s, methodology, data, validation, UX) | planned — **blocked on Patrick decisions D1–D4** | `plans/PLAN-world-class-mosee.md` | — | P0 |
