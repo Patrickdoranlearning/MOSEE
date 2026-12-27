@@ -21,10 +21,10 @@
 
 ## Session Handoffs
 
-### 2026-12-27 — The card's debt sign leaves out customers' money (branch `job/card-own-cash`, NOT live)
+### 2026-12-27 — The card's debt sign leaves out customers' money (branch `job/card-own-cash`, live)
 - **From**: Patrick: "yes, fix the prepaid cash gap in the card".
 - **Where**: `_debt` in `MOSEE/scoring/deterioration.py`, `customers_money_by_year` in `fundamental_data.py`. Stocks need a refresh first: older saved ratings hold no yearly figure and keep the old sign.
-- **Next, Patrick's call**: whether to put it live.
+- **Live**: Patrick, 2026-12-27: "yes, put the prepaid cash fix live".
 
 ### 2026-12-27 — CSV upload on My Money (branch `job/csv-upload`, `d1200a3`)
 - **From**: Patrick: "we should be able to upload csv's", then "yes, put it live".

@@ -6,7 +6,7 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
-## 2026-12-27 — The card's debt sign leaves out customers' money (NOT live)
+## 2026-12-27 — The card's debt sign leaves out customers' money (live)
 
 - **What**: the debt sign on the "weaker than it was" card counted money customers paid in advance as the company's own cash. Now an "OK" that depends on that money reads "Not known", and the card gives the years to repay without it. As in the rating's own check, it never makes the sign "worse".
 - **Like with like**: each year's own balance sheet is used, on one basis (Yahoo's figure, or the most it could be). An earlier year with no figure keeps all its cash, the hardest comparison. A light debt in either recent year keeps the "OK", because "worse" takes two heavy years.
