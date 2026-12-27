@@ -169,7 +169,10 @@ export default function AboutPage() {
       
       {/* Verdicts */}
       <section className="mb-12">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Understanding Verdicts</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Understanding Verdicts</h2>
+        <p className="mb-6 text-sm text-gray-600">
+          These are today&apos;s rules. A stock keeps its earlier rating until it is next refreshed.
+        </p>
         
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -209,7 +212,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-yellow-500 text-white rounded text-xs font-medium">HOLD</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Fairly valued; keep existing positions but don&apos;t add
+                  Not cheap enough to buy, or held back by a check, and no reason to sell
                 </td>
               </tr>
               <tr>
@@ -217,7 +220,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-blue-400 text-white rounded text-xs font-medium">WATCHLIST</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Interesting but wait for better entry point
+                  A good company to wait for, or a cheap one held back by a check
                 </td>
               </tr>
               <tr>
@@ -225,7 +228,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-orange-500 text-white rounded text-xs font-medium">REDUCE</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Consider trimming existing positions
+                  Quality score 65 or more and priced over 1.5 times the middle value. Also any company that fails a debt or cash check and costs more than its middle value, or that loses money and costs more than its cautious value
                 </td>
               </tr>
               <tr>
@@ -233,7 +236,7 @@ export default function AboutPage() {
                   <span className="px-2 py-1 bg-red-500 text-white rounded text-xs font-medium">SELL</span>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  Significantly overvalued or deteriorating fundamentals
+                  Quality score under 65 and priced over 1.5 times the middle value. Also one that loses money, priced over 1.5 times its cautious value
                 </td>
               </tr>
               <tr>

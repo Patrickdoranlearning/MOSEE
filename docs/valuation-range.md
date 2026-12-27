@@ -96,7 +96,7 @@ flowchart TB
 
 ### Key Principle
 
-**The MoS ratio is measured against the CONSERVATIVE end of the range. Since 27 December 2026 it no longer sets the buy price on its own: that is the lower of half the base (middle) value (`BUY_PRICE_FRACTION`) and 1.5 times the conservative value (`MAX_BUY_OVER_CAUTIOUS`), for quality grade C or better. The ratio still decides HOLD, REDUCE or SELL for other stocks that are not a buy. One that fails only the 1.5 times limit is WATCHLIST.**
+**The MoS ratio is measured against the CONSERVATIVE end of the range. Since 27 December 2026 it no longer sets the buy price on its own: that is the lower of half the base (middle) value (`BUY_PRICE_FRACTION`) and 1.5 times the conservative value (`MAX_BUY_OVER_CAUTIOUS`), for quality grade C or better. REDUCE and SELL need a price over 1.5 times the base value (`SELL_OVER_MIDDLE`), losses, or a failed debt or cash check at a price over the base value. One that fails only the 1.5 times limit is WATCHLIST.**
 
 ```
 Conservative Value: $120

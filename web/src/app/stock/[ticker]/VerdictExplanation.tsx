@@ -119,6 +119,10 @@ export function VerdictExplanation({ rationale, recommendationText }: VerdictExp
                   <span className="text-gray-500">Strong buy price: </span>
                   <span className="font-mono font-medium text-gray-700">{(thresholds.deep_discount_fraction * 100).toFixed(0)}c per €1</span>
                 </div>
+                {thresholds.sell_over_middle != null && <div>
+                  <span className="text-gray-500">Far above value: </span>
+                  <span className="font-mono font-medium text-gray-700">over {thresholds.sell_over_middle} times the middle value</span>
+                </div>}
                 <div>
                   <span className="text-gray-500">Quality to buy: </span>
                   <span className="font-mono font-medium text-gray-700">{thresholds.min_buy_quality}/100 (grade C)</span>
