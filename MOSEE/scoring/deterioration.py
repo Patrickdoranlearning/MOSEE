@@ -125,16 +125,27 @@ def _debt(debt, cash, ebitda, last_year, prepaid) -> Dict[str, Any]:
     """Money customers paid in advance is not the company's own cash. As in `survival_checks`,
     a pass that depends on it is "unknown", and it never makes a sign "worse"."""
     sign = _debt_sign(debt, cash, ebitda, last_year)
-    own = {y: cash[y] - min(prepaid[y], max(cash[y], 0.0)) for y in set(cash) & set(prepaid)}
-    if sign["status"] != OK or last_year not in own:
+    if sign["status"] != OK or last_year not in prepaid:
         return sign
+    recent = (last_year - 1, last_year)
+    # The year before may have no figure of its own: take the latest. Earlier years without one keep
+    # all their cash, the hardest comparison, so a gap in the figures cannot raise a doubt by itself.
+    taken = {y: min(amount, max(cash.get(y, 0.0), 0.0))
+             for y, amount in {recent[0]: prepaid[last_year], **prepaid}.items()}
+    if not any(taken[y] > 0 for y in recent):
+        return sign
+    own = {y: cash[y] - taken.get(y, 0.0) for y in cash}
+    for y in set(own) & set(debt):
+        if abs(debt[y] - own[y]) < 1e-9 * abs(cash[y]):
+            own[y] = debt[y]  # currency conversion leaves crumbs, and a crumb of debt is not debt
     full, load = (_years_to_repay({y: debt[y] - held[y] for y in set(debt) & set(held)}, ebitda)
                   for held in (cash, own))
-    recent = {y: load[y] for y in (last_year - 1, last_year) if y in load}
-    without = " and ".join(f"{_show(load[y])} in {y}" for y in recent if _show(load[y]) != _show(full[y]))
-    # "Worse" takes DEBT_LEVEL in both years, so one lighter year settles it, even without a history.
-    settled = not math.isinf(recent.get(last_year, math.inf)) and min(recent.values()) < DEBT_LEVEL
-    if not settled and _debt_sign(debt, own, ebitda, last_year)["status"] != OK:
+    without = " and ".join(f"{_show(load[y])} in {y}" for y in recent
+                           if y in prepaid and y in load and _show(load[y]) != _show(full[y]))
+    # "Worse" takes DEBT_LEVEL in both years, so a lighter one settles it, whatever came before.
+    light = not math.isinf(load.get(last_year, math.inf)) and any(
+        not _at_least(load[y], DEBT_LEVEL) for y in recent if y in load)
+    if not light and _debt_sign(debt, own, ebitda, last_year)["status"] != OK:
         sign["status"] = UNKNOWN
         sign["detail"] += ". The cash may be customers' money, paid in advance" + (without and f". Without it: {without}")
     elif without:

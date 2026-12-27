@@ -294,16 +294,50 @@ RICH = dict(debt=(100,) * 7, cash=(100,) * 7)
     (dict(prepaid=(75,) * 7), 'ok'),                           # always held as much: nothing got heavier
     (dict(prepaid=(0,) * 5 + (49, 75)), 'ok'),                 # 1.96 years in one of the two: not worse
     (dict(prepaid=(0,) * 5 + (50, 75)), 'unknown'),            # exactly 2.0
-    (dict(prepaid=(75, 75)), 'unknown'),                       # heavy, and no history to compare with
-    (dict(prepaid=(75,)), 'unknown'),
-    (dict(prepaid=(49, 75)), 'ok'),                            # one lighter year settles it without a history
-    (dict(prepaid=(49,)), 'ok'),                               # light in the latest year settles it
+    (dict(prepaid=(75, 75)), 'unknown'),                       # earlier years keep all their cash
+    (dict(prepaid=(75,)), 'unknown'),                          # the year before is taken to be the same
+    (dict(prepaid=(75,), cash=(100,) * 5 + (52, 100), debt=(100,) * 5 + (52, 100)), 'unknown'),  # but never over its cash
+    (dict(prepaid=(75,), cash=(100,) * 5 + (49, 100), debt=(100,) * 5 + (49, 100)), 'ok'),
+    (dict(prepaid=(49, 75)), 'ok'),                            # one lighter year is enough
+    (dict(prepaid=(49,)), 'ok'),                               # light in the latest year
     (dict(prepaid=(75, None)), 'ok'),                          # nothing known for the latest year: as before
     (dict(prepaid=(0,) * 5 + (10, 10), ebit=(20,) * 5 + (20, -9)), 'unknown'),  # and no profit to cover it
     (dict(prepaid=(0,) * 5 + (900, 900), debt=(0,) * 7), 'ok'),  # never more than the cash there is
 ])
 def test_an_ok_that_rests_on_customers_money_is_not_known(case, expected):
     assert signs(check_deterioration(company(**{**RICH, **case})))['Debt'] == expected
+
+
+@pytest.mark.parametrize('prepaid', [(1, 1), (0, 0), (0,), (30, 0, 0), (10,) * 7])
+def test_missing_figures_alone_raise_no_doubt(prepaid):
+    # Always heavy: 4.0 years, with little or none of the cash from customers.
+    result = check_deterioration(company(debt=(110,) * 7, prepaid=prepaid))
+    assert signs(result)['Debt'] == 'ok' and 'The cash may be' not in detail(result, 'Debt')
+
+
+def test_figures_from_a_currency_conversion():
+    rate = .29  # 2.0 years on the nose, which floating point makes 1.9999999999999998
+    exact = {k: tuple(v * rate for v in values) for k, values in dict(
+        debt=(100,) * 7, cash=(120,) * 7, prepaid=(0,) * 5 + (70, 70), ebit=(20,) * 7, depreciation=(5,) * 7).items()}
+    assert signs(check_deterioration(company(**exact)))['Debt'] == 'unknown'
+    rate = .57  # own cash equals the debt, but floating point leaves a crumb of debt
+    crumb = dict(debt=(100e6 * rate,) * 7, cash=(170e6 * rate,) * 7, prepaid=(70e6 * rate,) * 7, ebit=(20,) * 5 + (-5, -5))
+    assert 170e6 * rate - 70e6 * rate < 100e6 * rate
+    assert signs(check_deterioration(company(**crumb)))['Debt'] == 'ok'
+
+
+def test_negative_cash_is_left_as_it_is():
+    case = company(debt=(20,) * 7, cash=(10,) * 5 + (-1, -1), prepaid=(0,) * 5 + (75, 75))
+    assert signs(check_deterioration(case))['Debt'] == 'ok' and 'customers' not in detail(check_deterioration(case), 'Debt')
+    edge = company(debt=(100,) * 5 + (49, 100), cash=(100,) * 5 + (-1, 100), prepaid=(0,) * 5 + (75, 75))
+    assert signs(check_deterioration(edge))['Debt'] == 'unknown'  # 50 owed the year before, so 2.0 years
+
+
+def test_no_ebitda_figure_for_what_is_left_is_not_known():
+    metrics = company(**RICH, prepaid=(0,) * 5 + (10, 10))
+    metrics['financial_statements']['cash_flow']['depreciation'].pop()
+    result = check_deterioration(metrics)
+    assert signs(result)['Debt'] == 'unknown' and detail(result, 'Debt').endswith('Without it: 0.4 in 2024')
 
 
 def test_customers_money_shows_both_figures():
@@ -315,6 +349,8 @@ def test_customers_money_shows_both_figures():
     assert fine.endswith('Without money customers may have paid in advance: 1.0 in 2025') and 'The cash' not in fine
     assert 'customers' not in detail(check_deterioration(company(**RICH, prepaid=(0,) * 7)), 'Debt')
     assert 'customers' not in detail(check_deterioration(company(prepaid=(5,) * 7, debt=(0,) * 7)), 'Debt')
+    assert 'customers' not in detail(check_deterioration(company(prepaid=(.1,) * 7)), 'Debt')  # 0.4 either way
+    assert detail(check_deterioration(company(**RICH, prepaid=(25,))), 'Debt').endswith(': 1.0 in 2025')  # not the guess
 
 
 def test_customers_money_never_makes_debt_worse_or_better():
@@ -323,7 +359,21 @@ def test_customers_money_never_makes_debt_worse_or_better():
         assert signs(check_deterioration(company(**heavier, prepaid=prepaid)))['Debt'] == 'worse'
     unknown = company(ebit=(20,) * 5 + (-9, -9))
     unknown['financial_statements']['balance_sheet']['customers_money'] = rows((5,) * 7)
-    assert signs(check_deterioration(unknown))['Debt'] == 'unknown'
+    result = check_deterioration(unknown)
+    assert signs(result)['Debt'] == 'unknown' and 'customers' not in detail(result, 'Debt')
+
+
+def test_a_light_debt_stays_ok_whatever_came_before():
+    # Losses in earlier years leave nothing usual to compare with, but debt is light now either way.
+    case = dict(**RICH, ebit=(-9,) * 5 + (20, 20))
+    assert signs(check_deterioration(company(**case, prepaid=(10,) * 7)))['Debt'] == 'ok'
+    assert signs(check_deterioration(company(**case, prepaid=(10,) * 5 + (25, 75))))['Debt'] == 'ok'  # heavy in one year only
+    assert signs(check_deterioration(company(**case, prepaid=(10,) * 5 + (75, 75))))['Debt'] == 'unknown'
+
+
+def test_customers_money_only_in_the_past_raises_no_doubt_now():
+    case = company(debt=(100,) * 7, cash=(100,) + (45,) * 6, ebit=(-9, 20, 20, -9, -9, 20, 20), prepaid=(50,) + (0,) * 6)
+    assert signs(check_deterioration(case))['Debt'] == 'ok'
 
 
 def test_no_signs_is_lost_when_debt_was_the_second_test():

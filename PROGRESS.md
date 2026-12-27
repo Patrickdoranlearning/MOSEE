@@ -9,11 +9,12 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 ## 2026-12-27 — The card's debt sign leaves out customers' money (NOT live)
 
 - **What**: the debt sign on the "weaker than it was" card counted money customers paid in advance as the company's own cash. Now an "OK" that depends on that money reads "Not known", and the card gives the years to repay without it. As in the rating's own check, it never makes the sign "worse".
-- **Like with like**: each year's own balance sheet is used, on one basis (Yahoo's figure, or the most it could be). One lighter year without the money is enough to keep the "OK", because "worse" takes two heavy years.
+- **Like with like**: each year's own balance sheet is used, on one basis (Yahoo's figure, or the most it could be). An earlier year with no figure keeps all its cash, the hardest comparison. A light debt in either recent year keeps the "OK", because "worse" takes two heavy years.
 - **Saved**: `financial_statements.balance_sheet.customers_money`, one figure a year. No database column, no rating change.
-- **Measured** on the saved balance sheets of 6,228 stocks: 96 debt signs go from OK to not known, none to worse. One headline changes (EGCO.BK, no signs to cannot tell). The card shows the second figure on 2,328 stocks. Jet2 stays OK: 0.2 years to repay without customers' money.
+- **Measured** on 4,898 stocks with a debt sign (1,330 more are not checked): 60 go from OK to not known, none to worse, and no headline changes. Of the 60, 33 would be worse without the money, 18 have no profit now to cover what is left, and 9 had none in their usual years. The card shows a second figure on 2,315 stocks. Jet2 stays OK: 0.2 years to repay without customers' money.
 - **Limit**: without a reported figure the ceiling can hold other things, such as rebates owed, so "may be customers' money" is a maybe.
-- **Checked**: 996 Python and 116 web tests, build.
+- **Reviews**: the first build changed 96, of which 40 came from gaps in the yearly figures. quant-reviewer blocked it for that. Astra found the same and two rounding faults. All fixed.
+- **Checked**: 1008 Python and 116 web tests, build.
 
 ## 2026-12-27 — Talk to FAF, and FAF in the PDF
 
