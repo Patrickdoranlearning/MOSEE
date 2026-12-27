@@ -438,3 +438,17 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: sqrt((middle value / price) x (earnings_equity x 15)), both halves always kept (Patrick's definition of MOSEE). Show `mosee_score`; the stored `pad/dcf/book_mosee` and rating notes are on the old scale and must go through `rescaleMosee` / `plainMoseeText`. No score for loss-makers, insurers, old rules or INSUFFICIENT DATA. Never green when `isMoseeWarned`.
 - **Date**: 2026-12-27
 - **Protected until**: permanent. Test-pinned: `web/tests/mosee-score.test.mjs`
+
+### Google's own ID decides who somebody is, never the email alone
+- **File**: `web/src/auth.ts` (signIn and jwt callbacks), `web/src/lib/google-rules.ts`, `web/src/lib/auth-db.ts` (`getUserByGoogleId`, `hasGoogleLink`)
+- **What was fixed**: Google sign-in picked the account by email only and did not check that Google had confirmed it. If an email passed to another person, they could open the first person's account
+- **What the fix looks like**: look up the Google ID (`providerAccountId`) first, in both callbacks. The email is used only for the first link, only when `email_verified === true`, and never for an account already linked to another Google ID. Test-pinned: `web/tests/google-rules.test.mjs` (the rules, not the callbacks)
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### A new Google account needs the invite code, and uses it up
+- **File**: `web/src/lib/invite.ts`, `web/src/app/api/auth/signup/google/route.ts`, `web/src/auth.ts` (signIn callback)
+- **What was fixed**: Google could not open new accounts at all. The first version of the fix left the invite usable for 10 minutes after an account was made, so the next person on the same browser needed no code
+- **What the fix looks like**: `inviteProblem` is the one check for email and Google sign-up, and a missing `SIGNUP_INVITE_CODE` closes both. The code waits in an HttpOnly, SameSite=Lax cookie (Strict would lose it on the way back from Google), is checked again on return, and is deleted once an account opens. Test-pinned: `web/tests/invite.test.mjs`, `web/tests/google-rules.test.mjs` (not the cookie being deleted)
+- **Date**: 2026-12-27
+- **Protected until**: permanent
