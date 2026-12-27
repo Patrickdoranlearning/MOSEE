@@ -276,3 +276,9 @@ def test_a_broken_year_is_skipped():
     metrics = company()
     metrics['financial_statements']['income_statement']['revenue'].append({'year': float('inf'), 'value': 1})
     assert check_deterioration(metrics)['status'] == 'no signs'
+
+
+def test_a_lower_return_without_new_debt_is_still_a_sign():
+    result = check_deterioration(company(equity=(100,) * 5 + (220, 220)))
+    assert signs(result) == {'Sales': 'ok', 'Profitability': 'worse', 'Debt': 'ok'}
+    assert result['worse'] == 1 and result['status'] == 'one sign'

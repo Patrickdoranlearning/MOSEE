@@ -19,8 +19,8 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Corrects** the first version of this entry, which gave the raw gap as if the check had predicted it.
 - **Limits**: 124 of the 171 weaker cases are from 2020 to 2022. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested. For 3,930 of the 4,057 stocks with a result, at least one sign has only two earlier years to compare with, and the card says so. Cyclical businesses (oil, steel, chemicals, semiconductors) are flagged most. A company still 10% under its usual sales counts as worse even while it recovers.
 - **Counted once**: new debt that also lowers the return on capital is one sign, unless operating profit fell 10% too.
-- **Reviews**: first version, Astra 6 faults and quant-reviewer 5 conditions. Second, Astra 5 smaller faults and quant-reviewer 6 conditions. All dealt with.
-- **Checked**: 962 Python and 104 web tests, build.
+- **Reviews**: first version, Astra 6 faults and quant-reviewer 5 conditions. Second, Astra 5 smaller faults and quant-reviewer 6 conditions. All dealt with, then quant-reviewer APPROVED.
+- **Checked**: 963 Python and 104 web tests, build.
 
 ## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
 
