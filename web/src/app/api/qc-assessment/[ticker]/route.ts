@@ -11,11 +11,17 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ ticker: string }> }
 ) {
+  // Somebody's own words, so not for visitors.
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { ticker: raw } = await params
   const ticker = decodeURIComponent(raw).toUpperCase()
   try {
     const assessment = await getQCAssessment(ticker)
-    return NextResponse.json({ assessment })
+    return NextResponse.json({ assessment }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (e) {
     console.error(`GET /api/qc-assessment/${ticker} error:`, e)
     return NextResponse.json({ error: 'Failed to load assessment' }, { status: 500 })

@@ -13,7 +13,9 @@
  * to mean the investigation happened, so it has to actually happen.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
 import {
   ASSESSMENT_QUESTIONS,
   MIN_ANSWER_CHARS,
@@ -32,12 +34,64 @@ const CONVICTION_OPTIONS: AssessmentConviction[] = ['HIGH', 'MEDIUM', 'LOW']
 
 interface Props {
   ticker: string
-  existing: QCAssessment | null
   currentDrawdown: number | null
   qcMechanical: number | null
 }
 
-export function NarrativeAssessment({ ticker, existing, currentDrawdown, qcMechanical }: Props) {
+const NOTE = 'mt-5 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700'
+const addressOf = (ticker: string) => `/api/qc-assessment/${encodeURIComponent(ticker)}`
+
+/**
+ * Loads the written judgement for signed-in people. It is never part of the stock's page:
+ * anyone can open that, and a stored copy of it would show one person's words to everybody.
+ */
+export function NarrativeAssessment(props: Props) {
+  const { data, status } = useSession()
+  if (status === 'loading') return null
+  // Starts afresh for each person, so nobody edits what was loaded for somebody else.
+  if (data?.user) return <SignedInAssessment key={data.user.id} {...props} />
+  return (
+    <p className={NOTE}>
+      The last 10 points are a written judgement.{' '}
+      <Link href={`/login?callbackUrl=${encodeURIComponent(`/stock/${props.ticker}`)}`} className="font-medium text-blue-600 hover:text-blue-700">
+        Sign in
+      </Link>{' '}
+      to read or write it.
+    </p>
+  )
+}
+
+function SignedInAssessment(props: Props) {
+  const { ticker } = props
+  // undefined until loaded: an empty form must not hide an assessment that is there.
+  const [existing, setExisting] = useState<QCAssessment | null | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(addressOf(ticker), { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error(String(response.status))
+        setExisting((await response.json()).assessment)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true)
+      })
+    return () => controller.abort()
+  }, [ticker])
+
+  if (existing !== undefined) return <AssessmentForm {...props} existing={existing} onSaved={setExisting} />
+  return (
+    <p role={failed ? 'alert' : undefined} className={NOTE}>
+      {failed ? 'The written judgement could not be loaded. Please reload the page.' : 'Loading the written judgement...'}
+    </p>
+  )
+}
+
+function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanical }: Props & {
+  existing: QCAssessment | null
+  onSaved: (assessment: QCAssessment) => void
+}) {
   const [open, setOpen] = useState(!existing)
   const [verdict, setVerdict] = useState<AssessmentVerdict | ''>(existing?.verdict ?? '')
   const [conviction, setConviction] = useState<AssessmentConviction | ''>(existing?.conviction ?? '')
@@ -60,7 +114,7 @@ export function NarrativeAssessment({ ticker, existing, currentDrawdown, qcMecha
     setProblems([])
     setSaved(false)
     try {
-      const res = await fetch(`/api/qc-assessment/${encodeURIComponent(ticker)}`, {
+      const res = await fetch(addressOf(ticker), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -79,6 +133,7 @@ export function NarrativeAssessment({ ticker, existing, currentDrawdown, qcMecha
         setProblems(data.problems ?? [data.error ?? 'Could not save'])
         return
       }
+      onSaved(data.assessment)
       setSaved(true)
       setOpen(false)
     } catch {
@@ -99,7 +154,6 @@ export function NarrativeAssessment({ ticker, existing, currentDrawdown, qcMecha
             </div>
             <div className="text-xs text-emerald-800 mt-0.5">
               {existing?.assessed_at}
-              {existing?.author ? ` · ${existing.author}` : ''}
               {existing?.drawdown_at_assessment != null &&
                 ` · written at −${(existing.drawdown_at_assessment * 100).toFixed(0)}%`}
             </div>

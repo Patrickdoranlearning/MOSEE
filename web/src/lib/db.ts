@@ -603,7 +603,8 @@ export async function getOutcomeCohortSummary(): Promise<OutcomeCohortSummary[]>
 }
 
 /**
- * The most recent Quality Capitulation narrative assessment for a ticker.
+ * The most recent Quality Capitulation narrative assessment for a ticker, for signed-in
+ * people only. The author is left out: it is the email of whoever wrote it.
  *
  * Returns null when none exists — which is the normal state and the reason
  * qc_total is null for most rows. A missing assessment is not a failure; it means
@@ -612,7 +613,7 @@ export async function getOutcomeCohortSummary(): Promise<OutcomeCohortSummary[]>
 export async function getQCAssessment(ticker: string): Promise<QCAssessment | null> {
   try {
     const res = await sql`
-      SELECT ticker, assessed_at, author, verdict, conviction, answers, notes,
+      SELECT ticker, assessed_at, verdict, conviction, answers, notes,
              drawdown_at_assessment, qc_mechanical_at_assessment
       FROM mosee_qc_assessments
       WHERE ticker = ${ticker}
@@ -626,7 +627,6 @@ export async function getQCAssessment(ticker: string): Promise<QCAssessment | nu
       assessed_at: row.assessed_at instanceof Date
         ? row.assessed_at.toISOString().slice(0, 10)
         : String(row.assessed_at).slice(0, 10),
-      author: (row.author as string) ?? null,
       verdict: row.verdict as QCAssessment['verdict'],
       conviction: row.conviction as QCAssessment['conviction'],
       answers: (row.answers as Record<string, string>) ?? {},
@@ -636,10 +636,12 @@ export async function getQCAssessment(ticker: string): Promise<QCAssessment | nu
       qc_mechanical_at_assessment:
         row.qc_mechanical_at_assessment != null ? Number(row.qc_mechanical_at_assessment) : null,
     }
-  } catch {
+  } catch (e) {
     // The table may not exist yet on a pre-migration database. No assessment is
-    // the correct, honest answer there.
-    return null
+    // the correct, honest answer there. Any other failure must show as one: an empty
+    // form would invite somebody to write over an assessment that is there.
+    if (isUndefinedTable(e)) return null
+    throw e
   }
 }
 

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
+import { getStockAnalysis, getIndustryPeers } from '@/lib/db'
 import { buyPriceBasis, type Deterioration, type Dividends, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { customersMoneyNote } from '@/lib/report/facts'
@@ -70,16 +70,6 @@ export default async function StockDetailPage({ params }: PageProps) {
     } catch {
       // Non-critical — competitor tab will show empty state
     }
-  }
-
-  // The narrative assessment lives on its own table, not in all_metrics, so it
-  // survives re-analysis: a judgement written last month should not be erased by
-  // this week's run.
-  let qcAssessment: Awaited<ReturnType<typeof getQCAssessment>> = null
-  try {
-    qcAssessment = await getQCAssessment(stock.ticker)
-  } catch {
-    // Non-critical — the card renders the empty form.
   }
 
   const perspectives = stock.perspectives || []
@@ -183,7 +173,6 @@ export default async function StockDetailPage({ params }: PageProps) {
               <CapitulationCard
                 qc={(allMetrics.quality_capitulation as CapitulationBlock | null) ?? null}
                 ticker={stock.ticker}
-                assessment={qcAssessment}
               />
             ),
           },

@@ -831,7 +831,6 @@ export type AssessmentConviction = 'HIGH' | 'MEDIUM' | 'LOW'
 export interface QCAssessment {
   ticker: string
   assessed_at: string
-  author: string | null
   verdict: AssessmentVerdict
   conviction: AssessmentConviction
   answers: Record<string, string>

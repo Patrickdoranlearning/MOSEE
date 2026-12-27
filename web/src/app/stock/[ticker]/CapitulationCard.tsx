@@ -8,7 +8,6 @@
  */
 
 import { NarrativeAssessment } from './NarrativeAssessment'
-import type { QCAssessment } from '@/types/mosee'
 
 interface QCLeg {
   name: string
@@ -48,11 +47,9 @@ function num(v: unknown, dp = 1): string {
 export function CapitulationCard({
   qc,
   ticker,
-  assessment,
 }: {
   qc: CapitulationBlock | null
   ticker: string
-  assessment: QCAssessment | null
 }) {
   if (!qc || qc.qc_status === 'not_assessed') {
     return (
@@ -214,8 +211,8 @@ export function CapitulationCard({
       {/* The reserved ten points — written by hand, never computed. */}
       {qc.legs && qc.legs.length > 0 && (
         <NarrativeAssessment
+          key={ticker}
           ticker={ticker}
-          existing={assessment}
           currentDrawdown={
             typeof cap.drawdown_from_high === 'number' ? cap.drawdown_from_high : null
           }
