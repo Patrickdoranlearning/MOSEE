@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { CommandPalette } from '@/components/CommandPalette'
+import { FafWindow } from '@/components/faf/FafWindow'
 import { MyPicksSync } from '@/components/MyPicksSync'
 import { OfflinePage } from '@/components/OfflinePage'
 import { SessionWrapper } from '@/components/SessionWrapper'
@@ -38,6 +39,8 @@ export default function RootLayout({
 
           {/* Command Palette (Cmd+K search) */}
           <CommandPalette />
+
+          <FafWindow />
 
           {/* Main Content */}
           <main>{children}</main>

@@ -20,6 +20,7 @@ import { ConfidenceBreakdown } from './ConfidenceBreakdown'
 import { RunAnalysisPage } from './RunAnalysisPage'
 import { AnnualReportAnalysis } from './AnnualReportAnalysis'
 import { FafButton, FafPanel, FafProvider } from './FafPanel'
+import { AskFafButton } from '@/components/faf/AskFafButton'
 import { fafReady } from '@/lib/faf'
 import { StockPageTabs } from './StockPageTabs'
 import { CompetitorAnalysis } from './CompetitorAnalysis'
@@ -130,6 +131,7 @@ export default async function StockDetailPage({ params }: PageProps) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <PickButton ticker={stock.ticker} labelled />
+              {fafReady() && <AskFafButton />}
               {fafReady() && <FafButton />}
               {/* Live analysis spawns Python, which Vercel can't run (the API
                   returns 503 there) — so only offer the button where it works. */}

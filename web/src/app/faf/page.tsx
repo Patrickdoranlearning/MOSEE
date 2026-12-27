@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { countFafRunsThisMonth, getFafListings, type FafListing } from '@/lib/db'
 import { fafReady, monthlyLimit } from '@/lib/faf'
 import { SIGNALS } from '@/lib/faf-report'
+import { AskFafButton } from '@/components/faf/AskFafButton'
 import { FafSearch } from './FafSearch'
 
 export const metadata = { title: 'FAF | MOSEE' }
@@ -24,8 +25,9 @@ export default async function FafPage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <h1 className="text-3xl font-bold text-gray-900">FAF</h1>
       <p className="mt-1 text-gray-600">
-        Find a stock, open it and press Ask FAF. It looks for reasons not to buy: the latest results first, then what competitors, customers and staff say. When the report is in, you can talk it over with FAF.
+        Talk to FAF about any company, from any page. Before you buy a stock, get its full report: FAF looks for reasons not to buy, in the latest results first, then in what competitors, customers and staff say.
       </p>
+      {fafReady() && <div className="mt-4 flex"><AskFafButton /></div>}
 
       {failed ? (
         <p role="alert" className="mt-6 text-red-700">FAF&apos;s reports could not be loaded. Please try again in a few minutes.</p>
@@ -33,6 +35,7 @@ export default async function FafPage() {
         <>
           {fafReady() ? (
             <>
+              <h2 className="mt-8 text-xl font-bold text-gray-900">Get a report</h2>
               <FafSearch />
               <p className="mt-2 text-sm text-gray-500">
                 {left === 0 ? 'No reports left this month.' : `${left} ${left === 1 ? 'report' : 'reports'} left this month.`}

@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { AuthButton } from './AuthButton'
+import { AskFafButton } from './faf/AskFafButton'
 import { InstallApp } from './InstallApp'
 import { SearchBar } from './SearchBar'
 import { countPageView } from '@/lib/page-views'
@@ -107,6 +108,7 @@ export function SiteNav() {
                   </Link>
                 ))}
               </nav>
+              <AskFafButton inHeader />
               <AuthButton />
             </div>
           </div>

@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { FafChat } from './FafChat'
+import { AskFafButton } from '@/components/faf/AskFafButton'
 import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport, type FafSignal } from '@/lib/faf-report'
 
 interface FafState {
@@ -88,9 +88,6 @@ function Report({ report }: { report: FafReport }) {
 }
 
 interface Faf {
-  ticker: string
-  /** Who is signed in, so that a chat never outlives a change of person. */
-  reader: string
   signedIn: boolean
   state: FafState | null
   asking: boolean
@@ -103,7 +100,7 @@ const showCard = () => document.getElementById('faf')?.scrollIntoView({ behavior
 
 /** Shares one FAF between the button at the top of a stock's page and the card below it. */
 export function FafProvider({ ticker, children }: { ticker: string; children: ReactNode }) {
-  const { data, status } = useSession()
+  const { status } = useSession()
   const [state, setState] = useState<FafState | null>(null)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -153,10 +150,10 @@ export function FafProvider({ ticker, children }: { ticker: string; children: Re
     if (window.location.hash === '#faf') showCard()
   }, [loaded])
 
-  return <FafContext value={{ ticker, reader: data?.user?.id ?? data?.user?.email ?? '', signedIn, state, asking, error, ask }}>{children}</FafContext>
+  return <FafContext value={{ signedIn, state, asking, error, ask }}>{children}</FafContext>
 }
 
-/** "Ask FAF" beside a stock's other buttons. Shows the report instead when there is one. */
+/** FAF's report, beside a stock's other buttons: asks for one when there is none. Talking to FAF is AskFafButton. */
 export function FafButton() {
   const faf = useContext(FafContext)
   const router = useRouter()
@@ -180,7 +177,7 @@ export function FafButton() {
       disabled={asking}
       className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
     >
-      {asking ? 'Starting...' : state?.running ? 'FAF is working' : state?.report ? "FAF's report" : 'Ask FAF'}
+      {asking ? 'Starting...' : state?.running ? 'FAF is working' : state?.report ? "FAF's report" : signedIn ? "Get FAF's report" : 'Ask FAF'}
     </button>
   )
 }
@@ -190,7 +187,7 @@ export function FafPanel() {
   const faf = useContext(FafContext)
   // Nothing to offer until FAF is set up, unless there is already a report to read.
   if (!faf?.signedIn || !faf.state || (!faf.state.ready && !faf.state.report)) return null
-  const { ticker, reader, state, asking, error, ask } = faf
+  const { state, asking, error, ask } = faf
   const running = Boolean(state.running)
 
   const { report, reportedAt, left } = state
@@ -214,7 +211,7 @@ export function FafPanel() {
               report ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-indigo-600 text-white hover:bg-indigo-700'
             }`}
           >
-            {asking ? 'Starting...' : report ? 'New report' : 'Ask FAF'}
+            {asking ? 'Starting...' : report ? 'New report' : 'Get the report'}
           </button>
         )}
       </div>
@@ -249,7 +246,12 @@ export function FafPanel() {
             <summary className="cursor-pointer py-2 text-sm font-medium text-blue-600">Read the full report</summary>
             <Report report={report} />
           </details>
-          {state.ready && reportedAt && <FafChat key={`${reader} ${reportedAt}`} ticker={ticker} report={reportedAt} />}
+          {state.ready && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4">
+              <AskFafButton />
+              <p className="text-sm text-gray-600">Talk it over with FAF.</p>
+            </div>
+          )}
         </>
       )}
     </section>

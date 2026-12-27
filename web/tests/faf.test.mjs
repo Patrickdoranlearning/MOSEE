@@ -150,17 +150,28 @@ test('a link FAF never saw is found out', () => {
   assert.deepEqual(unseenLinks('[a](https://jet2plc.com/invented) [b](https://b.com/?id=2)', seen), ['https://jet2plc.com/invented', 'https://b.com/?id=2'])
 })
 
-test('in a chat FAF can read the web and nothing else, and gets the report', () => {
+test('in a chat FAF can read the web and MOSEE, and nothing else', () => {
   const chat = fafForChat('agent_1')
-  assert.deepEqual(chat.tools.map(tool => tool.type), ['agent_toolset_20260401'])
+  assert.deepEqual(chat.tools.map(tool => tool.type), ['agent_toolset_20260401', 'custom'])
   assert.equal(chat.tools[0].default_config.enabled, false)
   assert.deepEqual(chat.tools[0].configs.map(tool => tool.name), ['web_search', 'web_fetch'])
-  assert.match(chat.system, /Never tell the reader to buy or sell/)
+  assert.equal(chat.tools[1].name, 'mosee_stock')
+  assert.match(chat.system, /mosee_stock/)
+  assert.match(chat.system, /Never tell the reader to buy, sell, hold or wait/)
+})
+
+test('a chat starts with what MOSEE has, and says what it does not have', () => {
   const subject = { ticker: 'JET2.L', companyName: 'Jet2 plc', industry: null, country: null, accountsYear: 2026, priceToEarnings: 6.1, netCashPerShareUsd: 12.3, priceUsd: 17.2 }
-  const brief = chatBrief(subject, { verdict: 'WATCHLIST', summary: 'Wait', buyBelowUsd: null, middleValueUsd: 30, held: ['Survival: not known'] },
-    { headline: 'Fares are falling.' }, '2026-12-27', '2026-12-28')
+  const rating = { verdict: 'WATCHLIST', summary: 'Wait', buyBelowUsd: null, middleValueUsd: 30, held: ['Survival: not known'] }
+  const brief = chatBrief({ subject, rating, report: { headline: 'Fares are falling.' }, reportedOn: '2026-12-27' }, '2026-12-28')
   for (const part of [/Jet2 plc/, /WATCHLIST \(Wait\)/, /Buys below: none/, /30\.00 a share/, /Survival: not known/, /Fares are falling/, /2026-12-27/]) assert.match(brief, part)
   assert.ok(!brief.startsWith('Research this company'))
   assert.match(brief, /still includes any money customers have paid/)
   assert.match(fafRequest({ ...subject, prepaidTakenOut: true }, '2026-12-28'), /already taken out/)
+
+  assert.match(chatBrief({ subject, rating, report: null, reportedOn: null }, '2026-12-28'), /have not written a report/)
+  const unknown = chatBrief({ subject: { ticker: 'ZZZ' }, rating: null, report: null, reportedOn: null }, '2026-12-28')
+  assert.match(unknown, /Ticker: ZZZ\nMOSEE has not analysed this company/)
+  assert.doesNotMatch(unknown, /undefined|null|rating:/)
+  assert.match(chatBrief(null, '2026-12-28'), /not about one company/)
 })

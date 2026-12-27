@@ -770,19 +770,51 @@ export async function failFafRun(id: string, error: string, costCents: number | 
   `
 }
 
-// ─── FAF: chats about a report (mosee_faf_chats) ───────────────────────────
+// ─── FAF: chats (mosee_faf_chats) ──────────────────────────────────────────
 
 export interface FafChat {
   id: string
   session_id: string | null
+  /** The stock it is about, or null for a chat about nothing in particular. */
+  ticker: string | null
+  report: FafReport | null
+  reported_at: Date | null
 }
 
-export async function getFafChat(reportId: string, userId: string): Promise<FafChat | null> {
-  const { rows } = await sql<FafChat>`
-    SELECT id, session_id FROM mosee_faf_chats
-    WHERE report_id = ${reportId} AND user_id = ${userId} AND NOT closed
-  `
+const FAF_CHAT = `
+  SELECT chat.id, chat.session_id, COALESCE(chat.ticker, report.ticker) AS ticker, report.report, report.requested_at AS reported_at
+  FROM mosee_faf_chats chat LEFT JOIN mosee_faf_reports report ON report.id = chat.report_id`
+
+/** A person's own chat. Somebody else's is not found. */
+export async function getFafChat(id: string, userId: string): Promise<FafChat | null> {
+  const { rows } = await sql.query<FafChat>(`${FAF_CHAT} WHERE chat.id = $1 AND chat.user_id = $2`, [id, userId])
   return rows[0] ?? null
+}
+
+/** The newest chat about this report, this stock when it has no report, or nothing in particular. */
+export async function getNewestFafChat(userId: string, ticker: string | null, reportId: string | null): Promise<FafChat | null> {
+  const { rows } = await sql.query<FafChat>(`${FAF_CHAT}
+    WHERE chat.user_id = $1 AND chat.session_id IS NOT NULL AND COALESCE(chat.report_id::text, chat.ticker, '') = $2
+    ORDER BY chat.started_at DESC LIMIT 1
+  `, [userId, reportId ?? ticker ?? ''])
+  return rows[0] ?? null
+}
+
+export interface FafChatListing {
+  id: string
+  ticker: string | null
+  title: string | null
+  started_at: Date
+}
+
+export async function getFafChatListings(userId: string): Promise<FafChatListing[]> {
+  const { rows } = await sql<FafChatListing>`
+    SELECT chat.id, COALESCE(chat.ticker, report.ticker) AS ticker, chat.title, chat.started_at
+    FROM mosee_faf_chats chat LEFT JOIN mosee_faf_reports report ON report.id = chat.report_id
+    WHERE chat.user_id = ${userId} AND chat.session_id IS NOT NULL
+    ORDER BY chat.started_at DESC LIMIT 50
+  `
+  return rows
 }
 
 export async function countFafChatsThisMonth(): Promise<number> {
@@ -793,44 +825,49 @@ export async function countFafChatsThisMonth(): Promise<number> {
 }
 
 /**
- * This person's open chat about a report, or a new one. `replace` is the chat to close first.
- * If that one is closed already, another page did it, and its new chat is the one to use.
- * A chat with no session after two minutes never started, so it makes way too.
+ * Keeps a place for a new chat before any money is spent. The page chooses the id, so the
+ * same first question sent twice is one chat.
  */
 export async function claimFafChat(
-  reportId: string, userId: string, capCents: number, monthlyLimit: number, replace: string | null,
-): Promise<FafChat | 'busy' | 'limit'> {
+  chat: { id: string; userId: string; ticker: string | null; reportId: string | null; title: string; questionId: string }, capCents: number, monthlyLimit: number,
+): Promise<'new' | 'busy' | 'limit'> {
   return inTransaction(async client => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('mosee_faf_chats'))")
-    const { rows: [open] } = await client.query<FafChat & { dead: boolean }>(`
-      SELECT id, session_id, session_id IS NULL AND started_at < now() - interval '2 minutes' AS dead
-      FROM mosee_faf_chats WHERE report_id = $1 AND user_id = $2 AND NOT closed
-    `, [reportId, userId])
-    if (open && !open.dead) {
-      if (!open.session_id) return 'busy'
-      if (open.id !== replace) return { id: open.id, session_id: open.session_id }
-    }
-    const { rows: [{ used }] } = await client.query<{ used: number }>(
-      "SELECT count(*)::int AS used FROM mosee_faf_chats WHERE started_at >= date_trunc('month', now())")
+    const { rows: [{ taken, used }] } = await client.query<{ taken: boolean; used: number }>(`
+      SELECT EXISTS (SELECT 1 FROM mosee_faf_chats WHERE id = $1) AS taken,
+             (SELECT count(*)::int FROM mosee_faf_chats WHERE started_at >= date_trunc('month', now())) AS used
+    `, [chat.id])
+    if (taken) return 'busy'
     if (used >= monthlyLimit) return 'limit'
-    if (open) await client.query('UPDATE mosee_faf_chats SET closed = true WHERE id = $1', [open.id])
-    const { rows } = await client.query<FafChat>(
-      'INSERT INTO mosee_faf_chats (report_id, user_id, cap_cents) VALUES ($1, $2, $3) RETURNING id, session_id',
-      [reportId, userId, capCents])
-    return rows[0]
+    await client.query(
+      'INSERT INTO mosee_faf_chats (id, user_id, ticker, report_id, title, question_ids, cap_cents) VALUES ($1, $2, $3, $4, $5, ARRAY[$6::uuid], $7)',
+      [chat.id, chat.userId, chat.ticker, chat.reportId, chat.title, chat.questionId, capCents])
+    return 'new'
   })
 }
 
-/** For a chat that never started, and so cost nothing. */
+/** True for a question this chat has not been sent before. The same one twice is only passed on once. */
+export async function claimFafQuestion(chatId: string, questionId: string): Promise<boolean> {
+  const { rows } = await sql`
+    UPDATE mosee_faf_chats SET question_ids = question_ids || ${questionId}::uuid
+    WHERE id = ${chatId} AND NOT ${questionId}::uuid = ANY(question_ids) RETURNING id
+  `
+  return rows.length > 0
+}
+
+/** For a chat Claude refused to start, which cost nothing. */
 export async function dropFafChat(id: string): Promise<void> {
   await sql`DELETE FROM mosee_faf_chats WHERE id = ${id} AND session_id IS NULL`
 }
 
-/** For one that may have started, but whose session was never heard of. It still counts. */
-export async function closeFafChat(id: string): Promise<void> {
-  await sql`UPDATE mosee_faf_chats SET closed = true WHERE id = ${id}`
-}
-
 export async function setFafChatSession(id: string, sessionId: string): Promise<void> {
   await sql`UPDATE mosee_faf_chats SET session_id = ${sessionId} WHERE id = ${id}`
+}
+
+/** Every company MOSEE has analysed, by name. */
+export async function getStockNames(): Promise<{ ticker: string; company_name: string | null }[]> {
+  const { rows } = await sql`
+    SELECT DISTINCT ON (ticker) ticker, company_name FROM mosee_stock_analyses ORDER BY ticker, analysis_date DESC
+  `
+  return rows.map(row => withCompanyDetails(row) as { ticker: string; company_name: string | null })
 }
