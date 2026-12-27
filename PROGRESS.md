@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Engine tests pass on GitHub again
+
+- fix(engine): GitHub installs the newest yfinance (1.9.0), which asks again in pieces after a failed statement request. When Yahoo was slow that doubled the wait, and a stock whose pieces arrived was still held back. MOSEE now stops there if the first request never got through, and lets the pieces run in every other case
+- The one failing test had failed on every push since 8d8fb94. All 575 pass on Python 3.11 with yfinance 1.9.0 (GitHub's), and 573 on 3.9 with 1.2.0 (the Mac's; 2 do not apply); three real stocks (INVA, 7203.T, AZN.L) give the same ratings on both
+- Astra: two rounds, 2 real faults in the first fix, both fixed. Accepted: on a network that always drops long web addresses every stock would be reported as not reached
+- Open: package versions are not fixed, so GitHub, Vercel and the Mac can still differ
+
 ## 2026-12-27 — Filters open as a bottom sheet on a phone
 
 - Below 768px the search box stays on the page beside a "Filters" button with a count. The rest opens as a sheet from the bottom, on Home, Picks, Screener and Stocks

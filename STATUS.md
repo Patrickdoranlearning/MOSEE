@@ -21,6 +21,12 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Engine tests on GitHub (branch `job/engine-checks`)
+- **From**: Patrick: "track down the failing engine tests before tonight's refresh".
+- **Cause**: GitHub installs the newest yfinance (1.9.0), the Mac has 1.2.0. The new one asks again in pieces after a failed statement request.
+- **Where**: `_ask_for_statements_once` in `MOSEE/sources.py`. Two of its tests skip on 1.2.0, so run them on Python 3.11 with the newest yfinance.
+- **Next**: fix the package versions so GitHub, Vercel and the Mac match. Not started; Patrick has not ruled on it.
+
 ### 2026-12-27 — Debt check, and why nothing is close to a buy (branch `job/debt-check`)
 - **From**: Patrick: "the home page shows closest to a buy but they are all very far from buys". The list itself was replaced the same day by "Best 5-year return".
 - **Done**: net cash passes the debt check. See PROGRESS.

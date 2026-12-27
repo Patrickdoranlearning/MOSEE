@@ -8,6 +8,7 @@ attempt(), and the engine gives no result while one of them is still unanswered.
 """
 
 import functools
+import sys
 import threading
 import time
 from http.client import HTTPException
@@ -149,7 +150,39 @@ def watch_yahoo() -> None:
                 # Raised, not returned: yfinance would cache the empty response.
                 raise ConnectionError(f"HTTP {response.status_code}")
             return response
-        return attempt('Yahoo', ('yahoo', url, repr(args), repr(kwargs)), call)
+        request = ('yahoo', url, repr(args), repr(kwargs))
+        try:
+            return attempt('Yahoo', request, call)
+        except Exception as error:
+            if request in _unanswered:
+                error.unanswered_url = url
+            raise
 
     get._watched = True
     YfData.get = get
+    _ask_for_statements_once()
+
+
+def _ask_for_statements_once() -> None:
+    """
+    Newer yfinance answers any failed statement request by asking again in pieces. When the
+    first one never got through, attempt() has already retried what is worth retrying: the
+    pieces are a second long wait, and the first would still count as unanswered. Every other
+    use of the pieces is left alone, such as a web address too long for the server.
+    """
+    from yfinance.scrapers.fundamentals import Financials
+
+    original = getattr(Financials, '_fetch_fundamentals_chunked', None)
+    if original is None:
+        return
+
+    @functools.wraps(original)
+    def in_pieces(self, address, *args, **kwargs):
+        # yfinance calls this while handling the first request's error. It also comes here
+        # with no error at all, when another thread has just switched the pieces on.
+        error = sys.exc_info()[1]
+        if getattr(error, 'unanswered_url', '').startswith(address):
+            raise error
+        return original(self, address, *args, **kwargs)
+
+    Financials._fetch_fundamentals_chunked = in_pieces

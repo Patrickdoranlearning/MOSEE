@@ -427,7 +427,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 ### No rating from partial data
 - **File**: `MOSEE/sources.py`, `MOSEE/analysis_runner.py` (`@complete_or_nothing`, `require_all_sources` before the history save), `scripts/run_on_demand.py`, `scripts/run_weekly_analysis.py`
 - **What was fixed**: a dropped connection became an empty table (yfinance hides its own errors), and the rating was saved without the newest year, the SEC history or the industry. On 2026-12-27, 15 of 73 stocks were saved this way
-- **What the fix looks like**: every request to Yahoo, SEC, FMP and the stored history is retried twice, then remembered as unanswered. The engine raises `SourceUnavailable` while any remain, before anything is stored. A new fetcher must use `attempt()`. The nightly run gives no strike for it, but it counts towards the circuit breaker. A 404 is an answer, not a lost connection. Test-pinned: `tests/test_sources.py`
+- **What the fix looks like**: every request to Yahoo, SEC, FMP and the stored history is retried twice, then remembered as unanswered. The engine raises `SourceUnavailable` while any remain, before anything is stored. A new fetcher must use `attempt()`. yfinance 1.9 asks again in pieces after a failed statement request; `_ask_for_statements_once` stops that only when the first request never got through (else a slow stock waits twice and is still held back). The pieces must keep working in every other case, or accounts come back empty with no warning. The nightly run gives no strike for it, but it counts towards the circuit breaker. A 404 is an answer, not a lost connection. Test-pinned: `tests/test_sources.py`
 - **Date**: 2026-12-27
 - **Protected until**: permanent
 

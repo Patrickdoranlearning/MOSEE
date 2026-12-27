@@ -211,6 +211,48 @@ def test_statements_stop_at_the_first_one_not_reached(monkeypatch):
     assert request.call_count == 1
 
 
+def in_pieces(monkeypatch, whole):
+    """Yahoo answers short statement requests. `whole` is its answer to the long one."""
+    import json
+    from yfinance.data import YfData
+    from yfinance.scrapers.fundamentals import Financials
+    if not hasattr(Financials, '_fetch_fundamentals_chunked'):
+        pytest.skip('this yfinance never asks in pieces')
+    row = {'meta': {'type': ['annualTotalAssets']}, 'timestamp': [1735603200],
+           'annualTotalAssets': [{'asOfDate': '2024-12-31', 'reportedValue': {'raw': 5.0}}]}
+    asked = []
+
+    def answer(self, url, *args, **kwargs):
+        asked.append(url)
+        kinds = url.split('&type=')[1].split('&')[0].split(',')
+        if len(kinds) > Financials._CHUNK_KEYS:
+            return whole()
+        rows = [row] if 'annualTotalAssets' in kinds else [{'meta': {'type': [kinds[0]]}}]  # listed, but blank
+        return SimpleNamespace(status_code=200, url=url, text=json.dumps({'timeseries': {'result': rows}}))
+    monkeypatch.setattr(YfData, '_make_request', answer)
+    data = YfData()
+    monkeypatch.setattr(data, 'fundamentals_use_chunked', False)
+    return data, Financials(data, 'PIECES'), asked
+
+
+def test_a_statement_address_too_long_for_yahoo_is_still_asked_in_pieces(monkeypatch):
+    _, statements, asked = in_pieces(monkeypatch, lambda: SimpleNamespace(status_code=414, url='https://x', text='too long'))
+    assert statements.get_balance_sheet_time_series('yearly').loc['TotalAssets'].iloc[0] == 5.0
+    assert len(asked) > 2
+    require_all_sources()
+
+
+def test_pieces_switched_on_by_another_stock_still_fetch_this_one(monkeypatch):
+    data, statements, _ = in_pieces(monkeypatch, lambda: pytest.fail('asked for the whole'))
+    data.fundamentals_use_chunked = True
+    try:
+        raise TimeoutError('another request')
+    except TimeoutError as error:
+        error.unanswered_url = 'https://another'
+        sheet = statements.get_balance_sheet_time_series('yearly')
+    assert sheet.loc['TotalAssets'].iloc[0] == 5.0
+
+
 def test_a_new_run_does_not_reuse_answers_from_a_failed_one():
     from MOSEE.data_retrieval import rate_limiter
 
