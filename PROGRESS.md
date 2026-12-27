@@ -10,13 +10,17 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 - **What**: a card on every stock page comparing the last two years of accounts with the company's own earlier years. Three signs: sales, profitability (operating margin, return on capital and gross margin, counted once because one cause moves all three) and debt. Both recent years must be worse, and two signs make "Weaker than its own past". What cannot be tested is "not known", never a pass.
 - **A description, not a forecast**: it does not change any rating, and the past test below gives no reason to let it. The price plays no part.
-- **Today**, on the saved accounts of 6,228 stocks: 549 weaker, 1,148 one sign, 2,376 no signs, 825 cannot tell, 1,330 not checked (banks, insurers, property).
-- **Tested on the past** (each case sees only the years up to then; 180 weaker cases from 129 companies, 3,097 with no signs from 970). Three years on, average profit was under its usual level in 68% against 22%, with a loss year in 47% against 14%. **That gap is mostly the starting point**: weaker companies began at a median of -0.25 times their usual profit, the others at 1.47 times.
-- **Compared like with like** (profit starting at 0 to half its usual level: 36 weaker cases, 103 no signs), a loss year followed in 22% of weaker against 44% of no signs. No sign that it predicts a further fall. The groups are small.
+- **Today**, on the saved accounts of 6,228 stocks: 496 weaker, 1,158 one sign, 2,403 no signs, 841 cannot tell, 1,330 not checked (banks, insurers, property, asset managers, lenders, exchanges).
+- **Tested on the past** (each case sees only the years up to then; 171 weaker cases from 123 companies, 3,101 with no signs from 960). Three years on, average profit was under its usual level in 68% against 22%, with a loss year in 47% against 14%. **Much of that gap is the starting point**: weaker companies began at a median of -0.26 times their usual profit, the others at 1.48 times.
+- **Compared like with like, it was not shown to predict a further fall**, but the groups are small and mixed:
+  - Profit starting at 0 to half its usual level (35 weaker, 103 no signs): a loss year 23% against 42%, average profit under half of usual 34% against 38%.
+  - Starting at 0.5 to 0.8 (21 weaker, 156 no signs): a loss year 14% against 19%, average profit under half of usual 38% against 19%.
+  - 111 of the 171 weaker cases started at a loss. No company with no signs did, so they have nothing to be compared with.
 - **Corrects** the first version of this entry, which gave the raw gap as if the check had predicted it.
-- **Limits**: 132 of the 180 weaker cases are from 2020 to 2022. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested. 2,641 stocks have only two earlier years to compare with, and the card says so. Cyclical businesses (oil, steel, chemicals, semiconductors) are flagged most.
-- **Reviews of the first version**: Astra 6 faults, quant-reviewer 10 findings and 5 conditions. All dealt with.
-- **Checked**: 930 Python and 104 web tests, build.
+- **Limits**: 124 of the 171 weaker cases are from 2020 to 2022. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested. For 3,930 of the 4,057 stocks with a result, at least one sign has only two earlier years to compare with, and the card says so. Cyclical businesses (oil, steel, chemicals, semiconductors) are flagged most. A company still 10% under its usual sales counts as worse even while it recovers.
+- **Counted once**: new debt that also lowers the return on capital is one sign, unless operating profit fell 10% too.
+- **Reviews**: first version, Astra 6 faults and quant-reviewer 5 conditions. Second, Astra 5 smaller faults and quant-reviewer 6 conditions. All dealt with.
+- **Checked**: 962 Python and 104 web tests, build.
 
 ## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
 

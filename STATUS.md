@@ -24,7 +24,7 @@
 ### 2026-12-27 — Is the business weaker than it was? (branch `job/getting-worse`, NOT live)
 - **From**: Patrick: "once it's live, build the check for businesses getting worse". Builds task 3.4 of `plans/PLAN-bagger-methodology.md`, without the ownership parts.
 - **Where**: `MOSEE/scoring/deterioration.py`, saved as `all_metrics.deterioration`, shown by `OwnPastCard.tsx`. No database column. A page shows it once the stock has been refreshed.
-- **Do not let it change a rating**: on past accounts it did not predict a further fall (see `PROGRESS.md`).
+- **Do not let it change a rating**: on past accounts it was not shown to predict a further fall (see `PROGRESS.md`).
 - **Next, Patrick's call**: whether to put the card live.
 
 ### 2026-12-27 — REDUCE and SELL need a reason to leave (branch `job/sell-rules`)

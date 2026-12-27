@@ -7,8 +7,8 @@ falling currency does not look like falling sales.
 
 Each sign needs BOTH of the last two years to be worse, so one bad year cannot raise it.
 "Weaker" needs two signs with different causes. Anything that cannot be tested is
-"unknown", never "ok". It describes what has happened: tested on past accounts, it did not
-predict a further fall (see PROGRESS.md, 2026-12-27).
+"unknown", never "ok". It describes what has happened: a test on past accounts did not show
+that it predicts a further fall (see PROGRESS.md, 2026-12-27).
 """
 import math
 from statistics import median
@@ -21,8 +21,9 @@ MIN_EARLIER_YEARS = 2  # so four years in a row is the least that can be tested
 MAX_EARLIER_YEARS = 5
 SIGNS_NEEDED = 2
 
-SALES_FALL = 0.05        # over the two years together...
+SALES_FALL = 0.05        # over the two years together, ending under the usual level...
 SALES_BELOW = 0.10       # ...or both years this far under the usual level
+PROFIT_BELOW = 0.10      # operating profit this far down is a cause of its own, apart from new debt
 MARGIN_POINTS = 0.02     # margins and returns must fall by this many points...
 MARGIN_SHARE = 0.20      # ...and by this share of their usual level
 GROSS_SHARE = 0.10       # gross margins move less
@@ -43,7 +44,7 @@ def _years(rows) -> Dict[int, float]:
     for row in rows if isinstance(rows, (list, tuple)) else ():
         try:
             year, value = int(row["year"]), float(row["value"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             continue
         if math.isfinite(value):
             result[year] = value
@@ -59,8 +60,8 @@ def _run(series: Dict[int, float], last_year: Optional[int]) -> List[int]:
     return run[::-1]
 
 
-def _sign(name: str, status: str, detail: str) -> Dict[str, Any]:
-    return {"name": name, "status": status, "detail": detail}
+def _sign(name: str, status: str, detail: str, earlier: int = 0) -> Dict[str, Any]:
+    return {"name": name, "status": status, "detail": detail, "earlier": earlier}
 
 
 def _too_short(name: str, run: List[int]) -> Dict[str, Any]:
@@ -80,17 +81,18 @@ def _sales(sales: Dict[int, float], last_year, currency) -> Dict[str, Any]:
         return _too_short(name, run)
     if min(sales[y] for y in run) <= 0:
         return _sign(name, UNKNOWN, "The accounts show a year with no sales")
+    earlier = len(run) - RECENT_YEARS
     start, middle, last = (sales[y] for y in run[-3:])
     usual = median(sales[y] for y in run[:-RECENT_YEARS])
     detail = f"{last / start - 1:+.0%} from {run[-3]} to {run[-1]}"
-    if last < middle < start and _at_least(1 - last / start, SALES_FALL):
-        return _sign(name, WORSE, f"Fell two years in a row, {detail}")
+    if last < middle < start and last < usual and _at_least(1 - last / start, SALES_FALL):
+        return _sign(name, WORSE, f"Fell two years in a row, {detail}", earlier)
     if all(_at_least(1 - s / usual, SALES_BELOW) for s in (middle, last)):
         return _sign(name, WORSE, f"{1 - middle / usual:.0%} then {1 - last / usual:.0%} under their usual level "
-                                  f"in {run[-2]} and {run[-1]}")
+                                  f"in {run[-2]} and {run[-1]}", earlier)
     if currency in HIGH_INFLATION:
         return _sign(name, UNKNOWN, f"{detail}, but high inflation can hide a fall")
-    return _sign(name, OK, detail)
+    return _sign(name, OK, detail, earlier)
 
 
 def _level(name: str, series: Dict[int, float], last_year, points: float, share: float) -> Dict[str, Any]:
@@ -104,10 +106,10 @@ def _level(name: str, series: Dict[int, float], last_year, points: float, share:
               f"usually {usual:.1%} in {run[0]} to {run[-3]}")
     fall = max(points, share * abs(usual))
     if all(_at_least(usual - r, fall) for r in recent):
-        return _sign(name, WORSE, detail)
+        return _sign(name, WORSE, detail, len(run) - RECENT_YEARS)
     if usual <= 0 or recent[-1] <= 0:  # a loss that is not getting deeper is no pass
         return _sign(name, UNKNOWN, detail)
-    return _sign(name, OK, detail)
+    return _sign(name, OK, detail, len(run) - RECENT_YEARS)
 
 
 def _debt(debt, cash, ebitda, last_year) -> Dict[str, Any]:
@@ -118,22 +120,30 @@ def _debt(debt, cash, ebitda, last_year) -> Dict[str, Any]:
             load[year] = 0.0
         elif year in ebitda:
             load[year] = net / ebitda[year] if ebitda[year] > 0 else math.inf
+    if owed and last_year is not None and max(owed) > last_year:
+        return _sign(name, UNKNOWN, f"The balance sheet is for {max(owed)}, the profit figures stop at {last_year}")
     run = _run(load, last_year)
     if len(run) < RECENT_YEARS + MIN_EARLIER_YEARS:
         return _too_short(name, run)
     earlier, recent = run[:-RECENT_YEARS], [load[y] for y in run[-RECENT_YEARS:]]
-    usual, usually_owed = median(load[y] for y in earlier), max(median(owed[y] for y in earlier), 0.0)
+    usual, usually_owed = median(load[y] for y in earlier), median(owed[y] for y in earlier)
 
     def show(value):
         return "no operating profit to cover it" if math.isinf(value) else f"{value:.1f}"
     detail = (f"Years of operating profit (before depreciation) to repay net debt: {show(recent[0])} then "
               f"{show(recent[1])} in {run[-2]} and {run[-1]}, usually {show(usual)}")
-    grew = all(_at_least(owed[y] / usually_owed - 1, DEBT_GROWTH) if usually_owed else owed[y] > 0
-               for y in run[-RECENT_YEARS:])
-    if grew and not math.isinf(usual) and all(
-            _at_least(r, DEBT_LEVEL) and _at_least(r - usual, DEBT_RISE) for r in recent):
-        return _sign(name, WORSE, detail)
-    return _sign(name, UNKNOWN if math.isinf(recent[-1]) or math.isinf(usual) else OK, detail)
+    grew = usually_owed <= 0 or all(
+        _at_least(owed[y] / usually_owed - 1, DEBT_GROWTH) for y in run[-RECENT_YEARS:])
+    if grew and all(_at_least(r, DEBT_LEVEL) and _at_least(r - usual, DEBT_RISE) for r in recent):
+        return _sign(name, WORSE, detail, len(earlier))
+    return _sign(name, UNKNOWN if math.isinf(recent[-1]) or math.isinf(usual) else OK, detail, len(earlier))
+
+
+def _profit_fell(ebit: Dict[int, float], last_year) -> bool:
+    """Operating profit itself well under its usual level in both recent years, or never there."""
+    run = _run(ebit, last_year)
+    usual = median(ebit[y] for y in run[:-RECENT_YEARS])
+    return usual <= 0 or all(_at_least(1 - ebit[y] / usual, PROFIT_BELOW) for y in run[-RECENT_YEARS:])
 
 
 def check_deterioration(metrics: Dict[str, Any]) -> Dict[str, Any]:
@@ -160,21 +170,29 @@ def check_deterioration(metrics: Dict[str, Any]) -> Dict[str, Any]:
 
     # A lower gross margin shows again in the operating margin and in the return on capital.
     # One cause, so together they are one sign.
-    parts = [_level("Operating margin", _years(inc.get("operating_margin")), last, MARGIN_POINTS, MARGIN_SHARE),
+    margins = _years(inc.get("operating_margin"))
+    parts = [_level("Operating margin", margins, last, MARGIN_POINTS, MARGIN_SHARE),
              _level("Return on capital", returns, last, RETURN_POINTS, RETURN_SHARE),
              _level("Gross margin", _years(inc.get("gross_margin")), last, MARGIN_POINTS, GROSS_SHARE)]
     if WORSE in (p["status"] for p in parts):
         status = WORSE
-    else:  # a good gross margin does not show that the company makes money
-        status = OK if OK in (p["status"] for p in parts[:2]) else UNKNOWN
+    else:  # a good gross margin does not show that the company makes money, and a loss is no pass
+        loss = any(series.get(last, 1) <= 0 for series in (margins, returns))
+        status = OK if OK in (p["status"] for p in parts[:2]) and not loss else UNKNOWN
     profit = _sign("Profitability", status, ". ".join(
-        f"{p['name']}: {p['detail']}" for p in parts if p["status"] == status) or "Not enough yearly figures")
+        f"{p['name']}: {p['detail']}" for p in parts if p["status"] == status) or "Not enough yearly figures",
+        min((p["earlier"] for p in parts if p["status"] == status), default=0))
     signs = [_sales(sales, last, metrics.get("reporting_currency")), profit,
              _debt(debt, _years(bs.get("cash_and_investments")), ebitda, last)]
     worse = sum(s["status"] == WORSE for s in signs)
+    # New borrowing also lowers the return on capital. Unless profit fell too, that is one cause.
+    if signs[2]["status"] == WORSE and [p["status"] == WORSE for p in parts] == [False, True, False] \
+            and not _profit_fell(ebit, last):
+        worse -= 1
+        signs[2]["detail"] += ". The new debt also lowered the return on capital, so the two count as one sign"
     tested = sum(s["status"] != UNKNOWN for s in signs)
     status = ("weaker" if worse >= SIGNS_NEEDED else "one sign" if worse
               else "no signs" if profit["status"] == OK and tested >= 2 else "cannot tell")
-    earlier = max((len(_run(x, last)) - RECENT_YEARS for x in (sales, _years(inc.get("operating_margin")))), default=0)
-    return {**result, "status": status, "signs": signs, "worse": worse, "tested": tested,
-            "earlier_years": max(earlier, 0)}
+    # The weakest comparison behind any sign that could be tested.
+    earlier = min((s["earlier"] for s in signs if s["status"] != UNKNOWN), default=0)
+    return {**result, "status": status, "signs": signs, "worse": worse, "tested": tested, "earlier_years": earlier}

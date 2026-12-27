@@ -332,7 +332,7 @@ export interface VerdictRationale {
 /** Is the business weaker than its own past? See MOSEE/scoring/deterioration.py. */
 export interface Deterioration {
   status: 'weaker' | 'one sign' | 'no signs' | 'cannot tell' | 'not checked'
-  signs: { name: string; status: 'worse' | 'ok' | 'unknown'; detail: string }[]
+  signs: { name: string; status: 'worse' | 'ok' | 'unknown'; detail: string; earlier: number }[]
   worse: number
   tested: number
   earlier_years: number

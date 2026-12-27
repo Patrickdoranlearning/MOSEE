@@ -102,8 +102,11 @@ def detail(result, name):
     ('sales', 100, (97, 95.1), (97, 95), 'Sales'), ('sales', 100, (90.1, 95), (90, 90), 'Sales'),
     ('gross', .3, (.271, .271), (.27, .27), 'Profitability'), ('gross', .1, (.081, .081), (.08, .08), 'Profitability'),
     ('margin', .2, (.161, .161), (.16, .16), 'Profitability'), ('margin', .05, (.031, .031), (.03, .03), 'Profitability'),
-    ('ebit', 20, (15.1, 15.1), (12, 12), 'Profitability'),  # return on capital: 12.5% to 7.5%
+    ('ebit', 20, (15.1, 15.1), (15, 15), 'Profitability'),  # return on capital: 12.5% to 7.5%
     ('debt', 20, (59, 59), (60, 60), 'Debt'),               # 2.0 years of 25, net of 10 cash
+    ('debt', 60, (84, 84), (85, 85), 'Debt'),               # from 2.0 years, a rise of 1.0
+    ('ebit', 10, (5.3, 5.3), (5.2, 5.2), 'Profitability'),  # return on capital: 6.25% to 3.25%
+    ('sales', 100, (90.5, 90.6), (90, 90), 'Sales'),
 ])
 def test_exactly_on_each_limit_counts_and_just_inside_does_not(field, before, just, over, name):
     assert signs(check_deterioration(company(**{field: (before,) * 5 + just})))[name] == 'ok'
@@ -174,3 +177,102 @@ def test_reported_ebitda_wins_over_the_worked_out_one():
     metrics = company(debt=(20,) * 5 + (60, 60))
     metrics['financial_statements']['income_statement']['ebitda'] = rows((100,) * 7)
     assert signs(check_deterioration(metrics))['Debt'] == 'ok'
+
+
+def test_sales_that_fell_from_a_peak_but_are_still_above_usual_are_not_weaker():
+    assert signs(check_deterioration(company(sales=(100,) * 4 + (200, 150, 120))))['Sales'] == 'ok'
+    assert signs(check_deterioration(company(sales=(100,) * 4 + (200, 150, 99))))['Sales'] == 'worse'
+
+
+def test_high_inflation_hides_growth_but_not_a_fall():
+    assert signs(check_deterioration({**company(sales=(100,) * 5 + (70, 80)), 'reporting_currency': 'TRY'}))['Sales'] == 'worse'
+    steady = check_deterioration({**company(), 'reporting_currency': 'TRY'})
+    assert steady['tested'] == 2 and steady['status'] == 'no signs'
+
+
+def test_no_signs_needs_profitability_and_one_more():
+    only_profit = check_deterioration(company(sales=(), debt=(20,) * 7, cash=()))
+    assert only_profit['tested'] == 1 and only_profit['status'] == 'cannot tell'
+    loss_with_net_cash = check_deterioration(company(margin=(-.1,) * 7, ebit=(-10,) * 7, cash=(500,) * 7))
+    assert loss_with_net_cash['tested'] == 2 and loss_with_net_cash['status'] == 'cannot tell'
+
+
+@pytest.mark.parametrize('margin,ebit', [
+    ((0,) * 5 + (.05, .05), (0,) * 5 + (5, 5)),      # broke even before
+    ((.01,) * 5 + (.01, 0), (1,) * 5 + (1, 0)),      # breaks even now
+    ((-.5,) * 5 + (-.55, -.55), (-10,) * 7),         # not deep enough to be worse
+    ((-3.5,) * 7, (20,) * 7),                        # bad sales data: the two figures disagree
+    ((.2,) * 7, (1,) * 6 + (-1,)),
+])
+def test_no_profit_is_not_known_and_shows_the_figures(margin, ebit):
+    result = check_deterioration(company(margin=margin, ebit=ebit))
+    assert signs(result)['Profitability'] == 'unknown' and 'usually' in detail(result, 'Profitability')
+
+
+def test_return_on_capital_can_stand_in_for_a_missing_margin():
+    assert signs(check_deterioration(company(margin=())))['Profitability'] == 'ok'
+
+
+def test_usual_leaves_out_the_two_recent_years():
+    four = dict(sales=(100, 100, 88, 89), margin=(.2, .2, .15, .15))
+    result = signs(check_deterioration(company(**four)))
+    assert result['Sales'] == 'worse' and result['Profitability'] == 'worse'
+
+
+HALF_PROFIT = (20,) * 5 + (5, 5)  # 10 before depreciation
+
+
+@pytest.mark.parametrize('case,expected', [
+    (dict(debt=(60,) * 5 + (65, 65), ebit=HALF_PROFIT), 'worse'),            # net debt up exactly 10%
+    (dict(debt=(60,) * 5 + (64.9, 64.9), ebit=HALF_PROFIT), 'ok'),
+    (dict(debt=(60,) * 5 + (60, 70), ebit=HALF_PROFIT), 'ok'),               # up in one year only
+    (dict(debt=(30, 60, 60, 60, 60, 62, 62), ebit=HALF_PROFIT), 'ok'),       # usual is the middle, not the least
+    (dict(debt=(60,) * 5 + (66, 110)), 'ok'),                                # heavy in one year only
+    (dict(debt=(110,) * 5 + (122, 122)), 'ok'),                              # always heavy
+    (dict(debt=(5,) * 5 + (100, 100)), 'worse'),                             # net cash before
+    (dict(debt=(100,) * 7, ebit=(-9,) * 5 + (20, 20)), 'unknown'),           # nothing usual to compare with
+    (dict(ebit=(20,) * 5 + (-9, 20)), 'ok'),                                 # profit is back
+    (dict(ebit=(20,) * 5 + (-5, -5)), 'unknown'),                            # exactly nothing to cover it
+])
+def test_debt_cases(case, expected):
+    assert signs(check_deterioration(company(**case)))['Debt'] == expected
+
+
+def test_a_newer_balance_sheet_than_profit_figures_is_not_known():
+    metrics = company()
+    for key in ('total_debt', 'cash_and_investments'):
+        metrics['financial_statements']['balance_sheet'][key].append({'year': LAST + 1, 'value': 5000})
+    result = check_deterioration(metrics)
+    assert signs(result)['Debt'] == 'unknown' and str(LAST + 1) in detail(result, 'Debt')
+
+
+def test_new_borrowing_alone_is_one_sign_not_two():
+    borrowed = (20,) * 5 + (140, 140)
+    result = check_deterioration(company(debt=borrowed))
+    assert signs(result) == {'Sales': 'ok', 'Profitability': 'worse', 'Debt': 'worse'}
+    assert result['worse'] == 1 and result['status'] == 'one sign' and 'count as one sign' in detail(result, 'Debt')
+    for ebit, status in ((18.1, 'one sign'), (18, 'weaker')):  # profit down 10% is a cause of its own
+        assert check_deterioration(company(debt=borrowed, ebit=(20,) * 5 + (ebit,) * 2))['status'] == status
+    assert check_deterioration(company(debt=borrowed, ebit=(20,) * 5 + (18, 20)))['status'] == 'one sign'
+    assert check_deterioration(company(debt=borrowed, margin=LOWER_MARGIN))['status'] == 'weaker'
+    assert check_deterioration(company(debt=borrowed, gross=(.4,) * 5 + (.3, .3)))['status'] == 'weaker'
+    assert check_deterioration(company(debt=borrowed, sales=FALLING_SALES))['status'] == 'weaker'
+
+
+@pytest.mark.parametrize('short', ['sales', 'margin', 'equity', 'gross', 'cash'])
+def test_earlier_years_is_the_weakest_comparison_used(short):
+    full = dict(sales=(100,) * 9, margin=(.2,) * 9, equity=(100,) * 9, gross=(.4,) * 9, cash=(10,) * 9,
+                ebit=(20,) * 9, debt=(20,) * 9, depreciation=(5,) * 9)
+    assert check_deterioration(company(**full))['earlier_years'] == 5
+    assert check_deterioration(company(**{**full, short: full[short][-4:]}))['earlier_years'] == 2
+
+
+def test_a_sign_that_was_not_tested_does_not_count_towards_earlier_years():
+    result = check_deterioration(company(sales=(100,) * 3))
+    assert signs(result)['Sales'] == 'unknown' and result['earlier_years'] == 5
+
+
+def test_a_broken_year_is_skipped():
+    metrics = company()
+    metrics['financial_statements']['income_statement']['revenue'].append({'year': float('inf'), 'value': 1})
+    assert check_deterioration(metrics)['status'] == 'no signs'

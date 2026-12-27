@@ -32,9 +32,9 @@ export function OwnPastCard({ result }: { result: Deterioration | null | undefin
       </ul>
       <p className="mt-3 text-xs text-gray-600">
         This compares the last two years of accounts with the years before.
-        {result.earlier_years === 2 && ' There are only two earlier years here, and they may have been unusually good or bad.'}
+        {result.earlier_years === 2 && ' For at least one of them there are only two earlier years, which may have been unusually good or bad.'}
         {' '}It does not change the rating, and it is not a reason to sell on its own. It shows what has happened, not what comes next:
-        tested on past accounts, it did not predict a further fall.
+        a test on past accounts did not show that it predicts a further fall.
       </p>
     </section>
   )
