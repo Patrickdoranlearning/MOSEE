@@ -1,6 +1,6 @@
 'use client'
 
-import { signIn } from 'next-auth/react'
+import { getProviders, signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 
@@ -16,7 +16,7 @@ export default function SignupPage() {
 
   useEffect(() => {
     setMounted(true)
-    fetch('/api/auth/providers').then(r => r.json()).then(d => setGoogleEnabled(d.google)).catch(() => {})
+    getProviders().then(providers => setGoogleEnabled(Boolean(providers?.google))).catch(() => {})
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -46,7 +46,7 @@ export default function SignupPage() {
         redirect: false,
       })
 
-      if (result?.error) {
+      if (!result || result.error) {
         // Account created but auto sign-in failed — redirect to login
         window.location.href = '/login'
       } else {

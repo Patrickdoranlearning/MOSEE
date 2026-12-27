@@ -1,6 +1,6 @@
 'use client'
 
-import { signIn } from 'next-auth/react'
+import { getProviders, signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useState, useEffect, Suspense } from 'react'
@@ -28,7 +28,7 @@ function LoginForm() {
   }, [searchParams])
 
   useEffect(() => {
-    fetch('/api/auth/providers').then(r => r.json()).then(d => setGoogleEnabled(d.google)).catch(() => {})
+    getProviders().then(providers => setGoogleEnabled(Boolean(providers?.google))).catch(() => {})
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -43,7 +43,9 @@ function LoginForm() {
         redirect: false,
       })
 
-      if (result?.error) {
+      // No answer at all means the sign-in was never sent.
+      if (!result) throw new Error('Sign-in was not sent')
+      if (result.error) {
         setError('Invalid email or password')
         setLoading(false)
         return
