@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
 import type { SkillInvestment, SkillStatus } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
 const STATUS_OPTIONS: { value: SkillStatus; label: string }[] = [
   { value: 'planned', label: 'Planned' },
@@ -18,6 +18,7 @@ const STATUS_BADGE: Record<SkillStatus, string> = {
 }
 
 export default function SkillsPage() {
+  const money = useMoney()
   const [skills, setSkills] = useState<SkillInvestment[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -132,7 +133,7 @@ export default function SkillsPage() {
             Total Invested
           </p>
           <p className="text-3xl font-bold text-gray-900 mt-1">
-            {formatWealthCurrency(totalInvested)}
+            {money(totalInvested)}
           </p>
           <p className="text-xs text-gray-400 mt-1">
             {skills.length} skill investment{skills.length !== 1 ? 's' : ''}
@@ -143,7 +144,7 @@ export default function SkillsPage() {
             Expected Income Increase
           </p>
           <p className="text-2xl font-bold text-green-600 mt-1">
-            {totalExpectedIncome > 0 ? formatWealthCurrency(totalExpectedIncome) : '--'}
+            {totalExpectedIncome > 0 ? money(totalExpectedIncome) : '--'}
           </p>
           <p className="text-xs text-gray-400 mt-1">Projected annual uplift</p>
         </div>
@@ -323,12 +324,12 @@ export default function SkillsPage() {
                         )}
                       </td>
                       <td className="px-5 py-3 text-gray-900 font-medium text-right tabular-nums">
-                        {Number(skill.cost) > 0 ? formatWealthCurrency(Number(skill.cost)) : '--'}
+                        {Number(skill.cost) > 0 ? money(Number(skill.cost)) : '--'}
                       </td>
                       <td className="px-5 py-3 text-right tabular-nums">
                         {Number(skill.expected_income_increase) > 0 ? (
                           <span className="text-green-600 font-medium">
-                            {formatWealthCurrency(Number(skill.expected_income_increase))}
+                            {money(Number(skill.expected_income_increase))}
                           </span>
                         ) : (
                           <span className="text-gray-400">--</span>

@@ -1,8 +1,11 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/auth'
+import { CurrencyProvider } from '@/components/wealth-tree/Currency'
+import { getCurrency } from '@/lib/wealth-tree-db'
 
 const NAV_ITEMS = [
+  { href: '/wealth-tree/money', label: 'My Money', icon: 'M3 6h18v12H3zM15 12h6M12 6V4H5a2 2 0 00-2 2' },
   { href: '/wealth-tree', label: 'Dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0h4' },
   { href: '/wealth-tree/income', label: 'Income', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
   { href: '/wealth-tree/expenses', label: 'Expenses', icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z' },
@@ -34,10 +37,11 @@ export default async function WealthTreeLayout({
 }) {
   const session = await auth()
 
-  if (!session?.user) {
+  if (!session?.user?.id) {
     redirect('/login')
   }
 
+  const currency = await getCurrency(session.user.id)
   const userName = session.user.name || session.user.email || 'User'
 
   return (
@@ -100,7 +104,7 @@ export default async function WealthTreeLayout({
 
       {/* Main content */}
       <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {children}
+        <CurrencyProvider currency={currency}>{children}</CurrencyProvider>
       </div>
     </div>
   )

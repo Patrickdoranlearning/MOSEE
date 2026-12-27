@@ -25,6 +25,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing query parameter "q"' }, { status: 400 })
   }
 
+  // MOSEE only analyses companies, but a person can own a fund.
+  const types = request.nextUrl.searchParams.get('funds') ? ['EQUITY', 'ETF'] : ['EQUITY']
+
   const url =
     'https://query2.finance.yahoo.com/v1/finance/search?q=' +
     encodeURIComponent(q) +
@@ -47,7 +50,7 @@ export async function GET(request: NextRequest) {
     const quotes: YahooQuote[] = Array.isArray(data?.quotes) ? data.quotes : []
 
     const results: TickerSearchResult[] = quotes
-      .filter((qt) => qt.quoteType === 'EQUITY' && qt.symbol)
+      .filter((qt) => types.includes(qt.quoteType ?? '') && qt.symbol)
       .map((qt) => ({
         symbol: qt.symbol as string,
         name: qt.shortname || qt.longname || (qt.symbol as string),

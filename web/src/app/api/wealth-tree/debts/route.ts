@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getDebts, createDebt } from '@/lib/wealth-tree-db'
+import { forSignedIn, found, rowId } from '@/lib/wealth-api'
+import { getDebts, createDebt, deleteDebt } from '@/lib/wealth-tree-db'
 
 export async function GET() {
   try {
@@ -46,3 +47,7 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const DELETE = forSignedIn(async (request, userId) => {
+  found(await deleteDebt(userId, rowId(request.nextUrl.searchParams.get('id'))))
+})

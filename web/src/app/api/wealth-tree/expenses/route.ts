@@ -72,7 +72,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 })
     }
 
-    const deleted = await deleteExpenseEntry(session.user.id, id)
+    const deleted = await deleteExpenseEntry(session.user.id, id, searchParams.get('repeats') === '1')
     if (!deleted) {
       return NextResponse.json({ error: 'Entry not found' }, { status: 404 })
     }

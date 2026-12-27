@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
 import type { DebtEntry, DebtType } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
 const DEBT_TYPE_OPTIONS: { value: DebtType; label: string }[] = [
   { value: 'mortgage', label: 'Mortgage' },
@@ -15,6 +15,7 @@ const DEBT_TYPE_OPTIONS: { value: DebtType; label: string }[] = [
 ]
 
 export default function DebtsPage() {
+  const money = useMoney()
   const [debts, setDebts] = useState<DebtEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -32,8 +33,7 @@ export default function DebtsPage() {
     try {
       const res = await fetch('/api/wealth-tree/debts')
       if (!res.ok) throw new Error('Failed to fetch debts')
-      const data = await res.json()
-      setDebts(data.debts || [])
+      setDebts(await res.json())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load data')
     } finally {
@@ -67,8 +67,8 @@ export default function DebtsPage() {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error || 'Failed to add debt')
       }
-      const data = await res.json()
-      setDebts((prev) => [...prev, data.debt].sort((a, b) => Number(b.current_balance) - Number(a.current_balance)))
+      const debt = await res.json()
+      setDebts((prev) => [...prev, debt].sort((a, b) => Number(b.current_balance) - Number(a.current_balance)))
       setName('')
       setBalance('')
       setInterestRate('')
@@ -120,7 +120,7 @@ export default function DebtsPage() {
         <div className="bg-white border border-gray-200 rounded-lg p-5 border-l-4 border-l-red-400">
           <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Total Debt</p>
           <p className="text-3xl font-bold text-gray-900 mt-1">
-            {formatWealthCurrency(totalDebt)}
+            {money(totalDebt)}
           </p>
           <p className="text-xs text-gray-400 mt-1">
             {debts.length} active debt{debts.length !== 1 ? 's' : ''}
@@ -131,7 +131,7 @@ export default function DebtsPage() {
             Monthly Payments
           </p>
           <p className="text-2xl font-bold text-gray-900 mt-1">
-            {formatWealthCurrency(totalMonthlyPayments)}
+            {money(totalMonthlyPayments)}
           </p>
           <p className="text-xs text-gray-400 mt-1">Total across all debts</p>
         </div>
@@ -293,7 +293,7 @@ export default function DebtsPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3 text-gray-900 font-medium text-right tabular-nums">
-                        {formatWealthCurrency(Number(debt.current_balance))}
+                        {money(Number(debt.current_balance))}
                       </td>
                       <td className="px-5 py-3 text-right tabular-nums">
                         {rate > 0 ? (
@@ -306,7 +306,7 @@ export default function DebtsPage() {
                       </td>
                       <td className="px-5 py-3 text-gray-700 text-right tabular-nums">
                         {Number(debt.monthly_payment) > 0
-                          ? formatWealthCurrency(Number(debt.monthly_payment))
+                          ? money(Number(debt.monthly_payment))
                           : '--'}
                       </td>
                       <td className="px-5 py-3">

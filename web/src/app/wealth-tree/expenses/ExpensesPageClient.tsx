@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
 import type { ExpenseEntry, ExpenseCategory, RecurrenceFrequency } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
 const CATEGORY_OPTIONS: { value: ExpenseCategory; label: string }[] = [
   { value: 'housing', label: 'Housing' },
@@ -50,6 +50,7 @@ interface PieData {
 }
 
 export default function ExpensesPageClient() {
+  const money = useMoney()
   const [entries, setEntries] = useState<ExpenseEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -105,6 +106,8 @@ export default function ExpensesPageClient() {
       const data = await res.json()
       const newEntry = data.entry || data
       setEntries((prev) => [newEntry, ...prev])
+      // One dated back may have repeats already.
+      if (newEntry.recurrence_frequency) await fetchEntries()
       setAmount('')
       setFrequency('')
       setNotes('')
@@ -115,10 +118,15 @@ export default function ExpensesPageClient() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete({ id, recurrence_frequency }: ExpenseEntry) {
     setDeletingId(id)
+    setError(null)
     try {
-      const res = await fetch(`/api/wealth-tree/expenses?id=${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/wealth-tree/expenses?id=${id}${recurrence_frequency ? '&repeats=1' : ''}`, { method: 'DELETE' })
+      if (res.status === 404) {
+        await fetchEntries()
+        throw new Error('That entry changed on another page, so it was not deleted. Check the list before you try again.')
+      }
       if (!res.ok) throw new Error('Failed to delete entry')
       setEntries((prev) => prev.filter((entry) => entry.id !== id))
     } catch (e) {
@@ -128,10 +136,10 @@ export default function ExpensesPageClient() {
     }
   }
 
-  // Monthly total and pie chart data
+  // Monthly total and pie chart data. A payment dated ahead counts from its day.
   const now = new Date()
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  const monthEntries = entries.filter((e) => e.entry_date.startsWith(currentMonth))
+  const monthEntries = entries.filter((e) => e.entry_date.startsWith(currentMonth) && e.entry_date.slice(0, 10) <= todayString())
   const monthlyTotal = monthEntries.reduce((sum, e) => sum + Number(e.amount), 0)
 
   // Group by category for pie chart
@@ -166,7 +174,7 @@ export default function ExpensesPageClient() {
             This Month&apos;s Expenses
           </p>
           <p className="text-3xl font-bold text-gray-900 mt-1">
-            {formatWealthCurrency(monthlyTotal)}
+            {money(monthlyTotal)}
           </p>
           <p className="text-xs text-gray-400 mt-2">
             {monthEntries.length} transaction{monthEntries.length !== 1 ? 's' : ''} this month
@@ -199,7 +207,7 @@ export default function ExpensesPageClient() {
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value) => formatWealthCurrency(Number(value))}
+                    formatter={(value) => money(Number(value))}
                     contentStyle={{
                       fontSize: '12px',
                       borderRadius: '8px',
@@ -339,7 +347,7 @@ export default function ExpensesPageClient() {
                     <td className="px-5 py-3 text-gray-700 whitespace-nowrap">{entry.entry_date}</td>
                     <td className="px-5 py-3 text-gray-700 capitalize">{entry.category.replace('_', ' ')}</td>
                     <td className="px-5 py-3 text-gray-900 font-medium text-right tabular-nums">
-                      {formatWealthCurrency(Number(entry.amount))}
+                      {money(Number(entry.amount))}
                     </td>
                     <td className="px-5 py-3 text-gray-500">
                       {entry.recurrence_frequency ? (
@@ -347,7 +355,7 @@ export default function ExpensesPageClient() {
                           {FREQUENCY_BADGES[entry.recurrence_frequency]?.label || entry.recurrence_frequency}
                           {!entry.recurring_parent_id && <span className="ml-1" title="Template">&#8635;</span>}
                         </span>
-                      ) : entry.recurring_parent_id ? (
+                      ) : entry.is_recurring ? (
                         <span className="text-xs text-gray-400">Auto</span>
                       ) : (
                         <span className="text-xs text-gray-400">One-time</span>
@@ -358,7 +366,7 @@ export default function ExpensesPageClient() {
                     </td>
                     <td className="px-5 py-3">
                       <button
-                        onClick={() => handleDelete(entry.id)}
+                        onClick={() => handleDelete(entry)}
                         disabled={deletingId === entry.id}
                         className="text-gray-400 hover:text-red-600 disabled:opacity-40 transition-colors"
                         title="Delete entry"

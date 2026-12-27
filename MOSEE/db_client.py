@@ -544,6 +544,16 @@ def init_database():
         )
     """)
 
+    # Password tries per email and per address (website only: web/src/lib/login-limit.ts)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_login_attempts (
+            key TEXT PRIMARY KEY,
+            tries INTEGER NOT NULL,
+            window_start TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+    """)
+    cur.execute("ALTER TABLE mosee_login_attempts ENABLE ROW LEVEL SECURITY")
+
     # My picks: each person's own list of stocks (website: web/src/lib/db.ts)
     cur.execute("""
         CREATE TABLE IF NOT EXISTS mosee_user_picks (
@@ -624,6 +634,18 @@ def init_database():
         EXCEPTION WHEN others THEN NULL;
         END $$;
     """)
+    # A repeating entry exists once per date, also when two pages load at the same time.
+    # Old double entries would stop the index, and must not stop the rest of the setup.
+    cur.execute("""
+        DO $$ BEGIN
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_wt_income_repeat
+            ON wt_income(recurring_parent_id, entry_date) WHERE recurring_parent_id IS NOT NULL;
+        EXCEPTION WHEN unique_violation THEN
+            RAISE WARNING 'wt_income holds double repeats: remove them, then run this again';
+        END $$;
+    """)
+    # Day of the month a repeat belongs to, kept when a shorter month moved it. NULL = entry_date's.
+    cur.execute("ALTER TABLE wt_income ADD COLUMN IF NOT EXISTS repeat_day SMALLINT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_expenses (
@@ -651,6 +673,18 @@ def init_database():
         EXCEPTION WHEN others THEN NULL;
         END $$;
     """)
+    # A repeating entry exists once per date, also when two pages load at the same time.
+    # Old double entries would stop the index, and must not stop the rest of the setup.
+    cur.execute("""
+        DO $$ BEGIN
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_wt_expenses_repeat
+            ON wt_expenses(recurring_parent_id, entry_date) WHERE recurring_parent_id IS NOT NULL;
+        EXCEPTION WHEN unique_violation THEN
+            RAISE WARNING 'wt_expenses holds double repeats: remove them, then run this again';
+        END $$;
+    """)
+    # Day of the month a repeat belongs to, kept when a shorter month moved it. NULL = entry_date's.
+    cur.execute("ALTER TABLE wt_expenses ADD COLUMN IF NOT EXISTS repeat_day SMALLINT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_savings (
@@ -684,6 +718,9 @@ def init_database():
         )
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_wt_investments_user ON wt_investments(user_id)")
+    # What purchase_price and current_value are in, major units (GBP not pence).
+    # NULL = the currency of the person's profile.
+    cur.execute("ALTER TABLE wt_investments ADD COLUMN IF NOT EXISTS currency TEXT")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_net_worth (

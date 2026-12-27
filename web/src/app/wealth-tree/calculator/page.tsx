@@ -13,7 +13,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 import type { GrowthProjection, DebtPayoffSchedule } from '@/types/wealth-tree'
 
 type CalcTab = 'compound' | 'debt'
@@ -23,13 +23,14 @@ function CustomTooltip({ active, payload, label }: {
   payload?: Array<{ name: string; value: number; color: string }>
   label?: string
 }) {
+  const money = useMoney()
   if (!active || !payload || payload.length === 0) return null
   return (
     <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3">
       <p className="font-medium text-gray-900 mb-2">Year {label}</p>
       {payload.map((entry, index) => (
         <p key={index} className="text-sm" style={{ color: entry.color }}>
-          {entry.name}: {formatWealthCurrency(entry.value)}
+          {entry.name}: {money(entry.value)}
         </p>
       ))}
     </div>
@@ -37,6 +38,7 @@ function CustomTooltip({ active, payload, label }: {
 }
 
 export default function CalculatorPage() {
+  const money = useMoney()
   const [activeTab, setActiveTab] = useState<CalcTab>('compound')
 
   // ─── Compound growth state (unchanged) ─────────────────────
@@ -171,17 +173,15 @@ export default function CalculatorPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Initial Amount</label>
             <div className="relative">
-              <span className="absolute left-3 top-2 text-gray-400">$</span>
               <input type="number" value={initialAmount} onChange={e => setInitialAmount(Number(e.target.value))}
-                className="w-full pl-7 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Contribution</label>
             <div className="relative">
-              <span className="absolute left-3 top-2 text-gray-400">$</span>
               <input type="number" value={monthlyContribution} onChange={e => setMonthlyContribution(Number(e.target.value))}
-                className="w-full pl-7 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
           </div>
           <div>
@@ -213,20 +213,20 @@ export default function CalculatorPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Final Value (Nominal)</p>
-              <p className="text-2xl font-bold text-gray-900">{formatWealthCurrency(finalNominal)}</p>
+              <p className="text-2xl font-bold text-gray-900">{money(finalNominal)}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Final Value (Real)</p>
-              <p className="text-2xl font-bold text-green-600">{formatWealthCurrency(finalReal)}</p>
+              <p className="text-2xl font-bold text-green-600">{money(finalReal)}</p>
               <p className="text-xs text-gray-400 mt-1">Adjusted for {inflationRate}% inflation</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Total Contributed</p>
-              <p className="text-2xl font-bold text-blue-600">{formatWealthCurrency(totalContributed)}</p>
+              <p className="text-2xl font-bold text-blue-600">{money(totalContributed)}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Investment Growth</p>
-              <p className="text-2xl font-bold text-emerald-600">{formatWealthCurrency(totalGrowth)}</p>
+              <p className="text-2xl font-bold text-emerald-600">{money(totalGrowth)}</p>
               <p className="text-xs text-gray-400 mt-1">
                 {totalContributed > 0 ? `${((totalGrowth / totalContributed) * 100).toFixed(0)}% return on contributions` : ''}
               </p>
@@ -242,7 +242,7 @@ export default function CalculatorPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis dataKey="year" tick={{ fontSize: 12 }} />
                   <YAxis
-                    tickFormatter={(v: number) => formatWealthCurrency(v)}
+                    tickFormatter={(v: number) => money(v)}
                     tick={{ fontSize: 12 }}
                     width={80}
                   />
@@ -297,9 +297,8 @@ export default function CalculatorPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Current Balance</label>
             <div className="relative">
-              <span className="absolute left-3 top-2 text-gray-400">$</span>
               <input type="number" min={0} value={debtBalance} onChange={e => setDebtBalance(Number(e.target.value))}
-                className="w-full pl-7 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
           </div>
           <div>
@@ -310,9 +309,8 @@ export default function CalculatorPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Payment</label>
             <div className="relative">
-              <span className="absolute left-3 top-2 text-gray-400">$</span>
               <input type="number" min={0} value={debtPayment} onChange={e => setDebtPayment(Number(e.target.value))}
-                className="w-full pl-7 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
           </div>
         </div>
@@ -342,12 +340,12 @@ export default function CalculatorPage() {
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Total Interest Paid</p>
-              <p className="text-2xl font-bold text-red-600">{formatWealthCurrency(totalInterestPaid)}</p>
+              <p className="text-2xl font-bold text-red-600">{money(totalInterestPaid)}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-sm text-gray-500">Total Repaid</p>
               <p className="text-2xl font-bold text-gray-900">
-                {formatWealthCurrency(schedule.reduce((sum, row) => sum + (Number(row.payment) || 0), 0))}
+                {money(schedule.reduce((sum, row) => sum + (Number(row.payment) || 0), 0))}
               </p>
               <p className="text-xs text-gray-400 mt-1">Principal + interest</p>
             </div>
@@ -362,7 +360,7 @@ export default function CalculatorPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis dataKey="month" tick={{ fontSize: 12 }} />
                   <YAxis
-                    tickFormatter={(v: number) => formatWealthCurrency(v)}
+                    tickFormatter={(v: number) => money(v)}
                     tick={{ fontSize: 12 }}
                     width={80}
                   />
@@ -412,16 +410,16 @@ export default function CalculatorPage() {
                       <tr key={row.month} className="hover:bg-gray-50">
                         <td className="px-4 py-2 text-gray-700">{row.month}</td>
                         <td className="px-4 py-2 text-right tabular-nums text-gray-900">
-                          {formatWealthCurrency(Number(row.payment))}
+                          {money(Number(row.payment))}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-green-700">
-                          {formatWealthCurrency(Number(row.principal))}
+                          {money(Number(row.principal))}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-red-600">
-                          {formatWealthCurrency(Number(row.interest))}
+                          {money(Number(row.interest))}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-gray-900 font-medium">
-                          {formatWealthCurrency(Number(row.remaining_balance))}
+                          {money(Number(row.remaining_balance))}
                         </td>
                       </tr>
                     ))}

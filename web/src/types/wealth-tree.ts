@@ -1,3 +1,6 @@
+import type { Quote, Valuation } from '@/lib/holdings'
+import type { Verdict } from '@/types/mosee'
+
 /**
  * Wealth Tree Types
  *
@@ -85,10 +88,76 @@ export interface Investment {
   purchase_price: number | null
   quantity: number | null
   current_value: number | null
+  /** Of purchase_price and current_value, in major units. Null = the profile's currency. */
+  currency: string | null
   account: AccountType
   notes: string | null
   created_at: string
   updated_at: string
+}
+
+export interface ValuedInvestment extends Investment, Valuation {
+  /** Null for something without a ticker, or when no price was found. */
+  quote: Quote | null
+}
+
+/** One account and the last balance typed in. */
+export interface SavingsAccount {
+  name: string
+  balance: number
+  day: string
+}
+
+const ACCOUNT_LABELS: Record<string, string> = {
+  emergency: 'Emergency Fund',
+  general: 'General Savings',
+  retirement: 'Retirement',
+  education: 'Education',
+}
+
+/** The Savings page stores four fixed names; any other name is the person's own. */
+export const accountLabel = (name: string) => ACCOUNT_LABELS[name] ?? name
+
+export type RegularKind = 'income' | 'spending'
+
+export interface RegularEntry {
+  id: string
+  label: string
+  amount: number
+  frequency: RecurrenceFrequency
+}
+
+export interface MyShares {
+  id: string
+  ticker: string
+  name: string
+  quantity: number | null
+  /** Per share, in `paid_in`. */
+  paid: number | null
+  paid_in: string
+  quote: Quote | null
+  value: number | null
+  gain: number | null
+  verdict: Verdict | null
+  buy_below: number | null
+}
+
+export interface MyMoney {
+  currency: string
+  shares: MyShares[]
+  savings: SavingsAccount[]
+  income: RegularEntry[]
+  spending: RegularEntry[]
+  totals: {
+    shares: number
+    shares_without_value: number
+    savings: number
+    /** Property, pension and anything else without a ticker. */
+    other: number
+    /** Per average month. */
+    income: number
+    spending: number
+  }
 }
 
 export interface NetWorthSnapshot {
@@ -186,8 +255,12 @@ export interface WealthDashboard {
   savings_rate_target: number
   total_savings: number
   total_investments: number
+  /** Holdings left out of the total because no price or exchange rate was found. */
+  investments_without_value: number
   total_debt: number
   net_worth: number
+  /** The day of the saved snapshot net_worth comes from. Null = worked out now. */
+  net_worth_day: string | null
   emergency_fund_progress: number  // 0-1
   goals_by_tier: Record<TreeTier, { total: number; completed: number }>
   cure_scores: Record<CureNumber, number | null>  // 0-100 health score per cure; null = not tracked
@@ -337,13 +410,36 @@ export const RISK_LABELS: Record<RiskTolerance, string> = {
 
 // ─── Formatting helpers ─────────────────────────────────────
 
-export function formatWealthCurrency(value: number, currency: string = 'USD'): string {
+/** '€', '$', 'CHF': the sign alone, for the shortened amounts below. */
+function currencySign(currency: string): string {
+  return new Intl.NumberFormat('en-IE', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+    .formatToParts(0).find(part => part.type === 'currency')!.value
+}
+
+export function formatWealthCurrency(value: number, currency: string): string {
   const abs = Math.abs(value)
-  const sign = value < 0 ? '-' : ''
-  if (abs >= 1_000_000_000) return `${sign}$${(abs / 1_000_000_000).toFixed(1)}B`
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1)}M`
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1)}K`
-  return `${sign}$${abs.toFixed(2)}`
+  const sign = `${value < 0 ? '-' : ''}${currencySign(currency)}`
+  if (abs >= 1_000_000_000) return `${sign}${(abs / 1_000_000_000).toFixed(1)}B`
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`
+  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}K`
+  return `${sign}${abs.toFixed(2)}`
+}
+
+/** The full amount: €12,345.60, US$99.10. */
+export function formatMoney(value: number, currency: string, decimals = 2): string {
+  return new Intl.NumberFormat('en-IE', {
+    style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+  }).format(value)
+}
+
+/** '2026-12-27' as '27 Dec 2026'. */
+export function showDay(day: string): string {
+  return new Date(day).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
+
+/** ' (price of 3 Dec 2026)' for a price older than any weekend with a holiday beside it. */
+export function oldPriceNote(quote: Quote): string {
+  return Date.now() - Date.parse(quote.day) > 6 * 24 * 60 * 60 * 1000 ? ` (price of ${showDay(quote.day)})` : ''
 }
 
 export function formatPercent(value: number): string {

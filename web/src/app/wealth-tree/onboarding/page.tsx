@@ -47,7 +47,7 @@ export default function OnboardingPage() {
   const [form, setForm] = useState<FormData>({
     name: '',
     current_age: '',
-    currency: 'USD',
+    currency: 'EUR',
     annual_income: '',
     savings_rate_target: '10',
     emergency_fund_target_months: '6',
@@ -95,6 +95,7 @@ export default function OnboardingPage() {
       }
 
       router.push('/wealth-tree')
+      router.refresh() // every page shows amounts in the currency just chosen
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
     } finally {

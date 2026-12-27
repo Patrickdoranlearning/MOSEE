@@ -3,22 +3,19 @@
 import { useState, useEffect, useCallback } from 'react'
 import { SavingsRateGauge } from '@/components/wealth-tree/SavingsRateGauge'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
-import type { SavingsEntry } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { accountLabel, type SavingsAccount, type SavingsEntry } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
-const ACCOUNT_TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: 'emergency', label: 'Emergency Fund' },
-  { value: 'general', label: 'General Savings' },
-  { value: 'retirement', label: 'Retirement' },
-  { value: 'education', label: 'Education' },
-]
+const STANDARD_ACCOUNTS = ['emergency', 'general', 'retirement', 'education']
 
 function todayString(): string {
   return new Date().toISOString().split('T')[0]
 }
 
 export default function SavingsPage() {
+  const money = useMoney()
   const [entries, setEntries] = useState<SavingsEntry[]>([])
+  const [accounts, setAccounts] = useState<SavingsAccount[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,6 +41,7 @@ export default function SavingsPage() {
       if (!entriesRes.ok) throw new Error('Failed to fetch savings entries')
       const entriesData = await entriesRes.json()
       setEntries(entriesData.entries || [])
+      setAccounts(entriesData.accounts || [])
 
       if (dashRes.ok) {
         const dashData = await dashRes.json()
@@ -63,7 +61,7 @@ export default function SavingsPage() {
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
-    if (!amount || Number(amount) <= 0) return
+    if (!amount || !(Number(amount) >= 0)) return // 0 is an empty account
     setSubmitting(true)
     setError(null)
 
@@ -82,17 +80,7 @@ export default function SavingsPage() {
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error || 'Failed to add entry')
       }
-      const data = await res.json()
-      // The upsert might update an existing entry, so replace or add
-      setEntries((prev) => {
-        const existing = prev.findIndex((entry) => entry.id === data.entry.id)
-        if (existing >= 0) {
-          const updated = [...prev]
-          updated[existing] = data.entry
-          return updated
-        }
-        return [data.entry, ...prev]
-      })
+      await fetchData()
       setAmount('')
       setNotes('')
     } catch (e) {
@@ -107,7 +95,7 @@ export default function SavingsPage() {
     try {
       const res = await fetch(`/api/wealth-tree/savings?id=${id}`, { method: 'DELETE' })
       if (!res.ok) throw new Error('Failed to delete entry')
-      setEntries((prev) => prev.filter((entry) => entry.id !== id))
+      await fetchData()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to delete')
     } finally {
@@ -115,15 +103,8 @@ export default function SavingsPage() {
     }
   }
 
-  // Total savings
-  const totalSavings = entries.reduce((sum, e) => sum + Number(e.amount), 0)
-
-  // Group by account type
-  const byAccount = new Map<string, number>()
-  for (const entry of entries) {
-    const key = entry.account_type || 'general'
-    byAccount.set(key, (byAccount.get(key) || 0) + Number(entry.amount))
-  }
+  const byAccount = new Map(accounts.map((account) => [account.name, account.balance]))
+  const totalSavings = accounts.reduce((sum, account) => sum + account.balance, 0)
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
@@ -156,10 +137,10 @@ export default function SavingsPage() {
             Total Saved
           </p>
           <p className="text-3xl font-bold text-gray-900 mt-1">
-            {formatWealthCurrency(totalSavings)}
+            {money(totalSavings)}
           </p>
           <p className="text-xs text-gray-400 mt-2">
-            {entries.length} entries across {byAccount.size} account{byAccount.size !== 1 ? 's' : ''}
+            Latest balance of {byAccount.size} account{byAccount.size !== 1 ? 's' : ''}
           </p>
         </div>
 
@@ -171,12 +152,11 @@ export default function SavingsPage() {
           {byAccount.size > 0 ? (
             <div className="space-y-2">
               {Array.from(byAccount.entries()).map(([account, total]) => {
-                const label = ACCOUNT_TYPE_OPTIONS.find((o) => o.value === account)?.label || account
                 return (
                   <div key={account} className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600 capitalize">{label}</span>
+                    <span className="text-sm text-gray-600">{accountLabel(account)}</span>
                     <span className="text-sm font-medium text-gray-900 tabular-nums">
-                      {formatWealthCurrency(total)}
+                      {money(total)}
                     </span>
                   </div>
                 )
@@ -190,7 +170,7 @@ export default function SavingsPage() {
 
       {/* Add entry form */}
       <div className="bg-white border border-gray-200 rounded-lg p-5">
-        <h2 className="text-sm font-semibold text-gray-900 mb-4">Add Savings Entry</h2>
+        <h2 className="text-sm font-semibold text-gray-900 mb-4">Set a Balance</h2>
         <form onSubmit={handleAdd} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -203,7 +183,7 @@ export default function SavingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Amount</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Balance that day</label>
               <input
                 type="number"
                 min="0"
@@ -216,15 +196,15 @@ export default function SavingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Account Type</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Account</label>
               <select
                 value={accountType}
                 onChange={(e) => setAccountType(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white"
               >
-                {ACCOUNT_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                {[...new Set([...STANDARD_ACCOUNTS, ...byAccount.keys()])].map((name) => (
+                  <option key={name} value={name}>
+                    {accountLabel(name)}
                   </option>
                 ))}
               </select>
@@ -238,7 +218,7 @@ export default function SavingsPage() {
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Monthly emergency fund contribution"
+              placeholder="e.g. After the bonus"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
           </div>
@@ -247,7 +227,7 @@ export default function SavingsPage() {
             disabled={submitting || !amount}
             className="px-5 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {submitting ? 'Saving...' : 'Add Savings'}
+            {submitting ? 'Saving...' : 'Save Balance'}
           </button>
         </form>
       </div>
@@ -262,7 +242,7 @@ export default function SavingsPage() {
       {/* Entries table */}
       <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100">
-          <h2 className="text-sm font-semibold text-gray-900">Savings History</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Past Balances</h2>
         </div>
         {loading ? (
           <div className="p-8 text-center text-sm text-gray-400">Loading...</div>
@@ -278,7 +258,7 @@ export default function SavingsPage() {
                   <th className="px-5 py-2 text-xs font-medium text-gray-500 uppercase">Date</th>
                   <th className="px-5 py-2 text-xs font-medium text-gray-500 uppercase">Account</th>
                   <th className="px-5 py-2 text-xs font-medium text-gray-500 uppercase text-right">
-                    Amount
+                    Balance
                   </th>
                   <th className="px-5 py-2 text-xs font-medium text-gray-500 uppercase">Notes</th>
                   <th className="px-5 py-2 text-xs font-medium text-gray-500 uppercase w-12"></th>
@@ -286,17 +266,14 @@ export default function SavingsPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {entries.map((entry) => {
-                  const label =
-                    ACCOUNT_TYPE_OPTIONS.find((o) => o.value === entry.account_type)?.label ||
-                    entry.account_type
                   return (
                     <tr key={entry.id} className="hover:bg-gray-50">
                       <td className="px-5 py-3 text-gray-700 whitespace-nowrap">
                         {entry.entry_date}
                       </td>
-                      <td className="px-5 py-3 text-gray-700">{label}</td>
+                      <td className="px-5 py-3 text-gray-700">{accountLabel(entry.account_type)}</td>
                       <td className="px-5 py-3 text-gray-900 font-medium text-right tabular-nums">
-                        {formatWealthCurrency(Number(entry.amount))}
+                        {money(Number(entry.amount))}
                       </td>
                       <td className="px-5 py-3 text-gray-500 truncate max-w-[200px]">
                         {entry.notes || '--'}

@@ -46,7 +46,9 @@ function LoginForm() {
       // No answer at all means the sign-in was never sent.
       if (!result) throw new Error('Sign-in was not sent')
       if (result.error) {
-        setError('Invalid email or password')
+        setError(result.code === 'too_many_tries'
+          ? 'Too many tries. Wait 15 minutes, or continue with Google.'
+          : 'Invalid email or password')
         setLoading(false)
         return
       }

@@ -5,7 +5,12 @@
  * Follows the pattern established in db.ts for MOSEE stock analyses.
  */
 
-import { sql } from '@/lib/pg'
+import type { PoolClient, QueryResult } from 'pg'
+import { inTransaction, sql } from '@/lib/pg'
+import { convert, valueHolding, type UsdRates } from '@/lib/holdings'
+import { getQuotes, getUsdRates } from '@/lib/quotes'
+import { getRatings } from '@/lib/db'
+import { datesDue, laterThisMonth, perMonth } from '@/lib/recurring'
 import type {
   WealthProfile,
   IncomeEntry,
@@ -20,6 +25,11 @@ import type {
   TreeTier,
   CureNumber,
   RecurrenceFrequency,
+  MyMoney,
+  RegularEntry,
+  RegularKind,
+  SavingsAccount,
+  ValuedInvestment,
 } from '@/types/wealth-tree'
 
 // ─── Numeric conversion helper ──────────────────────────────
@@ -46,6 +56,12 @@ export async function getWealthProfile(userId: string): Promise<WealthProfile | 
     retirement_age_target: Number(r.retirement_age_target) || 65,
     current_age: toNum(r.current_age),
   } as WealthProfile
+}
+
+/** The person's own currency. Everybody's until they choose: euro. */
+export async function getCurrency(userId: string): Promise<string> {
+  const { rows } = await sql`SELECT currency FROM wt_profiles WHERE user_id = ${userId}`
+  return rows[0]?.currency || 'EUR'
 }
 
 export async function upsertWealthProfile(
@@ -81,107 +97,164 @@ export async function upsertWealthProfile(
 
 // ─── Recurring generation helpers ───────────────────────────
 
-function toDateOnly(raw: unknown): string {
-  // pg returns DATE columns as JS Date objects
-  if (raw instanceof Date) return raw.toISOString().split('T')[0]
-  // Handle ISO strings like "2026-02-27T00:00:00.000Z"
-  const s = String(raw)
-  if (s.includes('T')) return s.split('T')[0]
-  return s
-}
-
-function addInterval(dateStr: string, frequency: RecurrenceFrequency): string {
-  const clean = toDateOnly(dateStr)
-  const d = new Date(clean + 'T00:00:00')
-  switch (frequency) {
-    case 'weekly':
-      d.setDate(d.getDate() + 7)
-      break
-    case 'biweekly':
-      d.setDate(d.getDate() + 14)
-      break
-    case 'monthly': {
-      const origDay = d.getDate()
-      d.setMonth(d.getMonth() + 1)
-      // Clamp to end of month if the original day overflows (e.g., Jan 31 -> Feb 28)
-      if (d.getDate() !== origDay) d.setDate(0)
-      break
-    }
-  }
-  return d.toISOString().split('T')[0]
-}
-
 function todayStr(): string {
   return new Date().toISOString().split('T')[0]
 }
 
-async function generateRecurringIncome(userId: string): Promise<void> {
-  const today = todayStr()
+const REGULAR_TABLES = {
+  income: { table: 'wt_income', label: 'source' },
+  spending: { table: 'wt_expenses', label: 'category' },
+} as const
 
-  // Find all recurring templates (entries that ARE templates, not generated children)
-  const { rows: templates } = await sql`
-    SELECT * FROM wt_income
-    WHERE user_id = ${userId}
-      AND recurrence_frequency IS NOT NULL
-      AND recurring_parent_id IS NULL
-  `
+/** Adds the repeats that have come due. Safe to run twice at once: each date exists once. */
+async function addDueRepeats(
+  userId: string,
+  kind: RegularKind,
+  onlyId: string | null = null,
+  query: (text: string, params: unknown[]) => Promise<QueryResult> = sql.query,
+): Promise<void> {
+  const { table, label } = REGULAR_TABLES[kind]
+  const { rows } = await query(`
+    SELECT t.id, t.recurrence_frequency AS frequency, t.entry_date::text AS first, t.repeat_day,
+           COALESCE((SELECT MAX(c.entry_date) FROM ${table} c WHERE c.recurring_parent_id = t.id), t.entry_date)::text AS latest
+    FROM ${table} t
+    WHERE t.user_id = $1 AND t.recurrence_frequency IS NOT NULL AND t.recurring_parent_id IS NULL
+      AND ($2::uuid IS NULL OR t.id = $2)
+  `, [userId, onlyId])
 
-  for (const tpl of templates) {
-    const freq = tpl.recurrence_frequency as RecurrenceFrequency
-
-    // Find the latest generated entry for this template
-    const { rows: lastRows } = await sql`
-      SELECT MAX(entry_date) as last_date FROM wt_income
-      WHERE recurring_parent_id = ${tpl.id}
-    `
-    const lastDate = lastRows[0]?.last_date
-      ? toDateOnly(lastRows[0].last_date)
-      : null
-
-    // Start from next interval after the latest entry (or after the template date)
-    let nextDate = addInterval(lastDate || toDateOnly(tpl.entry_date), freq)
-
-    while (nextDate <= today) {
-      await sql`
-        INSERT INTO wt_income (user_id, entry_date, source, amount, is_recurring, recurrence_frequency, recurring_parent_id, notes)
-        VALUES (${userId}, ${nextDate}, ${tpl.source}, ${tpl.amount}, true, NULL, ${tpl.id}, ${tpl.notes})
-      `
-      nextDate = addInterval(nextDate, freq)
-    }
+  for (const { id, frequency, first, latest, repeat_day } of rows) {
+    const dates = datesDue(first, frequency, latest, todayStr(), repeat_day)
+    if (dates.length === 0) continue
+    await query(`
+      INSERT INTO ${table} (user_id, entry_date, ${label}, amount, is_recurring, recurring_parent_id, notes)
+      SELECT t.user_id, due.day, t.${label}, t.amount, true, t.id, t.notes
+      FROM ${table} t, unnest($2::date[]) AS due(day)
+      WHERE t.id = $1 AND t.recurrence_frequency IS NOT NULL
+      -- Waits for changeRegular, which may be handing the repeating to a newer entry.
+      FOR UPDATE OF t
+      ON CONFLICT DO NOTHING
+    `, [id, dates])
   }
 }
 
-async function generateRecurringExpenses(userId: string): Promise<void> {
-  const today = todayStr()
+// ─── Regular income and spending (My Money) ─────────────────
 
-  const { rows: templates } = await sql`
-    SELECT * FROM wt_expenses
-    WHERE user_id = ${userId}
-      AND recurrence_frequency IS NOT NULL
-      AND recurring_parent_id IS NULL
-  `
+export async function getRegular(userId: string, kind: RegularKind): Promise<RegularEntry[]> {
+  const { table, label } = REGULAR_TABLES[kind]
+  const { rows } = await sql.query(`
+    SELECT id, ${label} AS label, amount, recurrence_frequency AS frequency FROM ${table}
+    WHERE user_id = $1 AND recurrence_frequency IS NOT NULL AND recurring_parent_id IS NULL
+    ORDER BY created_at
+  `, [userId])
+  return rows.map(row => ({ ...row, amount: Number(row.amount) }) as RegularEntry)
+}
 
-  for (const tpl of templates) {
-    const freq = tpl.recurrence_frequency as RecurrenceFrequency
+export async function addRegular(
+  userId: string,
+  kind: RegularKind,
+  data: { label: string; amount: number; frequency: RecurrenceFrequency },
+): Promise<void> {
+  const { table, label } = REGULAR_TABLES[kind]
+  // A monthly amount belongs to the whole month, so it counts from the 1st.
+  const first = data.frequency === 'monthly' ? `${todayStr().slice(0, 7)}-01` : todayStr()
+  await sql.query(`
+    INSERT INTO ${table} (user_id, entry_date, ${label}, amount, is_recurring, recurrence_frequency)
+    VALUES ($1, $2, $3, $4, true, $5)
+  `, [userId, first, data.label, data.amount, data.frequency])
+}
 
-    const { rows: lastRows } = await sql`
-      SELECT MAX(entry_date) as last_date FROM wt_expenses
-      WHERE recurring_parent_id = ${tpl.id}
-    `
-    const lastDate = lastRows[0]?.last_date
-      ? toDateOnly(lastRows[0].last_date)
-      : null
+type LockedRegular = { first: string; frequency: RecurrenceFrequency; repeat_day: number; just_added: boolean }
 
-    let nextDate = addInterval(lastDate || toDateOnly(tpl.entry_date), freq)
+/** Holds a repeating entry and its repeats, and adds what is due, so nothing can change them meanwhile. */
+async function lockRegular(client: PoolClient, userId: string, kind: RegularKind, id: string): Promise<LockedRegular | null> {
+  const { table } = REGULAR_TABLES[kind]
+  const { rows } = await client.query(`
+    SELECT entry_date::text AS first, recurrence_frequency AS frequency, 
+           -- repeat_day is only set on an entry that took over from an older one.
+           repeat_day IS NULL AND created_at > now() - interval '1 day' AS just_added,
+           COALESCE(repeat_day, EXTRACT(DAY FROM entry_date))::int AS repeat_day FROM ${table}
+    WHERE id = $1 AND user_id = $2 AND recurrence_frequency IS NOT NULL AND recurring_parent_id IS NULL
+    FOR UPDATE
+  `, [id, userId])
+  if (rows.length === 0) return null
+  await client.query(`SELECT id FROM ${table} WHERE recurring_parent_id = $1 FOR UPDATE`, [id])
+  await addDueRepeats(userId, kind, id, (text, params) => client.query(text, params))
+  return rows[0]
+}
 
-    while (nextDate <= today) {
-      await sql`
-        INSERT INTO wt_expenses (user_id, entry_date, category, amount, is_recurring, recurrence_frequency, recurring_parent_id, notes)
-        VALUES (${userId}, ${nextDate}, ${tpl.category}, ${tpl.amount}, true, NULL, ${tpl.id}, ${tpl.notes})
-      `
-      nextDate = addInterval(nextDate, freq)
+/** Past repeats become entries of their own: deleting the first one must not take the others with it. */
+async function endRepeating(client: PoolClient, kind: RegularKind, id: string): Promise<void> {
+  const { table } = REGULAR_TABLES[kind]
+  await client.query(`UPDATE ${table} SET recurrence_frequency = NULL WHERE id = $1`, [id])
+  await client.query(`UPDATE ${table} SET recurring_parent_id = NULL WHERE recurring_parent_id = $1`, [id])
+}
+
+/**
+ * A new amount counts from the current month or week, and earlier entries keep the old one:
+ * the current entry takes over the repeating, and the old one stops.
+ */
+export async function changeRegular(userId: string, kind: RegularKind, id: string, amount: number): Promise<boolean> {
+  const { table, label } = REGULAR_TABLES[kind]
+  return inTransaction(async client => {
+    const regular = await lockRegular(client, userId, kind, id)
+    if (!regular) return false
+    const { rows: [newest] } = await client.query(`
+      SELECT id, entry_date::text AS day FROM ${table} WHERE id = $1 OR recurring_parent_id = $1 ORDER BY entry_date DESC LIMIT 1
+    `, [id])
+
+    const later = regular.frequency === 'monthly' && laterThisMonth(regular.first, newest.day, todayStr(), regular.repeat_day)
+    if (later) {
+      // This month's payment is still to come, so the newest entry is last month's.
+      await endRepeating(client, kind, id)
+      await client.query(`
+        INSERT INTO ${table} (user_id, entry_date, ${label}, amount, is_recurring, recurrence_frequency, repeat_day, notes)
+        SELECT user_id, $2, ${label}, $3, true, $4, $5, notes FROM ${table} WHERE id = $1
+      `, [id, later, amount, regular.frequency, regular.repeat_day])
+    } else if (newest.id === id) {
+      await client.query(`UPDATE ${table} SET amount = $2 WHERE id = $1`, [id, amount])
+    } else {
+      await endRepeating(client, kind, id)
+      await client.query(`
+        UPDATE ${table} SET amount = $2, recurrence_frequency = $3, repeat_day = $4 WHERE id = $1
+      `, [newest.id, amount, regular.frequency, regular.repeat_day])
     }
-  }
+    return true
+  })
+}
+
+/** Stops the repeating. What was already paid stays; one still to come, or for this month and added in the last day, is removed. */
+export async function stopRegular(userId: string, kind: RegularKind, id: string): Promise<boolean> {
+  const { table } = REGULAR_TABLES[kind]
+  return inTransaction(async client => {
+    const regular = await lockRegular(client, userId, kind, id)
+    if (!regular) return false
+    const { rowCount: repeats } = await client.query(`SELECT 1 FROM ${table} WHERE recurring_parent_id = $1 LIMIT 1`, [id])
+    const today = todayStr()
+    const justAdded = regular.just_added && regular.first >= `${today.slice(0, 7)}-01`
+    if (!repeats && (regular.first > today || justAdded)) {
+      await client.query(`DELETE FROM ${table} WHERE id = $1`, [id])
+    } else {
+      await endRepeating(client, kind, id)
+    }
+    return true
+  })
+}
+
+/**
+ * Deletes one entry. Deleting the repeating one also stops it, and its past repeats stay.
+ * `repeats` is what the page showed: an entry that has since started or stopped repeating is kept.
+ */
+async function deleteEntry(userId: string, kind: RegularKind, id: string, repeats: boolean): Promise<boolean> {
+  const { table } = REGULAR_TABLES[kind]
+  return inTransaction(async client => {
+    const { rowCount } = await client.query(`
+      SELECT 1 FROM ${table} WHERE id = $1 AND user_id = $2 AND (recurrence_frequency IS NOT NULL) = $3 FOR UPDATE
+    `, [id, userId, repeats])
+    if (!rowCount) return false
+    await endRepeating(client, kind, id)
+    await client.query(`DELETE FROM ${table} WHERE id = $1`, [id])
+    return true
+  })
 }
 
 // ─── Income ─────────────────────────────────────────────────
@@ -192,7 +265,7 @@ export async function getIncomeEntries(
   endDate?: string
 ): Promise<IncomeEntry[]> {
   // Auto-generate any missing recurring entries before fetching
-  await generateRecurringIncome(userId)
+  await addDueRepeats(userId, 'income')
 
   if (startDate && endDate) {
     const { rows } = await sql`
@@ -203,7 +276,7 @@ export async function getIncomeEntries(
     return rows as unknown as IncomeEntry[]
   }
   const { rows } = await sql`
-    SELECT * FROM wt_income WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 100
+    SELECT * FROM wt_income WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 1000
   `
   return rows as unknown as IncomeEntry[]
 }
@@ -225,12 +298,8 @@ export async function createIncomeEntry(
   return rows[0] as unknown as IncomeEntry
 }
 
-export async function deleteIncomeEntry(userId: string, id: string): Promise<boolean> {
-  // Deleting a template cascades to all generated children via FK ON DELETE CASCADE
-  const { rowCount } = await sql`
-    DELETE FROM wt_income WHERE id = ${id} AND user_id = ${userId}
-  `
-  return (rowCount ?? 0) > 0
+export async function deleteIncomeEntry(userId: string, id: string, repeats: boolean): Promise<boolean> {
+  return deleteEntry(userId, 'income', id, repeats)
 }
 
 // ─── Expenses ───────────────────────────────────────────────
@@ -241,7 +310,7 @@ export async function getExpenseEntries(
   endDate?: string
 ): Promise<ExpenseEntry[]> {
   // Auto-generate any missing recurring entries before fetching
-  await generateRecurringExpenses(userId)
+  await addDueRepeats(userId, 'spending')
 
   if (startDate && endDate) {
     const { rows } = await sql`
@@ -252,7 +321,7 @@ export async function getExpenseEntries(
     return rows as unknown as ExpenseEntry[]
   }
   const { rows } = await sql`
-    SELECT * FROM wt_expenses WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 100
+    SELECT * FROM wt_expenses WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 1000
   `
   return rows as unknown as ExpenseEntry[]
 }
@@ -274,19 +343,40 @@ export async function createExpenseEntry(
   return rows[0] as unknown as ExpenseEntry
 }
 
-export async function deleteExpenseEntry(userId: string, id: string): Promise<boolean> {
-  // Deleting a template cascades to all generated children via FK ON DELETE CASCADE
-  const { rowCount } = await sql`
-    DELETE FROM wt_expenses WHERE id = ${id} AND user_id = ${userId}
-  `
-  return (rowCount ?? 0) > 0
+export async function deleteExpenseEntry(userId: string, id: string, repeats: boolean): Promise<boolean> {
+  return deleteEntry(userId, 'spending', id, repeats)
 }
 
 // ─── Savings ────────────────────────────────────────────────
+// An entry is an account's balance on a day, so the newest one per account is what it holds.
+// One dated ahead does not count until its day comes.
+
+export async function getSavingsAccounts(userId: string): Promise<SavingsAccount[]> {
+  const { rows } = await sql`
+    SELECT DISTINCT ON (account_type) account_type AS name, amount AS balance, entry_date::text AS day
+    FROM wt_savings WHERE user_id = ${userId} AND entry_date <= ${todayStr()}
+    ORDER BY account_type, entry_date DESC
+  `
+  return rows.map(row => ({ name: row.name, balance: Number(row.balance), day: row.day }))
+}
+
+export async function setSavingsBalance(userId: string, name: string, balance: number): Promise<void> {
+  await sql`
+    INSERT INTO wt_savings (user_id, entry_date, amount, account_type)
+    VALUES (${userId}, ${todayStr()}, ${balance}, ${name})
+    ON CONFLICT (user_id, entry_date, account_type) DO UPDATE SET amount = EXCLUDED.amount
+  `
+}
+
+/** Removes the account with its earlier balances. */
+export async function deleteSavingsAccount(userId: string, name: string): Promise<boolean> {
+  const { rowCount } = await sql`DELETE FROM wt_savings WHERE user_id = ${userId} AND account_type = ${name}`
+  return (rowCount ?? 0) > 0
+}
 
 export async function getSavingsEntries(userId: string): Promise<SavingsEntry[]> {
   const { rows } = await sql`
-    SELECT * FROM wt_savings WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 100
+    SELECT * FROM wt_savings WHERE user_id = ${userId} ORDER BY entry_date DESC LIMIT 1000
   `
   return rows as unknown as SavingsEntry[]
 }
@@ -316,50 +406,66 @@ export async function deleteSavingsEntry(userId: string, id: string): Promise<bo
 
 // ─── Investments ────────────────────────────────────────────
 
-export async function getInvestments(userId: string): Promise<Investment[]> {
-  const { rows } = await sql`
-    SELECT * FROM wt_investments WHERE user_id = ${userId} ORDER BY updated_at DESC
-  `
-  return rows as unknown as Investment[]
+/** Every holding with what it is worth now, in the person's own currency. */
+export async function getInvestments(userId: string): Promise<{ currency: string; rates: UsdRates; investments: ValuedInvestment[] }> {
+  const [{ rows }, currency] = await Promise.all([
+    sql`SELECT * FROM wt_investments WHERE user_id = ${userId} ORDER BY created_at`,
+    getCurrency(userId),
+  ])
+  const holdings = rows.map(row => ({
+    ...row,
+    purchase_price: toNum(row.purchase_price),
+    quantity: toNum(row.quantity),
+    current_value: toNum(row.current_value),
+  }) as Investment)
+
+  const quotes = await getQuotes(holdings.flatMap(holding => holding.ticker ?? []))
+  const rates = await getUsdRates([
+    currency,
+    ...holdings.flatMap(holding => holding.currency ?? []),
+    ...[...quotes.values()].map(quote => quote.currency),
+  ])
+  return {
+    currency,
+    rates,
+    investments: holdings.map(holding => {
+      const quote = holding.ticker ? quotes.get(holding.ticker) : undefined
+      return { ...holding, quote: quote ?? null, ...valueHolding(holding, quote, rates, currency) }
+    }),
+  }
 }
 
 export async function createInvestment(
   userId: string,
   data: {
-    asset_type: string; name: string; ticker?: string; purchase_date?: string;
-    purchase_price?: number; quantity?: number; current_value?: number;
-    account?: string; notes?: string
+    asset_type: string; name: string; ticker?: string | null; purchase_date?: string | null;
+    purchase_price?: number | null; quantity?: number | null; current_value?: number | null;
+    currency?: string | null; account?: string; notes?: string | null
   }
 ): Promise<Investment> {
   const { rows } = await sql`
     INSERT INTO wt_investments (user_id, asset_type, name, ticker, purchase_date,
-      purchase_price, quantity, current_value, account, notes)
+      purchase_price, quantity, current_value, currency, account, notes)
     VALUES (${userId}, ${data.asset_type}, ${data.name}, ${data.ticker || null},
       ${data.purchase_date || null}, ${data.purchase_price ?? null},
-      ${data.quantity ?? null}, ${data.current_value ?? null},
+      ${data.quantity ?? null}, ${data.current_value ?? null}, ${data.currency ?? null},
       ${data.account || 'taxable'}, ${data.notes || null})
     RETURNING *
   `
   return rows[0] as unknown as Investment
 }
 
-export async function updateInvestment(
+export async function updateShares(
   userId: string,
   id: string,
-  data: Partial<Investment>
-): Promise<Investment | null> {
-  const { rows } = await sql`
-    UPDATE wt_investments SET
-      asset_type = COALESCE(${data.asset_type ?? null}, asset_type),
-      name = COALESCE(${data.name ?? null}, name),
-      ticker = COALESCE(${data.ticker ?? null}, ticker),
-      current_value = COALESCE(${data.current_value ?? null}, current_value),
-      notes = COALESCE(${data.notes ?? null}, notes),
-      updated_at = now()
+  shares: { quantity: number; purchase_price: number | null },
+): Promise<boolean> {
+  const { rowCount } = await sql`
+    UPDATE wt_investments
+    SET quantity = ${shares.quantity}, purchase_price = ${shares.purchase_price}, updated_at = now()
     WHERE id = ${id} AND user_id = ${userId}
-    RETURNING *
   `
-  return rows.length > 0 ? (rows[0] as unknown as Investment) : null
+  return (rowCount ?? 0) > 0
 }
 
 export async function deleteInvestment(userId: string, id: string): Promise<boolean> {
@@ -537,6 +643,55 @@ export async function deleteSkill(userId: string, id: string): Promise<boolean> 
   return (rowCount ?? 0) > 0
 }
 
+// ─── My Money ───────────────────────────────────────────────
+
+/** Everything on the My Money page. */
+export async function getMyMoney(userId: string): Promise<MyMoney> {
+  const [{ currency, rates, investments }, savings, income, spending] = await Promise.all([
+    getInvestments(userId),
+    getSavingsAccounts(userId),
+    getRegular(userId, 'income'),
+    getRegular(userId, 'spending'),
+  ])
+  const shares = investments.filter(holding => holding.ticker)
+  const ratings = await getRatings(shares.map(holding => holding.ticker!))
+  const worth = (some: ValuedInvestment[]) => some.reduce((sum, holding) => sum + (holding.value ?? 0), 0)
+  const monthly = (entries: RegularEntry[]) => entries.reduce((sum, entry) => sum + perMonth(entry.amount, entry.frequency), 0)
+
+  return {
+    currency,
+    shares: shares.map(holding => {
+      const rating = ratings.get(holding.ticker!)
+      const buyBelow = rating?.buy_below_price ?? null
+      return {
+        id: holding.id,
+        ticker: holding.ticker!,
+        name: holding.name,
+        quantity: holding.quantity,
+        paid: holding.purchase_price,
+        paid_in: holding.currency ?? currency,
+        quote: holding.quote,
+        value: holding.value,
+        gain: holding.gain,
+        verdict: rating?.verdict ?? null,
+        // MOSEE keeps its buy prices in dollars; shown beside the price, so in the same currency.
+        buy_below: buyBelow !== null && holding.quote ? convert(buyBelow, 'USD', holding.quote.currency, rates) : null,
+      }
+    }),
+    savings,
+    income,
+    spending,
+    totals: {
+      shares: worth(shares),
+      shares_without_value: shares.filter(holding => holding.value === null).length,
+      savings: savings.reduce((sum, account) => sum + account.balance, 0),
+      other: worth(investments.filter(holding => !holding.ticker)),
+      income: monthly(income),
+      spending: monthly(spending),
+    },
+  }
+}
+
 // ─── Dashboard Aggregation ──────────────────────────────────
 
 export async function getWealthDashboard(userId: string): Promise<WealthDashboard> {
@@ -545,7 +700,10 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const monthStart = `${year}-${month}-01`
   const yearStart = `${year}-01-01`
-  const monthEnd = new Date(year, now.getMonth() + 1, 0).toISOString().split('T')[0]
+  // A payment dated ahead counts from its day.
+  const today = todayStr()
+
+  await Promise.all([addDueRepeats(userId, 'income'), addDueRepeats(userId, 'spending')])
 
   // Run all queries in parallel
   const [
@@ -554,32 +712,26 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
     incomeYtdResult,
     expensesMonthResult,
     expensesYtdResult,
-    savingsResult,
-    investmentsResult,
+    savingsAccounts,
+    { investments },
     debtsResult,
     netWorthResult,
     goalsResult,
-    realEstateResult,
     mortgageResult,
-    retirementResult,
     skillsResult,
   ] = await Promise.all([
     sql`SELECT * FROM wt_profiles WHERE user_id = ${userId} LIMIT 1`,
-    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_income WHERE user_id = ${userId} AND entry_date BETWEEN ${monthStart} AND ${monthEnd}`,
-    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_income WHERE user_id = ${userId} AND entry_date >= ${yearStart}`,
-    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_expenses WHERE user_id = ${userId} AND entry_date BETWEEN ${monthStart} AND ${monthEnd}`,
-    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_expenses WHERE user_id = ${userId} AND entry_date >= ${yearStart}`,
-    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_savings WHERE user_id = ${userId}`,
-    sql`SELECT COALESCE(SUM(current_value), 0) as total FROM wt_investments WHERE user_id = ${userId}`,
+    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_income WHERE user_id = ${userId} AND entry_date BETWEEN ${monthStart} AND ${today}`,
+    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_income WHERE user_id = ${userId} AND entry_date BETWEEN ${yearStart} AND ${today}`,
+    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_expenses WHERE user_id = ${userId} AND entry_date BETWEEN ${monthStart} AND ${today}`,
+    sql`SELECT COALESCE(SUM(amount), 0) as total FROM wt_expenses WHERE user_id = ${userId} AND entry_date BETWEEN ${yearStart} AND ${today}`,
+    getSavingsAccounts(userId),
+    getInvestments(userId),
     sql`SELECT COALESCE(SUM(current_balance), 0) as total FROM wt_debts WHERE user_id = ${userId}`,
-    sql`SELECT * FROM wt_net_worth WHERE user_id = ${userId} ORDER BY snapshot_date DESC LIMIT 1`,
+    sql`SELECT net_worth, snapshot_date::text AS day FROM wt_net_worth WHERE user_id = ${userId} ORDER BY snapshot_date DESC LIMIT 1`,
     sql`SELECT tree_tier, status, COUNT(*) as cnt FROM wt_goals WHERE user_id = ${userId} GROUP BY tree_tier, status`,
-    // Cure 5 (home): real-estate investments — current value of owned property
-    sql`SELECT COALESCE(SUM(current_value), 0) as total FROM wt_investments WHERE user_id = ${userId} AND asset_type = 'real_estate'`,
     // Cure 5 (home): mortgage debts — outstanding balance and original principal
     sql`SELECT COALESCE(SUM(current_balance), 0) as balance, COALESCE(SUM(original_amount), 0) as original, COUNT(*) as cnt FROM wt_debts WHERE user_id = ${userId} AND debt_type = 'mortgage'`,
-    // Cure 6 (future income): retirement-account investments
-    sql`SELECT COALESCE(SUM(current_value), 0) as total FROM wt_investments WHERE user_id = ${userId} AND account IN ('ira', '401k', 'roth', 'hsa')`,
     // Cure 7 (earning ability): skills grouped by status
     sql`SELECT status, COUNT(*) as cnt FROM wt_skills WHERE user_id = ${userId} GROUP BY status`,
   ])
@@ -589,8 +741,9 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
   const incomeYtd = Number(incomeYtdResult.rows[0]?.total) || 0
   const expensesMonth = Number(expensesMonthResult.rows[0]?.total) || 0
   const expensesYtd = Number(expensesYtdResult.rows[0]?.total) || 0
-  const totalSavings = Number(savingsResult.rows[0]?.total) || 0
-  const totalInvestments = Number(investmentsResult.rows[0]?.total) || 0
+  const totalSavings = savingsAccounts.reduce((sum, account) => sum + account.balance, 0)
+  const worth = (some: ValuedInvestment[]) => some.reduce((sum, holding) => sum + (holding.value ?? 0), 0)
+  const totalInvestments = worth(investments)
   const totalDebt = Number(debtsResult.rows[0]?.total) || 0
   const latestNetWorth = netWorthResult.rows.length > 0 ? Number(netWorthResult.rows[0]?.net_worth) || 0 : totalSavings + totalInvestments - totalDebt
 
@@ -625,7 +778,7 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
 
   // Cure 5 (home): home-equity ratio if real estate exists; else mortgage
   // paydown if a mortgage with a known original principal exists; else null.
-  const reValue = Number(realEstateResult.rows[0]?.total) || 0
+  const reValue = worth(investments.filter(holding => holding.asset_type === 'real_estate'))
   const mortgageBalance = Number(mortgageResult.rows[0]?.balance) || 0
   const mortgageOriginal = Number(mortgageResult.rows[0]?.original) || 0
   const mortgageCount = Number(mortgageResult.rows[0]?.cnt) || 0
@@ -644,7 +797,7 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
   // 10x annual income is a common rule-of-thumb retirement goal (heuristic,
   // not advice). Null when there's no retirement balance OR no income to
   // measure against (UI hint: complete profile).
-  const retirementTotal = Number(retirementResult.rows[0]?.total) || 0
+  const retirementTotal = worth(investments.filter(holding => ['ira', '401k', 'roth', 'hsa'].includes(holding.account)))
   const annualIncome = profile ? Number(profile.annual_income) || 0 : 0
   let cure6: number | null
   if (retirementTotal > 0 && annualIncome > 0) {
@@ -691,8 +844,10 @@ export async function getWealthDashboard(userId: string): Promise<WealthDashboar
     savings_rate_target: savingsRateTarget,
     total_savings: totalSavings,
     total_investments: totalInvestments,
+    investments_without_value: investments.filter(holding => holding.value === null).length,
     total_debt: totalDebt,
     net_worth: latestNetWorth,
+    net_worth_day: netWorthResult.rows[0]?.day ?? null,
     emergency_fund_progress: emergencyFundProgress,
     goals_by_tier: goalsByTier,
     cure_scores: cureScores,

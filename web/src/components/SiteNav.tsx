@@ -25,6 +25,7 @@ const TABS: NavItem[] = [
 ]
 
 const MORE: NavItem[] = [
+  { href: '/wealth-tree/money', label: 'My Money', icon: 'M3 6h18v12H3zM15 12h6M12 6V4H5a2 2 0 00-2 2', signInNeeded: true },
   { href: '/wealth-tree', label: 'Wealth Tree', icon: 'M12 21v-8m0 0c-4 0-7-2.5-7-6 0-2 1.5-4 4-4 1.2 0 2.3.5 3 1.3C12.7 3.5 13.8 3 15 3c2.5 0 4 2 4 4 0 3.5-3 6-7 6z', signInNeeded: true },
   { href: '/knowledge', label: 'Knowledge Base', icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253', signInNeeded: true },
   { href: '/about', label: 'About', icon: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
@@ -89,7 +90,7 @@ export function SiteNav() {
             </Link>
             <div className="flex items-center gap-4">
               <SearchBar />
-              <nav className="hidden xl:flex items-center gap-4" aria-label="Main">
+              <nav className="hidden xl:flex items-center gap-1" aria-label="Main">
                 {[...TABS, ...MORE].map(item => (
                   <Link
                     key={item.href}

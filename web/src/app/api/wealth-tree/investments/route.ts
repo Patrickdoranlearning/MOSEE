@@ -1,48 +1,26 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import { getInvestments, createInvestment } from '@/lib/wealth-tree-db'
+import { amount, forSignedIn, found, readBody, rowId, text } from '@/lib/wealth-api'
+import { createInvestment, deleteInvestment, getInvestments } from '@/lib/wealth-tree-db'
 
-export async function GET() {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+export const GET = forSignedIn(async (_request, userId) => (await getInvestments(userId)).investments)
 
-    const investments = await getInvestments(session.user.id)
-    return NextResponse.json(investments)
-  } catch (e) {
-    console.error('GET /api/wealth-tree/investments error:', e)
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Failed to fetch investments' },
-      { status: 500 }
-    )
-  }
-}
+const optionalAmount = (value: unknown, what: string) => (value == null ? null : amount(value, what))
+const optionalText = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
-export async function POST(request: NextRequest) {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+/** Property, pensions and the like, with a typed value. Shares go to /api/wealth-tree/shares. */
+export const POST = forSignedIn(async (request, userId) => {
+  const body = await readBody(request)
+  return createInvestment(userId, {
+    asset_type: text(body.asset_type, 'Type'),
+    name: text(body.name, 'Name', 200),
+    current_value: amount(body.current_value, 'Current value'),
+    purchase_price: optionalAmount(body.purchase_price, 'Purchase price'),
+    quantity: optionalAmount(body.quantity, 'Quantity'),
+    purchase_date: optionalText(body.purchase_date),
+    account: optionalText(body.account) ?? undefined,
+    notes: optionalText(body.notes),
+  })
+})
 
-    const body = await request.json()
-
-    if (!body.asset_type || !body.name) {
-      return NextResponse.json(
-        { error: 'asset_type and name are required' },
-        { status: 400 }
-      )
-    }
-
-    const investment = await createInvestment(session.user.id, body)
-    return NextResponse.json(investment, { status: 201 })
-  } catch (e) {
-    console.error('POST /api/wealth-tree/investments error:', e)
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'Failed to create investment' },
-      { status: 500 }
-    )
-  }
-}
+export const DELETE = forSignedIn(async (request, userId) => {
+  found(await deleteInvestment(userId, rowId(request.nextUrl.searchParams.get('id'))))
+})

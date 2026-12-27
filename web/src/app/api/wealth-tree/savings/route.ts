@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getSavingsEntries, createSavingsEntry, deleteSavingsEntry } from '@/lib/wealth-tree-db'
+import { getSavingsAccounts, getSavingsEntries, createSavingsEntry, deleteSavingsEntry } from '@/lib/wealth-tree-db'
 
 export async function GET() {
   try {
@@ -9,8 +9,8 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const entries = await getSavingsEntries(session.user.id)
-    return NextResponse.json({ entries })
+    const [entries, accounts] = await Promise.all([getSavingsEntries(session.user.id), getSavingsAccounts(session.user.id)])
+    return NextResponse.json({ entries, accounts })
   } catch (e) {
     console.error('GET /api/wealth-tree/savings error:', e)
     return NextResponse.json(

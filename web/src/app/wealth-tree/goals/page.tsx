@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react'
 import { SEVEN_CURES, TIER_COLORS } from '@/types/wealth-tree'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
 import type { WealthGoal, CureNumber } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
 export default function GoalsPage() {
+  const money = useMoney()
+  const [failed, setFailed] = useState(false)
   const [goals, setGoals] = useState<WealthGoal[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -74,10 +76,12 @@ export default function GoalsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status }),
       })
+      setFailed(!res.ok)
       if (res.ok) {
         setGoals(goals.map(g => g.id === id ? { ...g, status } : g))
       }
     } catch (e) {
+      setFailed(true)
       console.error('Failed to update goal:', e)
     }
   }
@@ -89,30 +93,30 @@ export default function GoalsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, current_amount }),
       })
+      setFailed(!res.ok)
       if (res.ok) {
         setGoals(goals.map(g => g.id === id ? { ...g, current_amount } : g))
       }
     } catch (e) {
+      setFailed(true)
       console.error('Failed to update progress:', e)
     }
   }
 
   async function handleDelete(id: string) {
     try {
-      const res = await fetch('/api/wealth-tree/goals', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      })
+      const res = await fetch(`/api/wealth-tree/goals?id=${id}`, { method: 'DELETE' })
+      setFailed(!res.ok)
       if (res.ok) {
         setGoals(goals.filter(g => g.id !== id))
       }
     } catch (e) {
+      setFailed(true)
       console.error('Failed to delete goal:', e)
     }
   }
 
-  const activeGoals = goals.filter(g => g.status === 'active')
+  const activeGoals = goals.filter(g => g.status !== 'completed')
   const completedGoals = goals.filter(g => g.status === 'completed')
 
   if (loading) {
@@ -196,7 +200,7 @@ export default function GoalsPage() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Target Amount (optional)</label>
               <input type="number" step="0.01" value={form.target_amount} onChange={e => setForm({ ...form, target_amount: e.target.value })}
-                placeholder="$0.00"
+                placeholder="0.00"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
           </div>
@@ -250,9 +254,9 @@ export default function GoalsPage() {
                         className="text-xs px-3 py-1 bg-green-50 text-green-700 rounded-full hover:bg-green-100 transition-colors">
                         Complete
                       </button>
-                      <button onClick={() => handleUpdateStatus(goal.id, 'paused')}
+                      <button onClick={() => handleUpdateStatus(goal.id, goal.status === 'paused' ? 'active' : 'paused')}
                         className="text-xs px-3 py-1 bg-gray-50 text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
-                        Pause
+                        {goal.status === 'paused' ? 'Resume' : 'Pause'}
                       </button>
                       <button onClick={() => handleDelete(goal.id)}
                         className="text-xs text-gray-400 hover:text-red-500 transition-colors">
@@ -265,7 +269,7 @@ export default function GoalsPage() {
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-sm mb-1">
                         <span className="text-gray-600">
-                          {formatWealthCurrency(Number(goal.current_amount))} of {formatWealthCurrency(Number(goal.target_amount))}
+                          {money(Number(goal.current_amount))} of {money(Number(goal.target_amount))}
                         </span>
                         <span className="font-medium text-gray-900">{progress.toFixed(0)}%</span>
                       </div>
@@ -310,6 +314,8 @@ export default function GoalsPage() {
           </div>
         </div>
       )}
+
+      {failed && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">That was not saved. Please try again.</p>}
 
       {/* Completed Goals */}
       {completedGoals.length > 0 && (

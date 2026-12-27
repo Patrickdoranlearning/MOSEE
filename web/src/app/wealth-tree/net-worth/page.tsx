@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 import type { NetWorthSnapshot } from '@/types/wealth-tree'
 
 function CustomTooltip({ active, payload, label }: {
@@ -19,13 +19,14 @@ function CustomTooltip({ active, payload, label }: {
   payload?: Array<{ name: string; value: number; color: string }>
   label?: string
 }) {
+  const money = useMoney()
   if (!active || !payload || payload.length === 0) return null
   return (
     <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3">
       <p className="font-medium text-gray-900 mb-2">{label}</p>
       {payload.map((entry, index) => (
         <p key={index} className="text-sm" style={{ color: entry.color }}>
-          {entry.name}: {formatWealthCurrency(entry.value)}
+          {entry.name}: {money(entry.value)}
         </p>
       ))}
     </div>
@@ -40,6 +41,7 @@ interface DerivedSnapshot {
 }
 
 export default function NetWorthPage() {
+  const money = useMoney()
   const [snapshots, setSnapshots] = useState<NetWorthSnapshot[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -63,6 +65,9 @@ export default function NetWorthPage() {
       const res = await fetch('/api/wealth-tree/dashboard')
       if (!res.ok) throw new Error('Failed to load current data')
       const dashboard = await res.json()
+      if (dashboard.investments_without_value > 0) {
+        throw new Error('Some investments have no price right now, so the total would be too low. Please try again later.')
+      }
       // Coerce defensively — dashboard numbers may arrive as strings/null.
       const savings = Number(dashboard.total_savings) || 0
       const investments = Number(dashboard.total_investments) || 0
@@ -216,19 +221,19 @@ export default function NetWorthPage() {
             <div className="bg-gray-50 rounded-lg p-3">
               <p className="text-xs text-gray-500">Savings</p>
               <p className="text-lg font-bold text-gray-900">
-                {formatWealthCurrency(derived.breakdown.savings)}
+                {money(derived.breakdown.savings)}
               </p>
             </div>
             <div className="bg-gray-50 rounded-lg p-3">
               <p className="text-xs text-gray-500">Investments</p>
               <p className="text-lg font-bold text-gray-900">
-                {formatWealthCurrency(derived.breakdown.investments)}
+                {money(derived.breakdown.investments)}
               </p>
             </div>
             <div className="bg-gray-50 rounded-lg p-3">
               <p className="text-xs text-gray-500">Debt</p>
               <p className="text-lg font-bold text-gray-900">
-                {formatWealthCurrency(derived.breakdown.debt)}
+                {money(derived.breakdown.debt)}
               </p>
             </div>
           </div>
@@ -236,19 +241,19 @@ export default function NetWorthPage() {
             <div>
               <p className="text-xs text-gray-500">Total Assets</p>
               <p className="text-xl font-bold text-green-600">
-                {formatWealthCurrency(derived.total_assets)}
+                {money(derived.total_assets)}
               </p>
             </div>
             <div>
               <p className="text-xs text-gray-500">Total Liabilities</p>
               <p className="text-xl font-bold text-red-600">
-                {formatWealthCurrency(derived.total_liabilities)}
+                {money(derived.total_liabilities)}
               </p>
             </div>
             <div>
               <p className="text-xs text-gray-500">Net Worth</p>
               <p className="text-xl font-bold text-gray-900">
-                {formatWealthCurrency(derived.net_worth)}
+                {money(derived.net_worth)}
               </p>
             </div>
           </div>
@@ -270,25 +275,25 @@ export default function NetWorthPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Current Net Worth</p>
           <p className="text-2xl font-bold text-gray-900">
-            {latest ? formatWealthCurrency(Number(latest.net_worth)) : '$0'}
+            {latest ? money(Number(latest.net_worth)) : money(0)}
           </p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Total Assets</p>
           <p className="text-2xl font-bold text-green-600">
-            {latest ? formatWealthCurrency(Number(latest.total_assets)) : '$0'}
+            {latest ? money(Number(latest.total_assets)) : money(0)}
           </p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Total Liabilities</p>
           <p className="text-2xl font-bold text-red-600">
-            {latest ? formatWealthCurrency(Number(latest.total_liabilities)) : '$0'}
+            {latest ? money(Number(latest.total_liabilities)) : money(0)}
           </p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Monthly Change</p>
           <p className={`text-2xl font-bold ${change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {change !== 0 ? `${change >= 0 ? '+' : ''}${formatWealthCurrency(change)}` : '-'}
+            {change !== 0 ? `${change >= 0 ? '+' : ''}${money(change)}` : '-'}
           </p>
         </div>
       </div>
@@ -331,7 +336,7 @@ export default function NetWorthPage() {
               <AreaChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                <YAxis tickFormatter={(v: number) => formatWealthCurrency(v)} tick={{ fontSize: 12 }} width={80} />
+                <YAxis tickFormatter={(v: number) => money(v)} tick={{ fontSize: 12 }} width={80} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area type="monotone" dataKey="Net Worth" stroke="#059669" fill="#d1fae5" strokeWidth={2} />
               </AreaChart>
@@ -359,13 +364,13 @@ export default function NetWorthPage() {
                     {new Date(s.snapshot_date).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3 text-sm text-green-600 text-right font-medium">
-                    {formatWealthCurrency(Number(s.total_assets))}
+                    {money(Number(s.total_assets))}
                   </td>
                   <td className="px-4 py-3 text-sm text-red-600 text-right font-medium">
-                    {formatWealthCurrency(Number(s.total_liabilities))}
+                    {money(Number(s.total_liabilities))}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-900 text-right font-bold">
-                    {formatWealthCurrency(Number(s.net_worth))}
+                    {money(Number(s.net_worth))}
                   </td>
                 </tr>
               ))}

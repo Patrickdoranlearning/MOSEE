@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
 import type { IncomeEntry, IncomeSource, RecurrenceFrequency } from '@/types/wealth-tree'
-import { formatWealthCurrency } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
 
 const SOURCE_OPTIONS: { value: IncomeSource; label: string }[] = [
   { value: 'salary', label: 'Salary' },
@@ -32,6 +32,7 @@ function todayString(): string {
 }
 
 export default function IncomePageClient() {
+  const money = useMoney()
   const [entries, setEntries] = useState<IncomeEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -87,6 +88,8 @@ export default function IncomePageClient() {
       const data = await res.json()
       const newEntry = data.entry || data
       setEntries((prev) => [newEntry, ...prev])
+      // One dated back may have repeats already.
+      if (newEntry.recurrence_frequency) await fetchEntries()
       setAmount('')
       setFrequency('')
       setNotes('')
@@ -97,10 +100,15 @@ export default function IncomePageClient() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete({ id, recurrence_frequency }: IncomeEntry) {
     setDeletingId(id)
+    setError(null)
     try {
-      const res = await fetch(`/api/wealth-tree/income?id=${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/wealth-tree/income?id=${id}${recurrence_frequency ? '&repeats=1' : ''}`, { method: 'DELETE' })
+      if (res.status === 404) {
+        await fetchEntries()
+        throw new Error('That entry changed on another page, so it was not deleted. Check the list before you try again.')
+      }
       if (!res.ok) throw new Error('Failed to delete entry')
       setEntries((prev) => prev.filter((entry) => entry.id !== id))
     } catch (e) {
@@ -110,11 +118,11 @@ export default function IncomePageClient() {
     }
   }
 
-  // Monthly total
+  // Monthly total. A payment dated ahead counts from its day.
   const now = new Date()
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   const monthlyTotal = entries
-    .filter((e) => e.entry_date.startsWith(currentMonth))
+    .filter((e) => e.entry_date.startsWith(currentMonth) && e.entry_date.slice(0, 10) <= todayString())
     .reduce((sum, e) => sum + Number(e.amount), 0)
 
   return (
@@ -134,7 +142,7 @@ export default function IncomePageClient() {
           This Month&apos;s Income
         </p>
         <p className="text-3xl font-bold text-gray-900 mt-1">
-          {formatWealthCurrency(monthlyTotal)}
+          {money(monthlyTotal)}
         </p>
       </div>
 
@@ -257,7 +265,7 @@ export default function IncomePageClient() {
                     <td className="px-5 py-3 text-gray-700 whitespace-nowrap">{entry.entry_date}</td>
                     <td className="px-5 py-3 text-gray-700 capitalize">{entry.source}</td>
                     <td className="px-5 py-3 text-gray-900 font-medium text-right tabular-nums">
-                      {formatWealthCurrency(Number(entry.amount))}
+                      {money(Number(entry.amount))}
                     </td>
                     <td className="px-5 py-3 text-gray-500">
                       {entry.recurrence_frequency ? (
@@ -265,7 +273,7 @@ export default function IncomePageClient() {
                           {FREQUENCY_BADGES[entry.recurrence_frequency]?.label || entry.recurrence_frequency}
                           {!entry.recurring_parent_id && <span className="ml-1" title="Template">&#8635;</span>}
                         </span>
-                      ) : entry.recurring_parent_id ? (
+                      ) : entry.is_recurring ? (
                         <span className="text-xs text-gray-400">Auto</span>
                       ) : (
                         <span className="text-xs text-gray-400">One-time</span>
@@ -276,7 +284,7 @@ export default function IncomePageClient() {
                     </td>
                     <td className="px-5 py-3">
                       <button
-                        onClick={() => handleDelete(entry.id)}
+                        onClick={() => handleDelete(entry)}
                         disabled={deletingId === entry.id}
                         className="text-gray-400 hover:text-red-600 disabled:opacity-40 transition-colors"
                         title="Delete entry"

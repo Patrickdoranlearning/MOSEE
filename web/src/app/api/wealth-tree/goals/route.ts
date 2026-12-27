@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { getGoals, createGoal } from '@/lib/wealth-tree-db'
+import { amount, BadInput, forSignedIn, found, readBody, rowId } from '@/lib/wealth-api'
+import { getGoals, createGoal, deleteGoal, updateGoal } from '@/lib/wealth-tree-db'
+import type { GoalStatus } from '@/types/wealth-tree'
 
 export async function GET() {
   try {
@@ -46,3 +48,18 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+const STATUSES: unknown[] = ['active', 'completed', 'paused'] satisfies GoalStatus[]
+
+export const PATCH = forSignedIn(async (request, userId) => {
+  const body = await readBody(request)
+  if (body.status !== undefined && !STATUSES.includes(body.status)) throw new BadInput('That status does not exist.')
+  found(Boolean(await updateGoal(userId, rowId(body.id), {
+    status: body.status as GoalStatus | undefined,
+    current_amount: body.current_amount === undefined ? undefined : amount(body.current_amount, 'Amount'),
+  })))
+})
+
+export const DELETE = forSignedIn(async (request, userId) => {
+  found(await deleteGoal(userId, rowId(request.nextUrl.searchParams.get('id'))))
+})

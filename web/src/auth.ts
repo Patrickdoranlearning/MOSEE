@@ -5,7 +5,7 @@
  * Uses JWT sessions stored in HTTP-only cookies.
  */
 
-import NextAuth from 'next-auth'
+import NextAuth, { CredentialsSignin } from 'next-auth'
 import type { Provider } from 'next-auth/providers'
 import Credentials from 'next-auth/providers/credentials'
 import Google from 'next-auth/providers/google'
@@ -14,6 +14,12 @@ import { cookies } from 'next/headers'
 import { getUserByEmail, getUserByGoogleId, hasGoogleLink, findOrCreateOAuthUser } from '@/lib/auth-db'
 import { googleRefusal } from '@/lib/google-rules'
 import { INVITE_COOKIE, inviteProblem } from '@/lib/invite'
+import { forgetTries, mayTryPassword } from '@/lib/login-limit'
+
+/** The login page reads this code to say why. */
+class TooManyTries extends CredentialsSignin {
+  code = 'too_many_tries'
+}
 
 // Build providers list — only include Google if credentials are configured
 const providers: Provider[] = [
@@ -23,12 +29,16 @@ const providers: Provider[] = [
       email: { label: 'Email', type: 'email' },
       password: { label: 'Password', type: 'password' },
     },
-    async authorize(credentials) {
+    async authorize(credentials, request) {
       try {
         if (!credentials?.email || !credentials?.password) return null
 
         const email = credentials.email as string
         const password = credentials.password as string
+
+        // Vercel sets this header itself, so a visitor cannot make one up.
+        const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || null
+        if (!(await mayTryPassword(email, address))) throw new TooManyTries()
 
         const user = await getUserByEmail(email)
         if (!user || !user.password_hash) return null
@@ -36,6 +46,7 @@ const providers: Provider[] = [
         const isValid = await bcrypt.compare(password, user.password_hash)
         if (!isValid) return null
 
+        await forgetTries(email)
         return {
           id: user.id,
           email: user.email,
@@ -43,6 +54,7 @@ const providers: Provider[] = [
           image: user.image,
         }
       } catch (err) {
+        if (err instanceof TooManyTries) throw err
         console.error('[auth] authorize error:', err)
         return null
       }

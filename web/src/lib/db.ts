@@ -198,6 +198,21 @@ export async function getStockAnalysis(ticker: string): Promise<StockAnalysis | 
   return convertNumericFields(rows[0] as Record<string, unknown>)
 }
 
+/** The latest rating and buy price (in dollars) of each ticker MOSEE has analysed. */
+export async function getRatings(tickers: string[]): Promise<Map<string, { verdict: Verdict; buy_below_price: number | null }>> {
+  if (tickers.length === 0) return new Map()
+  const { rows } = await sql.query(`
+    SELECT DISTINCT ON (ticker) ticker, ${RATING}, buy_below_price
+    FROM mosee_stock_analyses
+    WHERE ticker = ANY($1)
+    ORDER BY ticker, mosee_stock_analyses.analysis_date DESC
+  `, [tickers])
+  return new Map(rows.map(row => {
+    const { verdict, buy_below_price } = convertNumericFields(row)
+    return [row.ticker, { verdict, buy_below_price }]
+  }))
+}
+
 /**
  * Get raw yfinance data for a stock (for data transparency/auditing).
  * Returns the most recent raw data for the ticker.

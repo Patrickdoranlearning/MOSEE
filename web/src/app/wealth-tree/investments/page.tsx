@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from 'react'
 import { TeachingCard } from '@/components/wealth-tree/TeachingCard'
-import { formatWealthCurrency } from '@/types/wealth-tree'
-import type { Investment } from '@/types/wealth-tree'
+import { useMoney } from '@/components/wealth-tree/Currency'
+import Link from 'next/link'
+import { formatMoney, oldPriceNote, type ValuedInvestment } from '@/types/wealth-tree'
 
+// Stocks and funds are added on My Money, where their price is looked up.
 const ASSET_TYPES = [
-  { value: 'stock', label: 'Stock' },
-  { value: 'etf', label: 'ETF' },
   { value: 'bond', label: 'Bond' },
   { value: 'real_estate', label: 'Real Estate' },
   { value: 'crypto', label: 'Crypto' },
@@ -26,14 +26,15 @@ const ACCOUNT_TYPES = [
 ]
 
 export default function InvestmentsPage() {
-  const [investments, setInvestments] = useState<Investment[]>([])
+  const money = useMoney()
+  const [investments, setInvestments] = useState<ValuedInvestment[]>([])
+  const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({
-    asset_type: 'stock',
+    asset_type: 'bond',
     name: '',
-    ticker: '',
     purchase_date: '',
     purchase_price: '',
     quantity: '',
@@ -72,18 +73,18 @@ export default function InvestmentsPage() {
           purchase_price: form.purchase_price ? Number(form.purchase_price) : undefined,
           quantity: form.quantity ? Number(form.quantity) : undefined,
           current_value: form.current_value ? Number(form.current_value) : undefined,
-          ticker: form.ticker || undefined,
           purchase_date: form.purchase_date || undefined,
           notes: form.notes || undefined,
         }),
       })
+      setFailed(!res.ok)
       if (res.ok) {
-        const entry = await res.json()
-        setInvestments([entry, ...investments])
-        setForm({ asset_type: 'stock', name: '', ticker: '', purchase_date: '', purchase_price: '', quantity: '', current_value: '', account: 'taxable', notes: '' })
+        await fetchInvestments()
+        setForm({ asset_type: 'bond', name: '', purchase_date: '', purchase_price: '', quantity: '', current_value: '', account: 'taxable', notes: '' })
         setShowForm(false)
       }
     } catch (e) {
+      setFailed(true)
       console.error('Failed to add investment:', e)
     } finally {
       setSubmitting(false)
@@ -92,25 +93,26 @@ export default function InvestmentsPage() {
 
   async function handleDelete(id: string) {
     try {
-      const res = await fetch('/api/wealth-tree/investments', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      })
+      const res = await fetch(`/api/wealth-tree/investments?id=${id}`, { method: 'DELETE' })
+      setFailed(!res.ok)
       if (res.ok) {
         setInvestments(investments.filter(i => i.id !== id))
       }
     } catch (e) {
+      setFailed(true)
       console.error('Failed to delete:', e)
     }
   }
 
-  const totalValue = investments.reduce((sum, i) => sum + (Number(i.current_value) || 0), 0)
-  const totalCost = investments.reduce((sum, i) => {
-    const cost = (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0)
-    return sum + cost
-  }, 0)
-  const totalReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0
+  const totalValue = investments.reduce((sum, i) => sum + (i.value ?? 0), 0)
+  const withoutValue = investments.filter(i => i.value === null).length
+  // Something without a known cost says nothing about the return.
+  const compared = investments.filter(i => i.value !== null && i.cost !== null)
+  const comparedCost = compared.reduce((sum, i) => sum + i.cost!, 0)
+  const comparedValue = compared.reduce((sum, i) => sum + i.value!, 0)
+  const totalCost = investments.reduce((sum, i) => sum + (i.cost ?? 0), 0)
+  const withoutCost = investments.filter(i => i.cost === null).length
+  const totalReturn = comparedCost > 0 ? ((comparedValue - comparedCost) / comparedCost) * 100 : null
 
   if (loading) {
     return (
@@ -131,9 +133,14 @@ export default function InvestmentsPage() {
           onClick={() => setShowForm(!showForm)}
           className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors"
         >
-          {showForm ? 'Cancel' : '+ Add Investment'}
+          {showForm ? 'Cancel' : '+ Add Other Investment'}
         </button>
       </div>
+
+      <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-900">
+        Stocks and funds are added on <Link href="/wealth-tree/money" className="font-semibold underline">My Money</Link>, where their price is looked up for you. Add anything else here.
+      </p>
+      {failed && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">That was not saved. Please try again.</p>}
 
       <TeachingCard topics={['investing', 'risk']} />
 
@@ -141,16 +148,18 @@ export default function InvestmentsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Portfolio Value</p>
-          <p className="text-2xl font-bold text-gray-900">{formatWealthCurrency(totalValue)}</p>
+          <p className="text-2xl font-bold text-gray-900">{money(totalValue)}</p>
+          {withoutValue > 0 && <p className="text-xs text-amber-700">Without {withoutValue} that {withoutValue === 1 ? 'has' : 'have'} no price right now</p>}
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <p className="text-sm text-gray-500">Total Cost Basis</p>
-          <p className="text-2xl font-bold text-gray-900">{formatWealthCurrency(totalCost)}</p>
+          <p className="text-sm text-gray-500">Paid (at today&apos;s exchange rates)</p>
+          <p className="text-2xl font-bold text-gray-900">{withoutCost > 0 && withoutCost === investments.length ? 'Not known' : money(totalCost)}</p>
+          {withoutCost > 0 && withoutCost < investments.length && <p className="text-xs text-amber-700">Without {withoutCost} whose cost is not known</p>}
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <p className="text-sm text-gray-500">Total Return</p>
-          <p className={`text-2xl font-bold ${totalReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(1)}%
+          <p className={`text-2xl font-bold ${totalReturn === null ? 'text-gray-400' : totalReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            {totalReturn === null ? 'Not known' : `${totalReturn >= 0 ? '+' : ''}${totalReturn.toFixed(1)}%`}
           </p>
         </div>
       </div>
@@ -169,13 +178,7 @@ export default function InvestmentsPage() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
               <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required
-                placeholder="e.g. Vanguard S&P 500"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Ticker (optional)</label>
-              <input type="text" value={form.ticker} onChange={e => setForm({ ...form, ticker: e.target.value.toUpperCase() })}
-                placeholder="e.g. VOO"
+                placeholder="e.g. State savings bond"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
             </div>
             <div>
@@ -246,21 +249,19 @@ export default function InvestmentsPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {investments.map(inv => {
-                  const cost = (Number(inv.purchase_price) || 0) * (Number(inv.quantity) || 0)
-                  const value = Number(inv.current_value) || 0
-                  const returnPct = cost > 0 ? ((value - cost) / cost) * 100 : 0
+                  const returnPct = inv.gain === null ? null : inv.gain * 100
                   return (
                     <tr key={inv.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900 text-sm">{inv.name}</div>
-                        {inv.ticker && <div className="text-xs text-gray-500">{inv.ticker}</div>}
+                        {inv.ticker && <div className="text-xs text-gray-500">{inv.ticker}{inv.quote && ` · ${formatMoney(inv.quote.price, inv.quote.currency)}${oldPriceNote(inv.quote)}`}</div>}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-600 capitalize">{inv.asset_type.replace('_', ' ')}</td>
                       <td className="px-4 py-3 text-sm text-gray-600 text-right">{inv.quantity || '-'}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 text-right">{cost > 0 ? formatWealthCurrency(cost) : '-'}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900 text-right">{formatWealthCurrency(value)}</td>
-                      <td className={`px-4 py-3 text-sm font-medium text-right ${returnPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {cost > 0 ? `${returnPct >= 0 ? '+' : ''}${returnPct.toFixed(1)}%` : '-'}
+                      <td className="px-4 py-3 text-sm text-gray-600 text-right">{inv.cost === null ? '-' : money(inv.cost)}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900 text-right">{inv.value === null ? 'No price' : money(inv.value)}</td>
+                      <td className={`px-4 py-3 text-sm font-medium text-right ${(returnPct ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {returnPct === null ? '-' : `${returnPct >= 0 ? '+' : ''}${returnPct.toFixed(1)}%`}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-500 capitalize">{inv.account}</td>
                       <td className="px-4 py-3">

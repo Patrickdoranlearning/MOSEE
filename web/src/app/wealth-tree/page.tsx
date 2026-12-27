@@ -6,6 +6,7 @@ import {
   SEVEN_CURES,
   formatWealthCurrency,
   formatPercent,
+  showDay,
 } from '@/types/wealth-tree'
 import type { WealthDashboard, TreeTier, CureNumber } from '@/types/wealth-tree'
 
@@ -138,7 +139,9 @@ export default async function WealthTreeDashboard() {
     redirect('/wealth-tree/onboarding')
   }
 
-  const currency = dashboard.profile.currency || 'USD'
+  const currency = dashboard.profile.currency
+  const missing = dashboard.investments_without_value
+  const withoutValue = missing > 0 ? `Without ${missing} that ${missing === 1 ? 'has' : 'have'} no price right now` : undefined
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
@@ -156,6 +159,7 @@ export default async function WealthTreeDashboard() {
         <StatCard
           label="Net Worth"
           value={formatWealthCurrency(dashboard.net_worth, currency)}
+          sub={dashboard.net_worth_day ? `As saved on ${showDay(dashboard.net_worth_day)}` : withoutValue}
           accent="blue"
         />
         <StatCard
@@ -187,6 +191,7 @@ export default async function WealthTreeDashboard() {
         <StatCard
           label="Investments"
           value={formatWealthCurrency(dashboard.total_investments, currency)}
+          sub={withoutValue}
         />
         <StatCard
           label="Total Debt"
