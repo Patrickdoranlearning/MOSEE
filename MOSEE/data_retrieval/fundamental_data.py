@@ -375,6 +375,62 @@ def latest_value(series):
     return series.iloc[-1]
 
 
+def fill_reported_eps_profit(income_statement):
+    """Work out a just-reported year's profit as EPS x average shares.
+
+    Yahoo first lists a new year with only revenue, EPS and share counts, and may
+    take weeks to add profit. Dropping that year would hide a new loss. The product
+    is common profit, so it is used only where it also matches the company's last
+    full year within 5% (some EPS rows are in cents, or on another share basis).
+
+    Returns the statement (a copy if changed) and whether the profit was filled.
+    """
+    unchanged = income_statement, False
+    index, columns = income_statement.index, income_statement.columns
+    common = 'Net Income Common Stockholders'
+    targets = [row for row in (common, 'Net Income') if row in index]
+    needed = ['Basic EPS', 'Basic Average Shares']
+    if len(columns) < 2 or not targets or any(row not in index for row in needed):
+        return unchanged
+    end, before = columns[-1], columns[-2]
+    if _fiscal_end(end).year - _fiscal_end(before).year != 1:
+        return unchanged
+    # Any reported profit line, under whatever name, outranks a worked-out one.
+    reported = [row for row in index if row == 'Diluted NI Availto Com Stockholders'
+                or (row.startswith('Net Income') and row != 'Net Income Discontinuous Operations')]
+    if income_statement.loc[reported, end].notna().any():
+        return unchanged
+    cells = [income_statement.at[row, date] for row in needed for date in (end, before)]
+    previous = income_statement.at[targets[0], before]
+    if any(pd.isna(v) or not np.isfinite(float(v)) or v == 0 for v in cells + [previous]):
+        return unchanged
+    eps, last_eps, shares, last_shares = map(float, cells)
+    if shares <= 0 or last_shares <= 0:
+        return unchanged
+    if abs(last_eps * last_shares - previous) > 0.05 * abs(previous):
+        return unchanged
+    filled = income_statement.copy()
+    for row in targets:
+        # Keep last year's total-to-common ratio. A ratio, unlike an amount, cannot
+        # turn a common loss into a total profit; without a usable one, use 1.
+        ratio = income_statement.at[row, before]
+        ratio = float(ratio) / float(previous) if pd.notna(ratio) else 1.
+        filled.loc[row, end] = eps * shares * (ratio if np.isfinite(ratio) and ratio > 0 else 1.)
+    return filled, True
+
+
+def presume_one_off_rise(net_income, one_off_gains):
+    """Gains with any rise in a worked-out profit counted as one-off.
+
+    EPS alone cannot show a disposal gain. This keeps a jump out of the growth
+    rate; the runner separately stops it raising normal earnings.
+    """
+    gains = one_off_gains.copy()
+    before = net_income.iloc[-2] - gains.iloc[-2]
+    gains.iloc[-1] = max(gains.iloc[-1], net_income.iloc[-1] - before)
+    return gains
+
+
 def balance_sheet_data_dic(balance_sheet_statements):
     """
     This function will extract certain assets and liabilities of interest from the balance sheet statement

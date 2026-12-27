@@ -1042,6 +1042,8 @@ def generate_mosee_intelligence(
         research_reason = "normalisation refused: research only"
     if audit.get('guard'):
         research_reason = "normal earnings above latest year: research only"
+    if metrics.get('profit_from_eps'):
+        research_reason = "latest profit worked out from EPS, full accounts not out yet: research only"
     verdict, verdict_rationale = _determine_verdict(
         has_mos,
         quality_score,

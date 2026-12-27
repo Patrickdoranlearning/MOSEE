@@ -102,6 +102,11 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
           ))}
         </tbody>
       </table>
+      {metrics.profit_from_eps === true && (
+        <p className="-mt-4 mb-6 text-sm text-amber-700">
+          Latest profit is worked out from earnings per share. The full accounts are not out yet.
+        </p>
+      )}
       {showChart ? (
         <EarningsChart
           historicalEarnings={historicalEarnings}

@@ -52,7 +52,7 @@ def _derive_cap_size(market_cap_usd: float) -> str:
     return 'extra_small'
 
 
-def _book_retention_reason(balance, bs, income, capital):
+def _book_retention_reason(balance, bs, income, capital, profit_from_eps=False):
     """First failed test, or None if only the independent method count remains."""
     from MOSEE.data_retrieval.fundamental_data import _get_row_safe
 
@@ -69,6 +69,19 @@ def _book_retention_reason(balance, bs, income, capital):
     history = {key: {d.year: v for d, v in row.items()} if row is not None else {}
                for key, row in rows.items()}
     years = sorted(set().union(*history.values()), reverse=True)
+    # A just-reported year can have profit before it has a balance sheet. Judge the
+    # assets on the last closed balance sheet, but the new profit must still qualify.
+    closed = [y for y in years if pd.notna(history['total assets'].get(y))]
+    if profit_from_eps and closed and years[0] == closed[0] + 1:
+        year, profit, equity = years[0], history['net income'].get(years[0]), history['equity'].get(closed[0])
+        if pd.isna(profit):
+            return f'{year} missing net income'
+        if pd.isna(equity) or equity <= 0 or profit / equity < 0.15:
+            return f'{year} ROE below 15%'
+        ebit, invested = history['EBIT'].get(year), history['invested capital'].get(closed[0])
+        if pd.notna(ebit) and (pd.isna(invested) or invested <= 0 or ebit * 0.75 / invested < 0.12):
+            return f'{year} ROIC below 12% or undefined'
+        years = years[1:]
     if len(years) < 3:
         return 'fewer than three years'
     for year in years[:3]:
@@ -204,7 +217,7 @@ def run_single_analysis(
         balance_sheet_data_dic, dividends_expected_dic, stock_buybacks_expected,
         income_statement_data_dic, cash_flow_data_dic, interest_cover_inputs,
         get_owners_earnings, get_invested_capital, get_shares_outstanding, latest_value,
-        dataframe_to_json
+        dataframe_to_json, fill_reported_eps_profit, presume_one_off_rise
     )
     from MOSEE.data_retrieval.market_data import (
         get_stock_data, get_reporting_currency, get_exchange_rate_to_usd,
@@ -329,6 +342,11 @@ def run_single_analysis(
         balance_sheet = balance_sheet.rename(columns=_fiscal_end)
         income_statement = income_statement.rename(columns=_fiscal_end)
 
+        # After the warehouse save: a worked-out profit is never stored as reported.
+        income_statement, profit_from_eps = fill_reported_eps_profit(income_statement)
+        if profit_from_eps:
+            print(f"    {income_statement.columns[-1].year} profit worked out from EPS x shares")
+
         # ========== CURRENCY CONVERSION ==========
         # Get reporting currency and convert all financial data to USD
         # (reporting_currency already fetched above for warehouse)
@@ -396,6 +414,9 @@ def run_single_analysis(
 
         # Income statement metrics
         income_dic = income_statement_data_dic(income_statement)
+        disclosed_gains = income_dic['one_off_gains']
+        if profit_from_eps:
+            income_dic['one_off_gains'] = presume_one_off_rise(income_dic['net_income'], disclosed_gains)
         total_debt_latest = latest_value(balance_sheet_dic['total_debt'])
         cf_dic = cash_flow_data_dic(cash_flow)
         earnings_audit = {}
@@ -403,6 +424,13 @@ def run_single_analysis(
         same_year = balance_sheet.columns[-1].year == income_statement.columns[-1].year
         normal, normal_method, normal_years = _earnings_basis(
             income_dic, total_debt_latest if same_year else None, earnings_audit, cf_dic['depreciation'])
+        if profit_from_eps and normal is not None:
+            # A worked-out year may lower normal earnings but never raise them.
+            last_full = income_statement_data_dic(income_statement.iloc[:, :-1])
+            debt = balance_sheet_dic['total_debt']
+            last_debt = latest_value(debt[debt.index.year == income_statement.columns[-2].year]) if debt is not None else None
+            before = _earnings_basis(last_full, last_debt, depreciation=cf_dic['depreciation'])[0]
+            normal = min(normal, last_full['common_income_latest'] if before is None else before)
         net_income_dic = net_income_expected(cash_flow, 10, income_statement=income_statement,
                                              normal_earnings=normal, one_off_gains=income_dic['one_off_gains'])
         valuation_income = dict(net_income_dic, net_income_average=normal)
@@ -756,7 +784,7 @@ def run_single_analysis(
             'net_income_latest': net_income_latest,
             'book_retention_reason': ('sector not modelled' if unmodeled else
                                       _book_retention_reason(balance_sheet, balance_sheet_dic,
-                                                             income_dic, invested_capital_dic)),
+                                                             income_dic, invested_capital_dic, profit_from_eps)),
             'shares_outstanding': shares_outstanding,
             'industry_pe': 15,
             # Phase 1.6 — financial-sector gate. When the industry is an unmodeled
@@ -788,9 +816,10 @@ def run_single_analysis(
             'earnings_audit': earnings_audit,
             'latest_owner_earnings_per_share': per_share(latest_common_owner),
             'normal_earnings': normal,
+            'profit_from_eps': profit_from_eps,
             'normal_earnings_method': normal_method,
             'normal_years': normal_years,
-            'one_off_gains': {str(date.year): float(gain) for date, gain in income_dic['one_off_gains'].items()
+            'one_off_gains': {str(date.year): float(gain) for date, gain in disclosed_gains.items()
                               if gain > 0 and pd.notna(income_dic['net_income'][date])},
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
@@ -1105,7 +1134,8 @@ def run_single_analysis(
         # Return screens apply the caps even when price alone already prevented BUY.
         all_metrics['return_screen'] = {
             'short_history': all_metrics['observed_income_years'] < MIN_YEARS_FOR_NORMALISATION,
-            'research_capped': normal_method == 'normalisation refused' or bool(earnings_audit.get('guard')),
+            'research_capped': (normal_method == 'normalisation refused' or bool(earnings_audit.get('guard'))
+                                or profit_from_eps),
             'survival_capped': all_metrics['survival_checks']['overall'] != 'pass',
         }
 

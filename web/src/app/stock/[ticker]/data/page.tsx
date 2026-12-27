@@ -629,6 +629,12 @@ export default async function DataPage({ params }: PageProps) {
             </div>
           </div>
 
+          {allMetrics.profit_from_eps === true && (
+            <p className="mb-4 text-sm text-amber-700">
+              Latest profit is worked out from earnings per share. The full accounts are not out yet.
+            </p>
+          )}
+
           {/* Historical earnings table */}
           {Array.isArray(allMetrics.historical_earnings) && (allMetrics.historical_earnings as Array<{year: number; net_income: number}>).length > 0 && (
             <div className="overflow-x-auto">

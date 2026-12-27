@@ -387,3 +387,17 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: a query refused with code `25006` is repeated ONCE inside `BEGIN READ WRITE` ... `COMMIT` on one connection. Every other error is thrown unchanged. On failure the connection is closed (`client.release(failure)`), never returned to the pool. Do not turn this into a general retry: only a refused write is known to have changed nothing. Scripts that read the live database must use port 5432, or set read-only per transaction
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### Statement currency comes from Yahoo's per-figure tags
+- **File**: `MOSEE/data_retrieval/yahoo_timeseries.py` (`_period_currencies`), `MOSEE/data_retrieval/fundamental_data.py` (`_statement_currency`, `same_currency`), `MOSEE/analysis_runner.py` (skip before any save)
+- **What was fixed**: Yahoo's company-level `financialCurrency` is sometimes wrong. HCLTECH.NS rupee accounts were read as dollars and showed a +3604% margin of safety
+- **What the fix looks like**: the `currencyCode` on each figure decides. Years up to the last one in another currency are dropped from every source. A stock whose currency is unverified or conflicting is skipped, never saved. SEC EDGAR is not merged unless the verified currency is USD. Test-pinned: `tests/test_statement_currency.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### A profit worked out from EPS is research only and never raises normal earnings
+- **File**: `MOSEE/data_retrieval/fundamental_data.py` (`fill_reported_eps_profit`, `presume_one_off_rise`), `MOSEE/analysis_runner.py` (`profit_from_eps`, `_book_retention_reason`), `MOSEE/mosee_intelligence.py` (`research_reason`)
+- **What was fixed**: a just-reported year often has EPS but no profit line, which failed the asset-light test and the earnings checks (CPG.L was valued at $2.05 instead of about $6.34)
+- **What the fix looks like**: profit = Basic EPS x Basic Average Shares, only when no profit line exists, last year is present and the same sum matches last year's profit within 5%. Always capped to WATCHLIST or below. Normal earnings are capped at the figure without that year, using LAST year's own debt. Any rise counts as one-off. The fill runs after the warehouse save, so it is never stored as reported. Test-pinned: `tests/test_reported_eps_profit.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
