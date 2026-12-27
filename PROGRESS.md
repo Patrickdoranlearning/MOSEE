@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
+
+- **What**: a debt or cash check that passes only because of money customers paid in advance now reads "not known", which blocks a buy. It can never fail a stock or make it REDUCE. Net Cash/Share takes out the figure Yahoo reports, or says the cash may be customers' money.
+- **Why**: Jet2's net cash of about 2.0bn (GBP) is less than the 2.1bn its customers have paid in advance.
+- **Before/after**: 242 of 1,325 stocks stop passing the debt and cash checks. No buy is lost and no check newly fails.
+- **Also**: on every stock page and in the PDF, a check nobody could settle reads NOT KNOWN, no longer FAILED.
+- **Reviews**: council (Actuary, Data Engineer), quant-reviewer passed with one condition, met, and Astra. Details in `plans/PLAN-prepaid-cash.md`.
+- **Checked**: 895 Python and 104 web tests, build.
+
 ## 2026-12-27 — REDUCE and SELL need a reason to leave (`half-value-3`)
 
 - **What**: a stock is REDUCE or SELL only for one of three reasons. (1) Its price is over 1.5 times the middle value (`SELL_OVER_MIDDLE`): REDUCE at quality 65 or more, SELL below. (2) It loses money: rated on the cautious value as before. (3) It fails a debt or cash check outright and costs more than the middle value: REDUCE. Everything else that is not a buy is WATCHLIST or HOLD. A missing earnings figure still blocks a buy but is no reason to sell.

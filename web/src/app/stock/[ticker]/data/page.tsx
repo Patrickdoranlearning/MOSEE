@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getStockRawData, getFinancialHistory } from '@/lib/db'
+import { customersMoneyNote } from '@/lib/report/facts'
 import { formatCurrency, formatMosee, formatValuation, formatPercent, insurerCaveat, rescaleMosee, type RawFinancialStatement } from '@/types/mosee'
 
 export const revalidate = 3600
@@ -452,6 +453,7 @@ export default async function DataPage({ params }: PageProps) {
             <MetricRow
               label="Net Cash/Share"
               value={`$${fmtNum(allMetrics.net_cash_per_share)}`}
+              formula={customersMoneyNote(allMetrics) ?? undefined}
             />
           </div>
 

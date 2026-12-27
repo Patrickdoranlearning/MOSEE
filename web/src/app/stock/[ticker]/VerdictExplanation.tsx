@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { gateResult, type Result } from '@/lib/report/facts'
 import { formatMosee, rescaleMosee, usesHalfValue, VerdictRationale, VerdictGate } from '@/types/mosee'
 
 interface VerdictExplanationProps {
@@ -8,20 +9,27 @@ interface VerdictExplanationProps {
   recommendationText: string | null | undefined
 }
 
+const RESULT_STYLE: Record<Result, { word: string; sign: string; dot: string; line: string; badge: string }> = {
+  pass: { word: 'PASSED', sign: '✓', dot: 'bg-green-500', line: 'bg-green-200', badge: 'bg-green-100 text-green-700' },
+  fail: { word: 'FAILED', sign: '✗', dot: 'bg-red-500', line: 'bg-red-200', badge: 'bg-red-100 text-red-700' },
+  unknown: { word: 'NOT KNOWN', sign: '?', dot: 'bg-amber-500', line: 'bg-amber-200', badge: 'bg-amber-100 text-amber-800' },
+}
+
 function GateStep({ gate, isLast }: { gate: VerdictGate; isLast: boolean }) {
+  const style = RESULT_STYLE[gateResult(gate)]
   return (
     <div className="flex gap-3">
       {/* Status icon + vertical line */}
       <div className="flex flex-col items-center">
         <div
           className={`w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0 ${
-            gate.passed ? 'bg-green-500' : 'bg-red-500'
+            style.dot
           }`}
         >
-          {gate.passed ? '✓' : '✗'}
+          {style.sign}
         </div>
         {!isLast && (
-          <div className={`w-0.5 flex-1 min-h-[16px] ${gate.passed ? 'bg-green-200' : 'bg-red-200'}`} />
+          <div className={`w-0.5 flex-1 min-h-[16px] ${style.line}`} />
         )}
       </div>
 
@@ -31,12 +39,10 @@ function GateStep({ gate, isLast }: { gate: VerdictGate; isLast: boolean }) {
           <span className="font-semibold text-sm text-gray-900">{gate.gate}</span>
           <span
             className={`text-xs px-1.5 py-0.5 rounded font-medium ${
-              gate.passed
-                ? 'bg-green-100 text-green-700'
-                : 'bg-red-100 text-red-700'
+              style.badge
             }`}
           >
-            {gate.passed ? 'PASSED' : 'FAILED'}
+            {style.word}
           </span>
         </div>
         <p className="text-sm text-gray-600 mt-0.5">{gate.detail}</p>

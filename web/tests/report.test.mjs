@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   actions, costPerEuro, expectedReturn, money, middleForSums, named, peerRow, plain, printable, priceToBuy, qualityView,
-  returnTable, score, statementTable, survivalRows, usableNotes, verdictReason,
+  customersMoneyNote, gateResult, returnTable, score, statementTable, survivalRows, usableNotes, verdictReason,
 } from '../src/lib/report/facts.ts'
 import { axisMoney, axisTicks, labelRows } from '../src/lib/report/charts.ts'
 import { Page } from '../src/lib/report/page.ts'
@@ -122,6 +122,23 @@ test('an unknown survival check never reads as a pass', () => {
   assert.deepEqual(survivalRows(metrics).map(row => row.result), ['pass', 'fail', 'unknown', 'pass'])
   const bank = { survival_checks: { checks: { 'normal leverage': 'unknown' }, net_debt: -3e11 } }
   assert.deepEqual(survivalRows(bank).map(row => row.figure), ['–', '–', '–', '–'])
+  const tours = basis => ({ survival_checks: {
+    checks: { 'normal leverage': 'unknown', 'current leverage': 'pass', 'cash runway': 'pass' }, net_debt: -2e9, fcf_latest: 1,
+    customers_money: { basis, amount: 2.1e9, doubtful: ['normal leverage'] },
+  } })
+  assert.deepEqual(survivalRows(tours('ceiling')).map(row => row.figure), ['–', 'More cash and investments', "May be customers' money", 'Makes cash'])
+  assert.match(customersMoneyNote(tours('ceiling')), /^May be/)
+  assert.match(customersMoneyNote(tours('reported')), /^After taking out/)
+  const net = (cash, amount) => customersMoneyNote({ survival_checks: { net_debt: -cash, customers_money: { basis: 'ceiling', amount, doubtful: [] } } })
+  assert.equal(net(15, 12), null)
+  assert.match(net(12, 15), /^May be/)
+  assert.equal(customersMoneyNote(bank), null)
+  const gate = detail => gateResult({ passed: false, detail })
+  assert.equal(gate("survival unknown: normal leverage. Cash may be customers' money, paid in advance"), 'unknown')
+  assert.equal(gate('survival fail: cash runway. survival unknown: normal leverage'), 'fail')
+  assert.equal(gate('It does not count towards coverage. survival unknown: cash runway'), 'unknown')
+  assert.equal(gate('Company burns cash on average.'), 'fail')
+  assert.equal(gateResult({ passed: true, detail: 'All survival checks passed' }), 'pass')
 })
 
 test('statements show the last 10 years in one unit, without empty rows', () => {

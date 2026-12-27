@@ -620,12 +620,17 @@ def _determine_verdict(
             detail += ". Prior-year debt unavailable, used latest debt only"
     if survival.get("normal_leverage_basis") == "net cash":
         detail += ". Normal leverage: pass (at least as much cash as debt)"
+    if (survival.get("customers_money") or {}).get("doubtful"):
+        issues.append("cash may be customers' money")
+        detail += ". Cash may be customers' money, paid in advance"
     gates.append({"gate": "Survival", "passed": not issues, "detail": detail})
     if averaged_fcf:
         gates.append({"gate": "Average free cash flow",
                       "passed": survival["checks"]["cash runway"] == "pass",
                       "detail": "DCF uses average free cash flow after a negative year. "
-                                "It does not count towards coverage."})
+                                "It does not count towards coverage."
+                                + (" survival unknown: cash runway"
+                                   if survival["checks"]["cash runway"] == "unknown" else "")})
 
     def _finalize(verdict, summary):
         """

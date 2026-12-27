@@ -67,6 +67,22 @@ def analyze():
     return run_single_analysis('TEST', '2024-01-01', '2024-12-31', {}, db_client=None)
 
 
+def test_prepaid_money_reaches_the_checks_and_net_cash(inputs):
+    sheet = inputs['balance_sheet_statements']
+    sheet.loc['Long Term Debt'], sheet.loc['Current Debt'] = 0., 5.
+    before = analyze()['all_metrics']
+    assert before['net_cash_per_share'] == 1.5 and 'customers_money' not in before['survival_checks']
+    sheet.loc['Payables'] = 3.
+    ceiling = analyze()['all_metrics']  # 20 less 3 less 5
+    assert ceiling['survival_checks']['customers_money'] == dict(amount=12, basis='ceiling', doubtful=[])
+    assert ceiling['net_cash_per_share'] == 1.5
+    sheet.loc['Current Deferred Revenue'] = 8.
+    reported = analyze()['all_metrics']
+    assert reported['survival_checks']['customers_money'] == dict(amount=8, basis='reported', doubtful=[])
+    assert reported['net_cash_per_share'] == pytest.approx(.7)
+    assert reported['survival_checks']['net_debt'] == before['survival_checks']['net_debt'] == -15
+
+
 def test_same_year_debt_components_and_investments(inputs):
     metrics = analyze()['all_metrics']
     assert metrics['quality_capitulation']['normalisation']['net_debt'] == 30

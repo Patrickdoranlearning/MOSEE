@@ -266,6 +266,22 @@ export function qualityView(metrics: Metrics): QualityView {
 
 // ── Survival ───────────────────────────────────────────────────────────────
 
+/** Why the net cash shown may not be the company's own, or null. Saved from `own-cash-1` on. */
+export function customersMoneyNote(metrics: Metrics): string | null {
+  const saved = record(metrics.survival_checks)
+  const { basis, doubtful, amount } = record(saved.customers_money)
+  if (basis === 'reported') return 'After taking out money customers paid in advance'
+  const debt = num(saved.net_debt)
+  const couldBeAllOfIt = basis === 'ceiling' && debt !== null && debt < 0 && (num(amount) ?? 0) >= -debt
+  return couldBeAllOfIt || (Array.isArray(doubtful) && doubtful.length) ? "May be customers' money, paid in advance" : null
+}
+
+/** A gate stopped only by a check nobody could settle did not fail. The saved text tells the two apart. */
+export function gateResult(gate: { passed: boolean; detail: string }): Result {
+  if (gate.passed) return 'pass'
+  return /survival unknown:/.test(gate.detail) && !/survival fail:/.test(gate.detail) ? 'unknown' : 'fail'
+}
+
 export interface SurvivalRow { name: string; figure: string; limit: string; result: Result }
 
 /** Limits as in MOSEE/scoring/quality_capitulation.py (`survival_checks`). The results are the saved ones. */
@@ -275,9 +291,11 @@ export function survivalRows(metrics: Metrics): SurvivalRow[] {
   if (!Object.keys(checks).length) return []
   const result = (name: string): Result => checks[name] === 'pass' || checks[name] === 'fail' ? checks[name] : 'unknown'
   const debt = num(saved.net_debt)
+  const { doubtful } = record(saved.customers_money)
+  const customers = (name: string) => Array.isArray(doubtful) && doubtful.includes(name)
   // A bank's cash is its customers' money, so its leverage is saved as not known. Say no more than that.
   const leverage = (name: string, value: unknown) =>
-    debt !== null && debt <= 0 && result(name) === 'pass' ? 'More cash and investments' : times(value)
+    customers(name) ? "May be customers' money" : debt !== null && debt <= 0 && result(name) === 'pass' ? 'More cash and investments' : times(value)
   const cash = num(saved.fcf_latest)
   const quarters = num(saved.runway_quarters)
   return [
@@ -286,7 +304,7 @@ export function survivalRows(metrics: Metrics): SurvivalRow[] {
     { name: "Net debt against the latest year's profit", result: result('current leverage'), limit: 'At most 5x', figure: leverage('current leverage', saved.current_leverage) },
     { name: "Net debt against a normal year's profit", result: result('normal leverage'), limit: 'At most 3.5x', figure: leverage('normal leverage', saved.normal_leverage) },
     { name: 'Cash runway', result: result('cash runway'), limit: 'Makes cash, or 6 quarters',
-      figure: cash !== null && cash >= 0 ? 'Makes cash' : quarters !== null ? `${quarters.toFixed(1)} quarters` : '–' },
+      figure: customers('cash runway') ? "May be customers' money" : cash !== null && cash >= 0 ? 'Makes cash' : quarters !== null ? `${quarters.toFixed(1)} quarters` : '–' },
   ]
 }
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
 import { buyPriceBasis, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
+import { customersMoneyNote } from '@/lib/report/facts'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -524,6 +525,7 @@ function ImpliedMarketCapRow({ label, value, upside, colorClass }: { label: stri
 
 function FinancialHealthCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>> }) {
   const metrics = stock.all_metrics || {}
+  const cashNote = customersMoneyNote(metrics)
   const formatPct = (val: unknown) => { if (val == null || typeof val !== 'number' || !isFinite(val)) return 'N/A'; return `${(val * 100).toFixed(1)}%` }
   const formatRatio = (val: unknown) => { if (val == null || typeof val !== 'number' || !isFinite(val)) return 'N/A'; return val.toFixed(2) }
   const formatMultiple = (val: unknown) => { if (val == null || typeof val !== 'number' || !isFinite(val)) return 'N/A'; return `${val.toFixed(1)}x` }
@@ -565,7 +567,7 @@ function FinancialHealthCard({ stock }: { stock: NonNullable<Awaited<ReturnType<
           <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Per Share</h3>
           <div className="space-y-2">
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Book Value/Share</span><span className="font-semibold text-sm text-gray-900">{metrics.book_value_per_share != null && typeof metrics.book_value_per_share === 'number' ? formatCurrency(metrics.book_value_per_share) : 'N/A'}</span></div>
-            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Net Cash/Share</span><span className="font-semibold text-sm text-gray-900">{metrics.net_cash_per_share != null && typeof metrics.net_cash_per_share === 'number' ? formatCurrency(metrics.net_cash_per_share) : 'N/A'}</span></div>
+            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Net Cash/Share{cashNote && <span className="block text-xs text-gray-500">{cashNote}</span>}</span><span className="font-semibold text-sm text-gray-900">{metrics.net_cash_per_share != null && typeof metrics.net_cash_per_share === 'number' ? formatCurrency(metrics.net_cash_per_share) : 'N/A'}</span></div>
           </div>
         </div>
       </div>

@@ -7,7 +7,7 @@ import {
 import { MINIMUM_RETURN } from '../best-returns.ts'
 import {
   actions, costPerEuro, DIVIDEND_CAP, exactEnough, expectedReturn, middleForSums, money, named, num, peerRow, percent, plain, priceToBuy, qualityView, rationaleOf,
-  RETURN_YEARS, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
+  gateResult, RETURN_YEARS, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
 } from './facts.ts'
 import { axisMoney, methodRanges, monthPrices, priceChart, scoreBars, valueLine, yearChart } from './charts.ts'
 import { BAD, GOOD, GREY, INK, LINE, Page, WARN, WASH, type Colour } from './page.ts'
@@ -117,7 +117,7 @@ function decision(page: Page, stock: StockAnalysis, metrics: Metrics, name: stri
     page.table({
       head: [['Check', 'Result', 'Why']],
       body: gates.map((gate: VerdictGate) => [
-        { content: gate.gate, styles: bold }, Page.result(gate.passed ? 'pass' : 'fail'), plain(gate.detail),
+        { content: gate.gate, styles: bold }, Page.result(gateResult(gate)), plain(gate.detail),
       ]),
       columnStyles: { 0: { cellWidth: 45 }, 1: { cellWidth: 18 } },
     })

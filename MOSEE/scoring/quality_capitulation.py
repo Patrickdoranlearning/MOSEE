@@ -321,10 +321,44 @@ def _inferred_cover(inputs: Dict[str, Any], total_debt: Optional[float]) -> Dict
                 interest_cover_rate=_MIN_EBIT_TO_DEBT / _MIN_INTEREST_COVERAGE)
 
 
-def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
-                    current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None,
-                    interest_inputs=None, is_unmodeled_financial=False):
-    """Report each constraint independently. Only the consumer decides how to handle unknowns."""
+def survival_checks(*, net_debt=None, cash_latest=None, liquid_assets=None, prepaid=None,
+                    prepaid_ceiling=None, **inputs):
+    """Report each constraint independently. Only the consumer decides how to handle unknowns.
+
+    Money customers paid in advance is not the company's own cash. A check that passes with
+    that cash and not without it reads "unknown", which blocks a buy. It never reads "fail",
+    because a failed check can be a reason to sell and nothing got worse. `prepaid` is a
+    reported figure, `prepaid_ceiling` the most it could be. The figures saved beside the
+    results are as reported, with all the cash in.
+    """
+    def result(debt, cash=cash_latest):
+        return _survival_checks(net_debt=debt, cash_latest=cash, **inputs)
+
+    amount = prepaid if prepaid is not None else prepaid_ceiling
+    if not (_finite(amount) and amount > 0 and _finite(liquid_assets) and liquid_assets > 0):
+        return result(net_debt)
+    taken = min(float(amount), float(liquid_assets))
+    own = net_debt + taken if _finite(net_debt) else net_debt
+    if _finite(own) and abs(own) < 1e-9 * liquid_assets:
+        own = 0.  # currency conversion leaves crumbs, and a crumb of debt is not debt
+    without = result(own,
+                     min(cash_latest, liquid_assets - taken) if _finite(cash_latest) else cash_latest)
+    reported = result(net_debt)
+    doubtful = [name for name, status in reported["checks"].items()
+                if status == "pass" and without["checks"][name] != "pass"]
+    for name in doubtful:
+        reported["checks"][name] = "unknown"
+    if "normal leverage" in doubtful:
+        reported.pop("normal_leverage_basis", None)
+    reported["overall"] = next(s for s in ("fail", "unknown", "pass") if s in reported["checks"].values())
+    reported["customers_money"] = dict(amount=taken, basis="reported" if prepaid is not None else "ceiling",
+                                       doubtful=doubtful)
+    return reported
+
+
+def _survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
+                     current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None,
+                     interest_inputs=None, is_unmodeled_financial=False):
     def test(value, condition):
         if not _finite(value):
             return "unknown"

@@ -86,7 +86,7 @@ def price_history_start_date(end_date: Optional[str] = None,
 # later phase bumps this constant: bagger-p1 -> bagger-p2 -> ... -> bagger-p4.
 # The website labels ratings with no stamp, or a "bagger" one, as old rules
 # (IS_OLD_RULES in web/src/lib/db.ts), so every entry script must write it.
-METHODOLOGY_VERSION = "half-value-3"
+METHODOLOGY_VERSION = "own-cash-1"
 
 # The buy price (Patrick, 2026-12-27): pay at most 50c for each 1 euro of middle
 # value, the same for every stock, and only for grade C or better. The deeper line

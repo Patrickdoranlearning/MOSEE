@@ -46,12 +46,12 @@
 - **Keep**: FAF never feeds a rating. It has web search and web fetch only, because it reads pages written by strangers. After editing `faf-agent.ts`, run `node scripts/setup-faf.mjs` from `web/`, or the live FAF keeps the old instructions.
 - **Known**: MOSEE cannot read PDF files, so a quote from one is kept and marked unchecked.
 
-### 2026-12-27 — Customers' prepaid money counted as the company's cash (study only, nothing changed)
-- **Problem**: net cash is cash less debt, so a tour operator's customer deposits look like its own savings. Used in the debt check, the Lynch score and "Net Cash/Share" on the page.
-- **Study** (4,664 non-financial stocks, saved figures, today's rules, prepaid money taken out of cash): no rating changes either way. **A**, only Yahoo's "Current Deferred Revenue" line: 61 of 1,325 stocks stop passing the debt check, and Jet2 is missed because Yahoo has no such line for it. **B**, that line, or else current liabilities less debt, payables, accruals and provisions: 238 stop passing, Jet2 among them.
-- **B is only a ceiling**: where the real line is known, B is within 10% of it for half the stocks and at least twice it for a quarter. For Jet2 it gives 2,161.6m against a reported 2,142.3m (GBP).
-- **Why it matters later**: good, cheap stocks held back only by short accounts (Jet2, Gree 000651.SZ, 0752.HK) would pass the debt check on money that may be customers'. Settle this before adding longer foreign accounts.
-- **Next**: Patrick to choose, then `jimmy methodology`. The registry entry "Net cash passes the debt check" is affected.
+### 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`, branch `job/prepaid-cash`)
+- **From**: Patrick approved using Yahoo's figure where there is one, and otherwise showing "may be customers' money" and blocking a buy until checked.
+- **Where**: `customers_money` in `fundamental_data.py`, `survival_checks` in `quality_capitulation.py`, the note under Net Cash/Share from `customersMoneyNote` in `web/src/lib/report/facts.ts`. Rule, gates and counts in `plans/PLAN-prepaid-cash.md`.
+- **Keep**: it may only turn a pass into "unknown". A fail could push a stock to REDUCE.
+- **Known gaps**: Yahoo's figure can be only part of the money (Delta), and money held for others inside payables is missed (Airbnb). The Magic Formula and the capitulation screen still count all the cash.
+- **Saved ratings** keep their old checks until the nightly refresh re-rates them.
 
 ### 2026-12-27 — 50c buy price (branch `job/fifty-cent-buy`)
 - **From**: Patrick: "yes, build the 50c buy price and earnings check". Details and counts in `PROGRESS.md`.

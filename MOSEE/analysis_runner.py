@@ -622,12 +622,15 @@ def run_single_analysis(
         earnings_growth = net_income_dic.get('net_income_average_growth', 0) if income_known else 0
 
         liquid_assets = latest_value(balance_sheet_dic['cash_and_investments'])
+        # A bank's or insurer's deferred lines are part of its business, not prepaid orders.
+        prepaid, prepaid_ceiling = (None, None) if unmodeled else balance_sheet_dic['customers_money']
+        own_cash = max(0., liquid_assets - prepaid) if prepaid and liquid_assets is not None else liquid_assets
 
         lynch_metrics = get_lynch_metrics(
             current_price=current_price,
             eps=eps,
             earnings_growth_rate=earnings_growth,
-            cash=liquid_assets,
+            cash=own_cash,
             total_debt=total_debt_latest,
             shares_outstanding=shares_outstanding,
             inventory=latest_value(balance_sheet_dic['inventory']),
@@ -1159,7 +1162,8 @@ def run_single_analysis(
             net_debt=debt - liquid_assets if debt is not None and liquid_assets is not None else None,
             current_ebitda=current_ebitda, normal_ebitda=earnings_audit.get('normal_ebitda'),
             fcf_latest=cf_dic['fcf_latest'] if current_cash_flow else None,
-            cash_latest=balance_sheet_dic['cash_onhand'] if same_year else None)
+            cash_latest=balance_sheet_dic['cash_onhand'] if same_year else None,
+            liquid_assets=liquid_assets, prepaid=prepaid, prepaid_ceiling=prepaid_ceiling)
 
         # Return screens apply the caps even when price alone already prevented BUY.
         all_metrics['return_screen'] = {

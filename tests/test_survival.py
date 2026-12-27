@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from MOSEE.analysis_runner import _earnings_basis
-from MOSEE.data_retrieval.fundamental_data import income_statement_data_dic
+from MOSEE.data_retrieval.fundamental_data import customers_money, income_statement_data_dic
 from MOSEE.mosee_intelligence import generate_mosee_intelligence, compute_implied_annual_return
 from MOSEE.scoring.quality_capitulation import survival_checks
 
@@ -219,3 +219,89 @@ def test_inferred_pass_never_lifts_unknown_interest_earnings_guard():
         earnings_equity=.2, eps=10, book_value_per_share=80, owner_earnings_per_share=10,
         shares_outstanding=1, free_cash_flow=10, earnings_audit=audit, survival_checks=survival))
     assert result.verdict.value == 'WATCHLIST' and result.verdict_rationale['research_cap']
+
+
+@pytest.mark.parametrize('kind, basis', [('prepaid', 'reported'), ('prepaid_ceiling', 'ceiling')])
+def test_customers_money_can_only_make_a_check_unknown(kind, basis):
+    cash = dict(total_debt=501, net_debt=-499, liquid_assets=1000)
+    result = checks(**cash, **{kind: 9999})  # never more than the cash there is
+    assert result['net_debt'] == -499
+    assert result['checks']['current leverage'] == 'unknown'  # 501 / 100 is over the limit: no fail, so no reason to sell
+    assert result['checks']['normal leverage'] == 'pass'  # 501 / 200 is inside the limit anyway
+    assert result['overall'] == 'unknown'
+    assert result['customers_money'] == dict(amount=1000, basis=basis, doubtful=['current leverage'])
+    assert checks(**cash, **{kind: 998})['overall'] == 'pass'
+    # A check that already fails stays failed.
+    failing = checks(total_debt=900, net_debt=600, liquid_assets=300, **{kind: 300})
+    assert failing['checks']['current leverage'] == failing['overall'] == 'fail'
+
+
+@pytest.mark.parametrize('kind', ['prepaid', 'prepaid_ceiling'])
+def test_net_cash_that_may_be_customers_money_is_no_pass(kind):
+    net_cash = dict(total_debt=500, net_debt=-500, normal_ebitda=None, liquid_assets=1000)
+    assert checks(**net_cash)['normal_leverage_basis'] == 'net cash'
+    result = checks(**net_cash, **{kind: 700})
+    assert result['checks']['normal leverage'] == 'unknown' and 'normal_leverage_basis' not in result
+    # Own cash equal to the debt still passes after a currency conversion.
+    even = dict(total_debt=1e6 * 1.15, net_debt=1e6 * 1.15 - 3e6 * 1.15, normal_ebitda=None, liquid_assets=3e6 * 1.15)
+    assert checks(**even, **{kind: 2e6 * 1.15})['checks']['normal leverage'] == 'pass'
+
+
+@pytest.mark.parametrize('kind', ['prepaid', 'prepaid_ceiling'])
+def test_runway_on_customers_money_is_not_proof(kind):
+    burn = dict(total_debt=0, net_debt=-100, fcf_latest=-40, cash_latest=100, liquid_assets=100)
+    assert checks(**burn)['checks']['cash runway'] == 'pass'
+    assert checks(**burn, **{kind: 90})['checks']['cash runway'] == 'unknown'
+    assert checks(**burn, **{kind: 40})['checks']['cash runway'] == 'pass'
+    assert checks(**{**burn, 'cash_latest': 50}, **{kind: 90})['checks']['cash runway'] == 'fail'
+
+
+@pytest.mark.parametrize('amount', [None, 0, float('nan'), -5])
+def test_no_known_prepayments_changes_nothing(amount):
+    assert checks(liquid_assets=100, prepaid=amount) == checks()
+    assert checks(liquid_assets=None, prepaid=50) == checks()
+
+
+@pytest.mark.usefixtures('good_company')
+def test_customers_money_blocks_a_buy_and_says_why():
+    cash = dict(total_debt=500, net_debt=-500, normal_ebitda=None, liquid_assets=1000)
+    assert report(**cash).verdict.value in ('BUY', 'STRONG BUY', 'ACCUMULATE')
+    for kind in ('prepaid', 'prepaid_ceiling'):
+        held = report(**cash, **{kind: 800})
+        assert held.verdict.value == 'WATCHLIST'
+        assert "cash may be customers' money" in held.recommendation
+        assert held.margin_of_safety == report(**cash).margin_of_safety
+
+
+def sheet(**rows):
+    return pd.DataFrame({pd.Timestamp('2025-03-31'): {k: 1. for k in rows}, pd.Timestamp('2026-03-31'): rows})
+
+
+JET2 = {'Current Liabilities': 3149.7, 'Current Debt And Capital Lease Obligation': 288.6, 'Payables': 642.2,
+        'Accounts Payable': 189.8, 'Current Provisions': 57.3, 'Current Debt': 47.8}
+
+
+def test_customers_money_from_a_balance_sheet():
+    assert customers_money(sheet(**JET2)) == (None, pytest.approx(2161.6))
+    assert customers_money(sheet(**JET2, **{'Current Deferred Revenue': 900.})) == (900, None)
+    # This line can hold deferred tax too, so it is not a figure for customers' money.
+    assert customers_money(sheet(**JET2, **{'Current Deferred Liabilities': 800.})) == (None, pytest.approx(2161.6))
+    # Leases count as debt wherever they are listed, and a negative line never raises the ceiling.
+    short = {'Current Liabilities': 100., 'Payables': 30.}
+    assert customers_money(sheet(**short, **{'Current Debt': 10., 'Current Capital Lease Obligation': 60.})) == (None, 0)
+    assert customers_money(sheet(**short, **{'Current Accrued Expenses': -20.})) == (None, 70)
+    assert customers_money(sheet(**short, **{'Short Term Debt': 25., 'Current Provisions': -500.})) == (None, 45)
+    # An empty or zero label is no label, even with a figure the year before.
+    for empty in (float('nan'), 0.):
+        assert customers_money(sheet(**JET2, **{'Current Deferred Revenue': empty})) == (None, pytest.approx(2161.6))
+    # The combined line already holds the accruals.
+    assert customers_money(sheet(**{'Current Liabilities': 100., 'Payables': 30., 'Current Accrued Expenses': 20.})) == (None, 50)
+    assert customers_money(sheet(**{'Current Liabilities': 100., 'Payables And Accrued Expenses': 50., 'Payables': 30.,
+                                    'Current Accrued Expenses': 20.})) == (None, 50)
+
+
+@pytest.mark.parametrize('rows', [
+    {'Payables': 30.}, {'Current Liabilities': 100.}, {'Current Liabilities': 30., 'Payables': 30.}, {'Total Assets': 5.},
+])
+def test_an_incomplete_balance_sheet_says_nothing(rows):
+    assert customers_money(sheet(**rows)) == (None, None)

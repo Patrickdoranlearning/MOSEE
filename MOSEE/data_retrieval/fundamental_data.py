@@ -435,6 +435,46 @@ def presume_one_off_rise(net_income, one_off_gains):
     return gains
 
 
+def customers_money(balance_sheet) -> Tuple[Optional[float], Optional[float]]:
+    """Money customers have paid in advance, on the latest balance sheet.
+
+    Returns (reported, ceiling). `reported` is Yahoo's own line. Without one, `ceiling`
+    is the most it could be: current liabilities less everything known to be something
+    else. "Other Current Liabilities" stays in, because Yahoo often files deposits there
+    (Air China, Delta). Both are None when nothing can be said, never 0.
+    """
+    def latest(*names):
+        # Read directly: these lines are often absent, and _get_row_safe would log each one.
+        for name in names:
+            if name in balance_sheet.index:
+                row = balance_sheet.loc[name]
+                value = latest_value(row.iloc[0] if isinstance(row, pd.DataFrame) else row)
+                if value is not None and np.isfinite(value):
+                    return float(value)
+        return None
+
+    reported = latest('Current Deferred Revenue')
+    if reported and reported > 0:
+        return reported, None
+
+    liabilities = latest('Current Liabilities', 'Total Current Liabilities')
+    owed = latest('Payables And Accrued Expenses')
+    if owed is None:
+        owed = latest('Payables', 'Accounts Payable')
+        if owed is not None:
+            owed += max(0., latest('Current Accrued Expenses') or 0.)
+    # Without payables, ordinary bills would look like customers' money. A total no larger
+    # than payables is incomplete (Lennar, Rakuten).
+    if liabilities is None or owed is None or liabilities <= owed:
+        return None, None
+    debt = latest('Current Debt And Capital Lease Obligation')
+    if debt is None:
+        debt = (latest('Current Debt', 'Short Term Debt') or 0.) + (latest('Current Capital Lease Obligation') or 0.)
+    known = (debt, latest('Current Provisions') or 0.,
+             latest('Pensionand Other Post Retirement Benefit Plans Current') or 0.)
+    return None, max(0., liabilities - owed - sum(max(0., amount) for amount in known))
+
+
 def balance_sheet_data_dic(balance_sheet_statements):
     """
     This function will extract certain assets and liabilities of interest from the balance sheet statement
@@ -547,6 +587,7 @@ def balance_sheet_data_dic(balance_sheet_statements):
     balance_sheet['cash_df'] = cash_df
     balance_sheet['cash_and_investments'] = liquid
     balance_sheet['cash_onhand'] = cash_onhand
+    balance_sheet['customers_money'] = customers_money(balance_sheet_statements)
     # current_assets / current_liabilities / total_debt / stockholders_equity
     # are stored as None when absent so the metric scalars propagate "unknown".
     balance_sheet['current_assets'] = current_assets

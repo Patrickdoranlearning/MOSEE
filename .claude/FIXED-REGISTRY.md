@@ -277,6 +277,13 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Date**: 2026-12-27
 - **Protected until**: permanent
 
+### Customers' prepaid money is not the company's cash
+- **File**: `MOSEE/data_retrieval/fundamental_data.py` (`customers_money`), `MOSEE/scoring/quality_capitulation.py` (`survival_checks`), `MOSEE/analysis_runner.py` (Lynch net cash)
+- **What was fixed**: net cash counted money customers had paid in advance as the company's own, so it could pass the debt check above ("Net cash passes the debt check"), which this entry amends
+- **What the fix looks like**: a debt or cash check that passes only with customers' money in the cash reads "unknown", which blocks a buy. It never reads "fail", because a failed check above the middle value is a reason to REDUCE and nothing got worse. The amount is Yahoo's Current Deferred Revenue, else a ceiling (current liabilities less debt, payables, accruals, provisions and pensions). Net cash per share, and so the Lynch points, take out the reported figure only. The Magic Formula and the capitulation screen keep all the cash on purpose. No ceiling when payables or total current liabilities are missing. Banks, insurers and property are skipped. Test-pinned in `tests/test_survival.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
 ### Directional verdicts require ≥2 independent valuation methods
 - **File**: `MOSEE/mosee_intelligence.py` (`MIN_VALUATION_METHODS = 2`, `_finalize` cap, `compute_implied_annual_return` guard)
 - **What was fixed**: single-method (usually book-only) valuations emitted confident SELL/"MoS inf%" verdicts from a meaningless anchor
