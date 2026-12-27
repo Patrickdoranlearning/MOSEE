@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Wrong currencies and missing profits
+
+- `a11cc09` fix(data): statement currency comes from Yahoo's per-figure tags. Unverified or conflicting currency is skipped, never saved. 20 stocks re-run
+- `bda60fd` fix(engine): a just-reported year with EPS but no profit line uses EPS x average shares. Research only, never raises normal earnings, labelled on the stock pages. Stamp `eps-profit-1`
+- Re-run: all 73 stocks with such a year saved on `eps-profit-1`; 61 now use a worked-out profit, 0 are BUY-side, 20 buy prices moved by more than 5% (CPG.L SELL $2.05 to REDUCE $6.12). Five were saved with a source missing and need another run
+- Stored history: 174 of 207 rows with the wrong currency corrected after a row-by-row check; 33 left. Backup kept
+- quant-reviewer approved; validator: one must-fix (a stale quant review), closed. Astra passed after three rounds
+- 431 Python tests, tsc, web tests and next build pass. Registry +2
+
 ## 2026-12-27 — MOSEE as a phone app, and production fixes (live)
 
 - `8d5f075`, `df41dc8`, pushed 2026-12-27, Vercel production READY. validator: pass with notes; its one real point (raw error text on three more public routes) fixed before the push. Registry +1

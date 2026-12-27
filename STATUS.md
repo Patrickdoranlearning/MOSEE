@@ -2,11 +2,11 @@
 
 ## RESUME POINT
 
-- **Current state** *(2026-12-27)*: `df41dc8` on `main`, pushed and live. MOSEE installs as a phone app (PWA), and the live site was checked at phone size on the Chrome and Safari engines. 6,229 stocks have a saved rating.
+- **Current state** *(2026-12-27)*: `f987dd9` on `main`, pushed. Property and casualty insurers are valued (`insurers-1`). Statements are read in the currency Yahoo tags on each figure, and a just-reported year with no profit line uses EPS x shares (research only). MOSEE installs as a phone app (PWA). 6,229 stocks have a saved rating.
 - **What's next**: work out why **no stock is rated BUY, STRONG BUY or ACCUMULATE** in the full refresh (SELL 2,630, WATCHLIST 1,450, INSUFFICIENT DATA 1,235, REDUCE 764, HOLD 131). Decide how much is price, missing data, or gates that are too strict. Any rule change goes through `jimmy methodology`.
-- **Blockers / known state**: the app has not been tried on a real phone. Sign-in has no limit on password attempts. `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh and "Update now" on Picks cannot work live. 839 stocks had no fresh rating after the 26 December run (786 tried, 278 saved; failures not investigated). The leaked freecurrencyapi key (D1) is not confirmed as rotated. The "Currency issues" session has uncommitted engine work in the main folder.
+- **Blockers / known state**: the app has not been tried on a real phone. Sign-in has no limit on password attempts. `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh and "Update now" on Picks cannot work live. 839 stocks had no fresh rating after the 26 December run (786 tried, 278 saved; failures not investigated). The leaked freecurrencyapi key (D1) is not confirmed as rotated. A dropped connection can still save a rating from partial data, and Re-Analyse refuses 285 long tickers (see the 27 December currency handoff).
 - **Standing rules**: Never push without an explicit ask. Scripts read the live database on port 5432, never the website's 6543 pool with a session-wide setting. Schema changes land in Python and TypeScript together. Methodology changes need quant-reviewer and a before/after comparison. One analysis engine: never fork `run_single_analysis`. Do not delete the `job/steady-growth` lane (Patrick has not ruled on it).
-- **Intentional leftovers**: stocks with no saved analysis cannot be run from the live site (`/api/preview` needs Python). Signed-in routes still return raw error text. The public update status still closes dead runs when read. Older items: confidence-scale unification, `numeric.py`, error-envelope sweep, dead code, web lint debt (20 errors).
+- **Intentional leftovers**: stocks with no saved analysis cannot be run from the live site (`/api/preview` needs Python). Signed-in routes still return raw error text. The public update status still closes dead runs when read. `normal_earnings_method` and `earnings_audit` describe the uncapped figure when a worked-out year is capped (not shown on the site). Older items: confidence-scale unification, `numeric.py`, error-envelope sweep, dead code, web lint debt (20 errors).
 
 ---
 
@@ -21,6 +21,16 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Wrong currencies and missing profits (`a11cc09`, `bda60fd`)
+- **From**: Patrick's screenshot of HCLTECH.NS, 22 Dec: rupee accounts read as dollars, +3604% margin of safety.
+- **Currency**: Yahoo's company-level currency is sometimes wrong, so the tag on each figure decides. Unverified or conflicting currency means the stock is skipped, not saved. 20 wrong or mixed stocks re-run.
+- **Missing profit**: Yahoo often has a new year's EPS before its profit. Profit = EPS x average shares, only if the same sum matches last year within 5% (97% of 13,988 past years do). It caps the rating at WATCHLIST, can lower normal earnings but never raise them, and is never stored as reported. quant-reviewer APPROVED, Astra PASS.
+- **Known limit**: EPS cannot show a one-off gain that hides a fall in profit. The stock is still capped and labelled.
+- **Stored history**: 174 of 207 mislabelled rows corrected, each checked against Yahoo's own tag and figures. 33 rows (mostly the oldest year) were left, because Yahoo no longer shows enough to prove them; the engine ignores them. Originals: `~/mosee-lanes/history-currency-backup-2026-12-27.json`.
+- **Re-run**: all 73 stocks with such a year saved on `eps-profit-1`; 61 now use a worked-out profit, 0 are BUY-side, 20 buy prices moved by more than 5% (CPG.L SELL $2.05 to REDUCE $6.12).
+- **Partial saves**: DOX, AVON.L, EARN, PLG and TRX were saved while this Mac's internet was dropping, so a source is missing. Their ratings did not change. Re-run them on a steady connection, or let the refresh replace them.
+- **Found, not fixed (1)**: when one source fails to connect, the engine still saves the rating from what is left. A dropped connection should skip the stock, as unverified currency does.
+- **Found, not fixed (2)**: Re-Analyse refuses 285 of 7,049 stocks as "Invalid ticker format" (longer than 10 characters or with `&`, such as RELIANCE.NS and HINDUNILVR.NS). The limit is in `scripts/run_on_demand.py`, `scripts/fetch_preview.py` and `api/analyze.py`.
 ### 2026-12-27 — MOSEE as a phone app, and production fixes (`8d5f075`, `df41dc8`, live)
 - **What it is**: an installable web app (PWA). On a phone: browser menu or Share button, then "Add to Home Screen". No app store. Plan and measurements: `plans/completed/MINI-mobile-app.md`.
 - **One stock list**: `getStockList()` in `db.ts` replaced four list queries. Pages render 50 rows; `/api/stocks` sends the rest once, by column, and `use-stock-list.ts` shares it between pages and search. Filters and sorting stay locked until the full list is in, because results from part of it mislead. Figures are never rounded on the way.
@@ -35,7 +45,7 @@
 - **Home**: `getNearPicks` lists good companies that fail on price alone. It must keep excluding unknown or negative earnings, short history and unproven survival: the cheapest-looking stocks are mostly bad data.
 - **Stale pages**: list pages rebuild on a visit after 5 minutes (was 1 hour), and `market-refresh.yml` opens them after each run.
 - **Price chart**: labelled in the trading currency. It showed reais, yen and pence prices as "$".
-- **Open, wrong numbers**: PTTEP.BK statements are in baht but tagged USD, so Home shows it as Top MOSEE 58.165. BOSCHLTD.NS price and share count disagree by about 20 times.
+- **Open, wrong numbers**: BOSCHLTD.NS price and share count disagree by about 20 times.
 - **Open, Patrick to decide**: value insurers and other financials (Berkshire, BBSE3); which "better graphs" he wants.
 ### 2026-12-22 — Re-Analyse works on the live site
 - **How**: the website's `/api/analyze/[ticker]` checks the user is signed in, then calls a second Vercel project, `mosee-analysis` (repo root, `api/analyze.py`, packages in `api/requirements.txt`), with a shared key. That project runs the same `scripts/run_on_demand.py` engine and saves to Supabase. It deploys from `main` on push, so it always runs the committed engine.
