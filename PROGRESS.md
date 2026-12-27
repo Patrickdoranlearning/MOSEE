@@ -6,7 +6,7 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
-## 2026-12-27 — Is the business weaker than it was? (NOT live)
+## 2026-12-27 — Is the business weaker than it was? (live)
 
 - **What**: a card on every stock page comparing the last two years of accounts with the company's own earlier years. Three signs: sales, profitability (operating margin, return on capital and gross margin, counted once because one cause moves all three) and debt. Both recent years must be worse, and two signs make "Weaker than its own past". What cannot be tested is "not known", never a pass.
 - **A description, not a forecast**: it does not change any rating, and the past test below gives no reason to let it. The price plays no part.
