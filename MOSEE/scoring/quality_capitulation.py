@@ -323,7 +323,7 @@ def _inferred_cover(inputs: Dict[str, Any], total_debt: Optional[float]) -> Dict
 
 def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
                     current_ebitda=None, normal_ebitda=None, fcf_latest=None, cash_latest=None,
-                    interest_inputs=None):
+                    interest_inputs=None, is_unmodeled_financial=False):
     """Report each constraint independently. Only the consumer decides how to handle unknowns."""
     def test(value, condition):
         if not _finite(value):
@@ -347,6 +347,13 @@ def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
         "cash runway": "pass" if _finite(fcf_latest) and fcf_latest >= 0 else
         test(runway, lambda x: x >= _MIN_CASH_RUNWAY_QUARTERS),
     }
+    # With no net debt, not knowing the average profit is no reason to fail the limit. That
+    # includes an average the engine refused to publish, even because it was not positive.
+    # A non-positive number passed in stays unknown. A bank's cash is its customers' deposits.
+    net_cash = bool(not is_unmodeled_financial and checks["normal leverage"] == "unknown"
+                    and not _finite(normal_ebitda) and _finite(net_debt) and float(net_debt) <= 0)
+    if net_cash:
+        checks["normal leverage"] = "pass"
     inferred = {}
     if interest_inputs and interest_coverage is None and checks["interest cover"] == "unknown":
         inferred = _inferred_cover(interest_inputs, total_debt)
@@ -356,7 +363,8 @@ def survival_checks(*, interest_coverage=None, total_debt=None, net_debt=None,
     return dict(overall=overall, checks=checks, interest_coverage=interest_coverage,
                 total_debt=total_debt, net_debt=net_debt, current_ebitda=current_ebitda,
                 normal_ebitda=normal_ebitda, current_leverage=current, normal_leverage=normal,
-                fcf_latest=fcf_latest, cash_latest=cash_latest, runway_quarters=runway, **inferred)
+                fcf_latest=fcf_latest, cash_latest=cash_latest, runway_quarters=runway,
+                **({"normal_leverage_basis": "net cash"} if net_cash else {}), **inferred)
 
 
 def _survival_factor(norm, total_debt, interest_coverage,

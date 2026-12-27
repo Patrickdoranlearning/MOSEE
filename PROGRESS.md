@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Debt check passes companies with net cash
+
+- Companies with at least as much cash as debt (banks, insurers and property left out) no longer fail the debt check for want of an average profit: 1,491 of 6,210 stocks now pass it. Stamp `net-cash-1`
+- No rating, value, buy price or score moved. Every stock that now passes all survival checks is still held by the 6-year accounts rule or by "normalisation refused"
+- On Home, "survival not proven" drops off these stocks as each is re-rated
+- Before/after: check recomputed for all 6,210 current ratings, 7 companies replayed old against new. quant-reviewer approved, its 3 points fixed; Astra checked
+
 ## 2026-12-27 — "Best 5-year return" on Home
 
 - Replaces "Closest to a buy": stocks at 20% a year or more, the ones that passed every check first (grade C or better), then up to 6 "Not proven yet" with what is still to settle on each

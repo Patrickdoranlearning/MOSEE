@@ -269,6 +269,13 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Date**: 2026-07-21, extended 2026-12-21 and 2026-12-27
 - **Protected until**: permanent (until a real financials lens ships)
 
+### Net cash passes the debt check when average profit is unknown
+- **File**: `MOSEE/scoring/quality_capitulation.py` (`survival_checks`), `MOSEE/mosee_intelligence.py` (Survival gate note)
+- **What was fixed**: "normal leverage" (net debt against average EBITDA) read "unknown", and so capped the rating, for companies with no net debt at all. 1,491 of 6,210 stocks
+- **What the fix looks like**: normal leverage passes only when average EBITDA is unknown AND net debt is known and at or below zero, marked `normal_leverage_basis: net cash`. That includes an average the engine refused to publish, even because it was not positive. Unknown net debt stays unknown, and so do banks, insurers and property (`is_unmodeled_financial`): a bank's cash is deposits. It lifts no other cap: under 6 years of accounts and "normalisation refused" still stop at WATCHLIST. Test-pinned in `tests/test_survival.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
 ### Directional verdicts require ≥2 independent valuation methods
 - **File**: `MOSEE/mosee_intelligence.py` (`MIN_VALUATION_METHODS = 2`, `_finalize` cap, `compute_implied_annual_return` guard)
 - **What was fixed**: single-method (usually book-only) valuations emitted confident SELL/"MoS inf%" verdicts from a meaningless anchor

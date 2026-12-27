@@ -585,6 +585,8 @@ def _determine_verdict(
         detail += ". Interest cover: pass (estimated)"
         if survival.get("interest_cover_prior_debt_missing"):
             detail += ". Prior-year debt unavailable, used latest debt only"
+    if survival.get("normal_leverage_basis") == "net cash":
+        detail += ". Normal leverage: pass (at least as much cash as debt)"
     gates.append({"gate": "Survival", "passed": not issues, "detail": detail})
     if averaged_fcf:
         gates.append({"gate": "Average free cash flow",
@@ -908,7 +910,8 @@ def _verdict_survival(metrics: Dict[str, Any]) -> dict:
     fcf = metrics.get('free_cash_flow')
     if coverage is None and 'interest_expense' in metrics and metrics['interest_expense'] is None:
         result = survival_checks(
-            interest_inputs=metrics, fcf_latest=fcf, total_debt=metrics.get('total_debt'),
+            interest_inputs=metrics, is_unmodeled_financial=bool(metrics.get('is_unmodeled_financial')),
+            fcf_latest=fcf, total_debt=metrics.get('total_debt'),
             net_debt=metrics.get('net_debt'), current_ebitda=metrics.get('current_ebitda'),
             normal_ebitda=metrics.get('normal_ebitda'), cash_latest=metrics.get('cash_latest'))
         if result.get('interest_cover_basis') == 'inferred':

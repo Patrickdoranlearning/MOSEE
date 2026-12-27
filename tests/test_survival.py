@@ -35,6 +35,48 @@ def test_thresholds_and_unknowns():
     assert checks(interest_coverage=1, normal_ebitda=None)['overall'] == 'fail'
 
 
+@pytest.mark.parametrize('net_debt,normal,state', [
+    (-1, None, 'pass'), (0, None, 'pass'), (-1, float('nan'), 'pass'),
+    (1, None, 'unknown'), (None, None, 'unknown'),
+    (float('nan'), None, 'unknown'), (float('-inf'), None, 'unknown'),
+    (-1, -5, 'unknown'), (-1, 0, 'unknown'),  # average profit known, and not positive
+])
+def test_net_cash_passes_an_unknown_average(net_debt, normal, state):
+    result = checks(net_debt=net_debt, normal_ebitda=normal)
+    assert result['checks']['normal leverage'] == state
+    assert result['normal_leverage'] is None
+    assert result.get('normal_leverage_basis') == ('net cash' if state == 'pass' else None)
+
+
+def test_deposits_at_a_bank_are_not_net_cash():
+    bank = checks(net_debt=-1, normal_ebitda=None, is_unmodeled_financial=True)
+    assert bank['checks']['normal leverage'] == 'unknown'
+    assert 'normal_leverage_basis' not in bank
+
+
+def test_net_cash_leaves_every_other_check_alone():
+    cash = dict(net_debt=-1, normal_ebitda=None)
+    assert checks(**cash)['overall'] == 'pass'
+    assert checks(**cash, interest_coverage=1)['overall'] == 'fail'
+    assert checks(**cash, interest_coverage=None)['overall'] == 'unknown'
+    assert checks(**cash, current_ebitda=-5)['overall'] == 'unknown'
+    assert checks(**cash, fcf_latest=-40, cash_latest=59)['overall'] == 'fail'
+    gate = next(g for g in report(**cash).verdict_rationale['gates'] if g['gate'] == 'Survival')
+    assert gate['passed'] and 'at least as much cash as debt' in gate['detail']
+    # Meant: with a long record and a low enough price, nothing else stands in the way.
+    assert report(**cash).verdict == report().verdict
+    assert report(**dict(cash, net_debt=1)).verdict.value == 'WATCHLIST'
+
+
+def test_net_cash_does_not_lift_the_short_history_cap():
+    metrics = dict(earnings_equity=.2, eps=10, book_value_per_share=80, owner_earnings_per_share=10,
+                   shares_outstanding=1, free_cash_flow=10, observed_income_years=4,
+                   survival_checks=checks(net_debt=-1, normal_ebitda=None))
+    result = generate_mosee_intelligence('X', 1, metrics)
+    assert result.verdict.value == 'WATCHLIST'
+    assert 'short history' in result.recommendation
+
+
 @pytest.mark.parametrize('cover,state', [(None, 'unknown'), (1.49, 'fail')])
 def test_only_buy_side_capped(cover, state):
     good = report()

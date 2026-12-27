@@ -1155,6 +1155,7 @@ def run_single_analysis(
                 is_unmodeled_financial=unmodeled)
         all_metrics['survival_checks'] = survival_checks(
             interest_coverage=interest_coverage, total_debt=debt, interest_inputs=interest_inputs,
+            is_unmodeled_financial=unmodeled,
             net_debt=debt - liquid_assets if debt is not None and liquid_assets is not None else None,
             current_ebitda=current_ebitda, normal_ebitda=earnings_audit.get('normal_ebitda'),
             fcf_latest=cf_dic['fcf_latest'] if current_cash_flow else None,

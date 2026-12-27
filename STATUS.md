@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Debt check, and why nothing is close to a buy (branch `job/debt-check`)
+- **From**: Patrick: "the home page shows closest to a buy but they are all very far from buys". The list itself was replaced the same day by "Best 5-year return".
+- **Done**: net cash passes the debt check. See PROGRESS.
+- **Finding 1, not changed**: 571 of the 668 good companies with a value have under 6 years of accounts, so they can never be more than WATCHLIST. Nearly all are outside the US, where Yahoo gives 4 years. Closest on price among them: Jet2 (15%), Yalla (19%), 0151.HK (20%), Kia (23%), Betsson (28%), Toyo Tire (28%).
+- **Finding 2, not changed**: the buy price is the lowest credible cautious value less 30% to 50%. For the middle good company that is 24c per euro of middle value; Patrick's own target is 50c.
+- **Next**: Patrick to decide on both. Either is a methodology change.
+
 ### 2026-12-27 — "Best 5-year return" replaces "Closest to a buy" (branch `job/best-returns`)
 - **From**: Patrick: "we are focusing a little bit too much on a small dip before buying". The old list ranked by how far the price had to fall (67% or more) and none of its 34 stocks reached his 20% a year.
 - **Where**: `web/src/lib/best-returns.ts` (which stocks, what order), `web/src/components/BestReturns.tsx`. It reads the list Home already loads, so `getNearPicks` and its query are gone.
