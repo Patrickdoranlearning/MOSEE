@@ -22,6 +22,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Reviews**: first version, Astra 6 faults and quant-reviewer 5 conditions. Second, Astra 5 smaller faults and quant-reviewer 6 conditions. All dealt with, then quant-reviewer APPROVED.
 - **Checked**: 963 Python and 104 web tests, build.
 
+## 2026-12-27 — My Money page and a limit on password tries
+
+- **What**: one page (`/wealth-tree/money`) for stocks, savings balances, regular income and regular spending. Stocks are priced from Yahoo, else MOSEE's last stored close, and converted to the person's currency.
+- **Sign-in**: 10 wrong passwords for one email, or 50 tries from one address, then a 15 minute wait. Google sign-in is not affected.
+- **Fixed on the way**: delete did nothing on investments, debts and goals; the Debts page never showed debts; amounts always showed dollars; savings balances were added up as deposits; repeating entries could be made twice; changing or deleting a repeating entry could change or remove past payments.
+- **Database**: new `mosee_login_attempts`, `wt_investments.currency`, `repeat_day` on income and expenses, two unique indexes. Additive.
+- **Reviews**: Astra, several rounds, no faults left in the final edits.
+- **Checked**: 895 Python and 116 web tests, build, route and browser tests on a throwaway database. Live: pages, signed-out access and the sign-in limit. `3a07a81`, plan in `plans/completed/MINI-my-money.md`.
+
 ## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
 
 - **What**: a debt or cash check that passes only because of money customers paid in advance now reads "not known", which blocks a buy. It can never fail a stock or make it REDUCE. Net Cash/Share takes out the figure Yahoo reports, or says the cash may be customers' money.
