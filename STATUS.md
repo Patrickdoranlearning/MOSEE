@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Dividends, and the expected return (branch `job/dividends`, live)
+- **From**: Patrick: "Can we please do better insights on dividends?", then "yes, put it live and use the new yield too".
+- **Where**: the rules, `MOSEE/scoring/dividends.py`, saved as `all_metrics.dividends`; the words, `web/src/lib/dividends.ts`; the tab, `ShareholderReturnsTab.tsx`; the return, `return_dividend_yield` in `mosee_intelligence.py`. A page shows it once the stock has been refreshed.
+- **Keep**: where a yield cannot be trusted the return counts zero, so it can only be too low. `dividend_yield` in `all_metrics` is still the old average, used only to split the return of older ratings.
+- **Known limits**: a special paid on a usual payment day counts as ordinary if it is under 3 times the usual. A company whose payments vary a lot (ZIM) can have a big one called a one-off.
+- **Found, not fixed**: 889 of 6,229 saved ratings have no market value. Likely cause: `get_stock_data` takes the newest price row even when it is blank, while the runner uses the last valid price. It touches every figure that uses market value, so it needs `jimmy methodology`.
+
 ### 2026-12-27 — The card's debt sign leaves out customers' money (branch `job/card-own-cash`, live)
 - **From**: Patrick: "yes, fix the prepaid cash gap in the card".
 - **Where**: `_debt` in `MOSEE/scoring/deterioration.py`, `customers_money_by_year` in `fundamental_data.py`. Stocks need a refresh first: older saved ratings hold no yearly figure and keep the old sign.

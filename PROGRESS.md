@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — What the dividend pays, and the expected return counts it (live)
+
+- **Why**: the yield shown was an average of past years (2,381 of 3,700 payers more than 10% off their latest year) and the growth was capped at +10% and -5%.
+- **What**: a dividend section on the stock page and in the PDF: yield over 12 months, cover from profit and from cash, 5 and 10 year growth, its usual yield, and the yield on a price paid 10 years ago. It uses the payments per share that already came with each price download. One-off payments are left out of the yield. `ebdb852`.
+- **Expected return** (`045f02b`): counts that yield instead of the old average, and nothing where the company has stopped paying or the accounts do not back up the payments. No rating, value or buy price changes.
+- **Before and after**, every stock that could cross a line plus a random sample, 539 in all: 24 rise over 20% a year, 15 fall under it. For the Doubler's 14.87%, 25 and 25. None of the movers over 20% is rated a buy. One stock comes back under the 40% limit: MINERA.SN. An estimate from saved ratings: a fresh run moves the price part too (Mercedes 19.4%, not 21.2%).
+- **Reviews**: quant-reviewer approved with two conditions, both met. Astra, three rounds, 27 faults. It has not seen the fixes for the last five.
+- **Checked**: 1,081 Python tests, 154 web tests, build, and the rules run over 379 real payment records.
+
 ## 2026-12-27 — FAF as a chat bot on every page
 
 - **Live**: `09e3ff6`.
