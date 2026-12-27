@@ -416,3 +416,10 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: one rule, the same on both sides (test-pinned), up to 15 characters. Encode a ticker before putting it in a query string
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### No rating from partial data
+- **File**: `MOSEE/sources.py`, `MOSEE/analysis_runner.py` (`@complete_or_nothing`, `require_all_sources` before the history save), `scripts/run_on_demand.py`, `scripts/run_weekly_analysis.py`
+- **What was fixed**: a dropped connection became an empty table (yfinance hides its own errors), and the rating was saved without the newest year, the SEC history or the industry. On 2026-12-27, 15 of 73 stocks were saved this way
+- **What the fix looks like**: every request to Yahoo, SEC, FMP and the stored history is retried twice, then remembered as unanswered. The engine raises `SourceUnavailable` while any remain, before anything is stored. A new fetcher must use `attempt()`. The nightly run gives no strike for it, but it counts towards the circuit breaker. A 404 is an answer, not a lost connection. Test-pinned: `tests/test_sources.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent

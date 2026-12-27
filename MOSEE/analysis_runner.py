@@ -27,6 +27,7 @@ from MOSEE.fundamental_analysis.normalized_earnings import (
 from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.insurers import INPUT_ROWS, is_covered
 from MOSEE.sectors import _is_unmodeled_financial
+from MOSEE.sources import SourceUnavailable, complete_or_nothing, require_all_sources
 from MOSEE.splits import SplitPending, check_share_count
 
 
@@ -187,6 +188,7 @@ def _earnings_basis(income, total_debt=None, audit=None, depreciation=None):
     return min(latest, fallback), method, int(recent.count())
 
 
+@complete_or_nothing
 def run_single_analysis(
     ticker: str,
     start_date: str,
@@ -209,7 +211,8 @@ def run_single_analysis(
             block (one extra info fetch, tolerant of failure). Default True so all
             three paths produce the same all_metrics richness.
 
-    Returns analysis data dictionary or None if analysis failed.
+    Returns analysis data dictionary or None if analysis failed. Raises SourceUnavailable
+    when a source could not be reached: a rating from partial data must never be saved.
     """
     ticker_info = ticker_info or {}
 
@@ -244,6 +247,7 @@ def run_single_analysis(
     try:
         # Get stock data
         stock_data, stock_cap, stock_currency = get_stock_data(ticker, start_date, end_date)
+        require_all_sources()
 
         if stock_data is None or stock_data.empty:
             print(f"✗ No price data", end=" ")
@@ -274,6 +278,7 @@ def run_single_analysis(
 
         # Get fundamental data (warehouse-first, then external APIs)
         fundamentals = fundamental_downloads(ticker, db_client=db_client)
+        require_all_sources()  # before anything below is stored as history
         cash_flow = fundamentals['cash_flow_statements']
         balance_sheet = fundamentals['balance_sheet_statements']
         income_statement = fundamentals['income_sheet_statements']
@@ -300,9 +305,8 @@ def run_single_analysis(
         # The actual source is determined by the priority chain in fundamental_downloads():
         #   1. Yahoo Timeseries (all stocks)  2. SEC EDGAR (US)  3. FMP (global, key needed)
         if max_years > 5:
-            from MOSEE.data_retrieval.sec_edgar import resolve_cik
-            is_us = resolve_cik(ticker) is not None
-            data_source = "yfinance + SEC EDGAR" if is_us else "yfinance + Yahoo Extended"
+            used_sec = 'SEC EDGAR' in fundamentals.get('sources', ())
+            data_source = "yfinance + SEC EDGAR" if used_sec else "yfinance + Yahoo Extended"
         else:
             data_source = "yfinance"
         print(f"    Data coverage: {max_years} years ({data_source})")
@@ -1289,7 +1293,7 @@ def run_single_analysis(
             'raw_data': raw_data,
         }
 
-    except SplitPending as e:
+    except (SplitPending, SourceUnavailable) as e:
         print(f"✗ {e}", end=" ")
         raise
     except Exception as e:

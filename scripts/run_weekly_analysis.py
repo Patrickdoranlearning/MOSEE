@@ -55,6 +55,7 @@ from MOSEE.db_client import MOSEEDatabaseClient, init_database
 from MOSEE.analysis_runner import run_single_analysis
 from MOSEE.constants import METHODOLOGY_VERSION, price_history_start_date
 from MOSEE.data_retrieval import rate_limiter
+from MOSEE.sources import SourceUnavailable, forget, require_all_sources
 from MOSEE.splits import SplitPending
 from MOSEE.data_retrieval.market_data import (
     SUPPORTED_CURRENCIES,
@@ -248,7 +249,9 @@ def yahoo_is_reachable() -> bool:
     can block one and not the others). Tells a real block apart from a run
     of delisted tickers, which the rolling order naturally groups together.
     """
-    # The probe must hit the network, not a response cached before the block.
+    # The probe must hit the network, not a response cached before the block, and must not
+    # answer for the last stock's failures.
+    forget()
     rate_limiter.clear_cache()
     end = datetime.now()
     try:
@@ -259,6 +262,7 @@ def yahoo_is_reachable() -> bool:
         )
         statements = rate_limiter.get_financial_statements('AAPL')
         quote = rate_limiter.get_fast_info('AAPL')
+        require_all_sources()  # yfinance hides a lost share count
         return (not prices.empty and not statements['financials'].empty
                 and quote['currency'] == 'USD')
     except Exception as e:
@@ -640,6 +644,11 @@ def run_analysis(
             consecutive_failures = 0
             confirm_failures()
             continue
+        except SourceUnavailable:
+            # The engine has printed which one. The connection's fault, not the stock's:
+            # no strike, still due next run, but it counts towards the circuit breaker.
+            print("")
+            failure, tickers_fault = 'data source not reached', False
         except Exception as e:
             print(f"✗ Error: {e}")
             failure = type(e).__name__

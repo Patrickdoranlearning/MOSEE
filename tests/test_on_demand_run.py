@@ -1,6 +1,8 @@
 """On-demand runs: one per ticker, never 'success' unless saved, always closed."""
 import pytest
 from api.analyze import authorised
+from MOSEE import sources
+from MOSEE.sources import SourceUnavailable
 from scripts import run_on_demand as mod
 
 
@@ -21,7 +23,7 @@ class FakeDB:
 
 @pytest.fixture
 def run(monkeypatch):
-    def go(db, result={"company_name": "X", "intelligence_report": {"verdict": "SELL"}}):
+    def go(db, result={"company_name": "X", "intelligence_report": {"verdict": "SELL"}}, info=lambda t: {}):
         calls = []
         def engine(*a, **k):
             calls.append(k)
@@ -30,7 +32,7 @@ def run(monkeypatch):
             return result
         monkeypatch.setattr("MOSEE.db_client.MOSEEDatabaseClient", db if callable(db) else lambda: db)
         monkeypatch.setattr("MOSEE.analysis_runner.run_single_analysis", engine)
-        monkeypatch.setattr("MOSEE.data_retrieval.market_data.get_ticker_info", lambda t: {})
+        monkeypatch.setattr("MOSEE.data_retrieval.market_data.get_ticker_info", info)
         return mod.run_on_demand("KO"), calls
     return go
 
@@ -67,19 +69,34 @@ def test_crash_closes_the_run_as_failed(run):
     assert db.completed == [("run-1", 0, "Analysis did not finish")] and db.closed
 
 
-def test_unreachable_database_still_runs_engine_but_reports_unsaved(run):
-    out, calls = run(FakeDB(claim=RuntimeError("down")))
-    assert calls[0]["db_client"] is None and out["status"] == "error"
+def test_unreachable_database_stops_before_the_engine(run):
+    db = FakeDB(claim=RuntimeError("could not translate host name"))
+    out, calls = run(db)
+    assert out["status"] == "error" and calls == [] and db.closed
+    assert "host name" not in out["error"]
 
 
-def test_database_back_in_time_for_the_save_is_still_closed(run, monkeypatch):
-    first, second = FakeDB(claim=RuntimeError("down")), FakeDB(saved=False)
-    second.start_analysis_run = lambda **kw: "run-2"
-    clients = iter([first, second])
-    monkeypatch.setattr(mod, "log", lambda m: None)
-    out, _ = run(lambda: next(clients))
-    assert out["status"] == "error" and first.closed and second.closed
-    assert second.completed == [("run-2", 0, "Could not save the analysis")]
+def test_unreachable_source_is_not_saved_and_closes_the_run(run):
+    db = FakeDB()
+    db.save_analysis_result = lambda *a: pytest.fail("saved a rating from partial data")
+    out, _ = run(db, result=SourceUnavailable("Could not reach Yahoo"))
+    assert out == {"status": "error", "ticker": "KO", "error": "Could not reach Yahoo"}
+    assert db.completed == [("run-1", 0, "Could not reach Yahoo")] and db.closed
+
+
+def test_lost_company_details_stop_the_run(run, monkeypatch):
+    """Without the industry a bank would be valued as an ordinary company."""
+    def info(ticker):
+        sources.note_failure("Yahoo", "info", "dropped")
+        raise ConnectionError("dropped")
+    out, calls = run(FakeDB(), info=info)
+    assert out["status"] == "error" and "Yahoo" in out["error"] and calls == []
+
+
+def test_an_earlier_stocks_failure_does_not_stop_this_one(run):
+    sources.note_failure("Yahoo", "another stock", "dropped")
+    out, _ = run(FakeDB())
+    assert out["status"] == "success"
 
 
 def test_service_key(monkeypatch):

@@ -21,6 +21,7 @@ from MOSEE.data_retrieval.fmp_client import (
 from MOSEE.data_retrieval.yahoo_timeseries import (
     get_extended_financials as yahoo_ts_get_extended_financials,
 )
+from MOSEE.sources import note_failure, require_all_sources
 from MOSEE.data_retrieval.market_data import (
     get_reporting_currency,
     normalize_currency_code,
@@ -272,6 +273,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
         for name, fetch in [('Yahoo Timeseries', yahoo_ts_get_extended_financials),
                             ('SEC EDGAR', edgar_get_extended_financials),
                             ('FMP', fmp_get_extended_financials)]:
+            require_all_sources()  # no point asking the others
             # SEC resolves CIK internally and skips non-US names. Always give
             # companyfacts a chance to fill recent holes, even at full depth.
             if name != 'SEC EDGAR' and depth() >= 10:
@@ -303,6 +305,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
             except Exception as exc:
                 print(f"  [Extended History] {name} failed for {ticker_temp}: {exc}")
 
+    require_all_sources()
     if db_client is not None:
         currency = currency or get_reporting_currency(ticker_temp, result)
         result['reporting_currency'] = currency
@@ -315,7 +318,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
                     ignored.update(history.get('ignored', {}))
                     warehouse[key] = json_to_dataframe(history)
             except Exception as exc:
-                print(f"  [Warehouse] {ticker_temp} {statement} unavailable: {exc}")
+                note_failure('the database', (ticker_temp, statement), exc)
         if sum(ignored.values()):
             print(f"  [Warehouse] {ticker_temp}: ignored {sum(ignored.values())} rows "
                   f"({ignored['old source']} old source, {ignored['currency mismatch']} currency mismatch)")
@@ -328,6 +331,7 @@ def fundamental_downloads(ticker_temp, use_extended_history=True, db_client=None
         # Keep actual close dates through serialization. Fiscal-year labels for
         # downstream metrics are assigned by the runner after the snapshot.
         result[output] = frames[key]
+    result['sources'] = sources
     return result
 
 

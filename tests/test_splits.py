@@ -151,7 +151,7 @@ def test_re_analyse_gives_the_reason_on_a_line_of_its_own(monkeypatch, capsys):
         check_share_count({DAY: 5.0}, 100, [100], DAY)
     monkeypatch.setattr('MOSEE.analysis_runner.run_single_analysis', engine)
     monkeypatch.setattr('MOSEE.data_retrieval.market_data.get_ticker_info', lambda t: {})
-    monkeypatch.setattr(run_on_demand, 'run_on_demand', lambda t: run_on_demand._analyse_and_save(t, None, None, {}))
+    monkeypatch.setattr(run_on_demand, 'run_on_demand', lambda t: run_on_demand._analyse_and_save(t, None, None))
     monkeypatch.setattr('sys.argv', ['run_on_demand.py', 'BOSCHLTD.NS'])
     with pytest.raises(SystemExit):
         run_on_demand.main()

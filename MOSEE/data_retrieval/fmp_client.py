@@ -22,6 +22,8 @@ from typing import Dict, Optional, List
 import pandas as pd
 import numpy as np
 
+from MOSEE.sources import BUSY, attempt, require_all_sources
+
 _FMP_BASE_URL = "https://financialmodelingprep.com/stable"
 _CACHE: Dict[str, dict] = {}
 _last_request_time = 0
@@ -42,27 +44,32 @@ def _rate_limited_get(url: str) -> Optional[list]:
         time.sleep(_MIN_REQUEST_INTERVAL - elapsed)
 
     req = urllib.request.Request(url)
-    try:
+
+    def call():
+        global _last_request_time
         _last_request_time = time.time()
         with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read())
-            if isinstance(data, dict) and "Error Message" in data:
-                return None
-            return data
-    except urllib.error.HTTPError as e:
-        if e.code == 402:
-            # Paid plan required for this ticker (e.g., European stocks on free tier)
-            return None
-        if e.code == 429:
+            return json.loads(resp.read())
+
+    def fetch():
+        # 429 and 403 are the daily quota and the plan of an optional source: waiting does not help.
+        return attempt('FMP', url.split('&apikey=')[0], call, busy=BUSY - {403, 429})
+
+    try:
+        try:
+            data = fetch()
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
             print("  [FMP] Rate limited, waiting 2s...")
             time.sleep(2)
-            _last_request_time = time.time()
-            try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    return json.loads(resp.read())
-            except Exception:
-                return None
-        print(f"  [FMP] HTTP {e.code}")
+            data = fetch()
+        if isinstance(data, dict) and "Error Message" in data:
+            return None
+        return data
+    except urllib.error.HTTPError as e:
+        if e.code != 402:  # 402: paid plan required for this ticker
+            print(f"  [FMP] HTTP {e.code}")
         return None
     except Exception as e:
         print(f"  [FMP] Request failed: {e}")
@@ -182,12 +189,15 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
     income_data = _rate_limited_get(
         f"{_FMP_BASE_URL}/income-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
+    require_all_sources()
     balance_data = _rate_limited_get(
         f"{_FMP_BASE_URL}/balance-sheet-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
+    require_all_sources()
     cashflow_data = _rate_limited_get(
         f"{_FMP_BASE_URL}/cash-flow-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
+    require_all_sources()
 
     income_df = _statements_to_dataframe(income_data or [], _INCOME_FIELD_MAP)
     balance_df = _statements_to_dataframe(balance_data or [], _BALANCE_SHEET_FIELD_MAP)
@@ -225,5 +235,6 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
         "cashflow": cashflow_df,
         "reported_currency": reported_currency,
     }
-    _CACHE[cache_key] = result
+    if None not in (income_data, balance_data, cashflow_data):
+        _CACHE[cache_key] = result
     return result

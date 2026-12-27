@@ -26,6 +26,8 @@ from typing import Dict, Optional, Tuple
 import pandas as pd
 import numpy as np
 
+from MOSEE.sources import attempt
+
 # Cache for CIK lookups and company facts
 _cik_cache: Dict[str, Optional[int]] = {}
 _facts_cache: Dict[str, Tuple[dict, float]] = {}  # ticker -> (data, timestamp)
@@ -52,20 +54,17 @@ def _rate_limited_get(url: str) -> Optional[bytes]:
 
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
 
-    try:
+    def call():
+        global _last_request_time
         _last_request_time = time.time()
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.read()
+
+    try:
+        return attempt('SEC EDGAR', url, call)
     except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        if e.code == 429:
-            print(f"  [SEC EDGAR] Rate limited, waiting 2s...")
-            time.sleep(2)
-            _last_request_time = time.time()
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                return resp.read()
-        print(f"  [SEC EDGAR] HTTP {e.code} for {url}")
+        if e.code != 404:
+            print(f"  [SEC EDGAR] HTTP {e.code} for {url}")
         return None
     except Exception as e:
         print(f"  [SEC EDGAR] Request failed: {e}")
@@ -81,8 +80,7 @@ def _load_ticker_map() -> Dict[str, int]:
 
     data = _rate_limited_get("https://www.sec.gov/files/company_tickers.json")
     if data is None:
-        _ticker_map = {}
-        return _ticker_map
+        return {}  # not kept: an unreachable list says nothing about any ticker
 
     parsed = json.loads(data)
     _ticker_map = {}
@@ -110,7 +108,8 @@ def resolve_cik(ticker: str) -> Optional[int]:
     if cik is None and "-" in ticker_upper:
         cik = ticker_map.get(ticker_upper.replace("-", ""))
 
-    _cik_cache[ticker_upper] = cik
+    if ticker_map:
+        _cik_cache[ticker_upper] = cik
     return cik
 
 

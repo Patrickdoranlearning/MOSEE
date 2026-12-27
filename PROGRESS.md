@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — No rating from partial data
+
+- fix(engine): if Yahoo, SEC, FMP or the stored history cannot be reached, the engine retries twice, then gives no rating. Before, 15 of 73 stocks in one run were saved with a source missing and marked as successful
+- A skipped stock gets no strike in the nightly refresh; a dead connection still stops the run
+- Re-Analyse stops with a clear message if the database or the company details cannot be reached
+- 550 Python tests pass; ratings of the real stocks tried are unchanged. Astra: four rounds. Registry +1
+
 ## 2026-12-27 — Wrong currencies and missing profits
 
 - `a11cc09` fix(data): statement currency comes from Yahoo's per-figure tags. Unverified or conflicting currency is skipped, never saved. 20 stocks re-run

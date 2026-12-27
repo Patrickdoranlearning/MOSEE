@@ -171,7 +171,6 @@ def cheap(monkeypatch):
     monkeypatch.setattr(market, 'get_stock_data', lambda *_: (prices, 30., 'USD'))
     monkeypatch.setattr('MOSEE.data_retrieval.rate_limiter.get_ticker_info', lambda _: {'financialCurrency': 'USD'})
     monkeypatch.setattr(market, 'get_scuttlebutt_info', lambda _: {'employee_count': 100})
-    monkeypatch.setattr('MOSEE.data_retrieval.sec_edgar.resolve_cik', lambda _: 1)
     monkeypatch.setattr(fd, 'get_shares_outstanding', lambda _: 10)
     monkeypatch.setattr(fd, 'fundamental_downloads', lambda _, db_client: data)
     return data

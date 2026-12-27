@@ -23,6 +23,7 @@ except ImportError:
 import numpy as np
 
 from MOSEE.financial_history import HISTORY_SOURCE, history_from_rows, statement_rows
+from MOSEE.sources import note_failure
 
 
 def convert_numpy_types(value):
@@ -1229,6 +1230,7 @@ class MOSEEDatabaseClient:
 
         except Exception as e:
             print(f"Error fetching financial history for {ticker}/{statement_type}: {e}")
+            note_failure('the database', (ticker, statement_type), e)
             return None
 
     def get_financial_history_years(self, ticker: str, statement_type: str) -> List[int]:
@@ -1626,6 +1628,7 @@ class MOSEEDatabaseClient:
             return dict(row) if row else None
         except Exception as e:
             print(f"Error reading QC assessment for {ticker}: {e}")
+            note_failure('the database', (ticker, 'qc'), e)
             try:
                 self._get_conn().rollback()
             except Exception:

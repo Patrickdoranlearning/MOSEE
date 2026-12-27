@@ -209,3 +209,23 @@ def test_unsupported_currency_is_named_in_the_ledger(run):
 def test_hyperinflation_and_sanctioned_currencies_are_never_converted():
     for currency in ("TRY", "ARS", "RUB"):
         assert get_exchange_rate_to_usd(currency) is None
+
+
+def test_an_unreachable_source_is_never_held_against_the_ticker(run, monkeypatch):
+    from MOSEE.sources import SourceUnavailable
+
+    def engine(ticker, *args, **kwargs):
+        if ticker.startswith("LOST"):
+            raise SourceUnavailable("Could not reach Yahoo")
+        return {"intelligence_report": {"verdict": "HOLD"}}
+
+    real = runner.run_analysis
+    monkeypatch.setattr(runner, "run_analysis",
+                        lambda *a, **k: monkeypatch.setattr(runner, "run_single_analysis", engine) or real(*a, **k))
+    db = FakeDB()
+    _, stats = run(["LOST1", "GOOD"], db)
+    assert stats["failure_reasons"] == {"data source not reached": 1}
+    assert db.ledger == [("GOOD", None)]
+    # A dead connection still stops the run instead of skipping the whole market.
+    _, stats = run([f"LOST{i}" for i in range(runner.MAX_CONSECUTIVE_FAILURES + 5)], FakeDB(), reachable=False)
+    assert "Circuit breaker" in stats["abort_reason"]

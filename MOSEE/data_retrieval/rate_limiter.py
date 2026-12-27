@@ -23,7 +23,10 @@ from typing import Any, Callable, Dict, Optional, TypeVar
 import yfinance as yf
 import pandas as pd
 
+from MOSEE.sources import forget, require_all_sources, watch_yahoo
 from MOSEE.splits import take_events
+
+watch_yahoo()
 
 # Type variable for generic return type
 T = TypeVar('T')
@@ -202,10 +205,15 @@ def clear_cache():
         _cache.clear()
     with _ticker_cache_lock:
         _ticker_cache.clear()
+    # yfinance remembers whole responses too.
+    from yfinance.data import YfData
+    getattr(YfData.cache_get, 'cache_clear', lambda: None)()
 
 
 def _is_rate_limit_error(error: Exception) -> bool:
     """Check if an exception is a rate limit error."""
+    if getattr(error, 'throttled', False):
+        return True
     error_str = str(error).lower()
     rate_limit_indicators = [
         'rate limit',
@@ -573,7 +581,8 @@ def get_financial_statements(ticker: str) -> dict:
     Get all financial statements with rate limiting and caching.
     Returns dict with balance_sheet, cashflow, and financials DataFrames.
     
-    Optimized to reuse a single Ticker object for all statements.
+    Optimized to reuse a single Ticker object for all statements. Stops at the first one
+    that cannot be reached: waiting for the rest could outlast the live service's limit.
     """
     cache_key = f"financial_statements|{ticker}"
     cached = _get_from_cache(cache_key)
@@ -604,6 +613,7 @@ def get_financial_statements(ticker: str) -> dict:
                 if _is_rate_limit_error(e):
                     raise
                 print(f"Warning: Could not get balance sheet for {ticker}: {e}")
+            require_all_sources()
             
             # Small delay between different data types
             time.sleep(0.3)
@@ -617,6 +627,7 @@ def get_financial_statements(ticker: str) -> dict:
                 if _is_rate_limit_error(e):
                     raise
                 print(f"Warning: Could not get cashflow for {ticker}: {e}")
+            require_all_sources()
             
             # Small delay
             time.sleep(0.3)
@@ -630,6 +641,7 @@ def get_financial_statements(ticker: str) -> dict:
                 if _is_rate_limit_error(e):
                     raise
                 print(f"Warning: Could not get financials for {ticker}: {e}")
+            require_all_sources()
             
             # Check if we got mostly empty data (silent rate limiting)
             empty_count = sum(1 for v in result.values() if isinstance(v, pd.DataFrame) and v.empty)
@@ -657,6 +669,7 @@ def get_financial_statements(ticker: str) -> dict:
                 print(f"Rate limit on financial statements. Waiting {delay:.1f}s before retry...")
                 _refresh_ticker_cache()
                 time.sleep(delay)
+                forget()  # every statement is asked for again; the engine checked what came before
                 continue
             raise
     
