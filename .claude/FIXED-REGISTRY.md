@@ -402,3 +402,17 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: profit = Basic EPS x Basic Average Shares, only when no profit line exists, last year is present and the same sum matches last year's profit within 5%. Always capped to WATCHLIST or below. Normal earnings are capped at the figure without that year, using LAST year's own debt. Any rise counts as one-off. The fill runs after the warehouse save, so it is never stored as reported. Test-pinned: `tests/test_reported_eps_profit.py`
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### A stock that has just split is held until Yahoo's share count catches up
+- **File**: `MOSEE/splits.py`, `MOSEE/data_retrieval/rate_limiter.py` (`download_stock_data`), `MOSEE/analysis_runner.py` (the check before currency conversion), `scripts/run_weekly_analysis.py`
+- **What was fixed**: BOSCHLTD.NS was analysed on the morning of its split (2026-12-23). Yahoo's price was re-based, its share count was not, so the stock read as 20 times too cheap
+- **What the fix looks like**: the download asks for two days past `end` (yfinance drops events dated on its own end date, so the day of the split would be invisible) and `take_events` cuts the prices back. `SplitPending` is raised, no row is saved, and the hold is never a failure: no ledger strike, checked again every night. Test-pinned in `tests/test_splits.py`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### Tickers are accepted whole or refused, never altered
+- **File**: `web/src/lib/ticker.ts`, `MOSEE/constants.py` (`TICKER_PATTERN`), `MOSEE/data_retrieval/fmp_client.py`
+- **What was fixed**: tickers over 10 characters were refused (285 stocks), and "&" was stripped or left unencoded, so M&M.NS was looked up as a different company
+- **What the fix looks like**: one rule, the same on both sides (test-pinned), up to 15 characters. Encode a ticker before putting it in a query string
+- **Date**: 2026-12-27
+- **Protected until**: permanent

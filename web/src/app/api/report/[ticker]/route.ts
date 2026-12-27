@@ -544,12 +544,15 @@ export async function GET(
     pdf.setTextColor(...COLORS.primary)
     pdf.setFont('helvetica', 'bold')
     pdf.text(sanitizedTicker, margin, yPos)
+    const tickerWidth = pdf.getTextWidth(sanitizedTicker)
 
     if (stock.company_name) {
       pdf.setFontSize(14)
       pdf.setTextColor(...COLORS.dark)
       pdf.setFont('helvetica', 'normal')
-      pdf.text(` - ${stock.company_name}`, margin + pdf.getTextWidth(sanitizedTicker) + 2, yPos)
+      const nameX = margin + tickerWidth + 2
+      const [name] = pdf.splitTextToSize(` - ${stock.company_name}`, pageWidth - margin - nameX)
+      pdf.text(name, nameX, yPos)
     }
     yPos += 8
 

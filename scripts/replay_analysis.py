@@ -21,7 +21,7 @@ import sys
 import traceback
 import urllib.request
 from contextlib import ExitStack, contextmanager, redirect_stdout, redirect_stderr
-from datetime import datetime
+from datetime import date, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -54,7 +54,8 @@ def _encode(value):
     # Preserve column types independently. A mixed float/int matrix coerces
     # large share counts to float before JSON ever sees them.
     if isinstance(value, pd.DataFrame):
-        return {'$frame': True, 'index': _encode(_axis(value.index)),
+        splits = {day.isoformat(): f for day, f in value.attrs.get('splits', {}).items()}
+        return {'$frame': True, **({'splits': splits} if splits else {}), 'index': _encode(_axis(value.index)),
                 'columns': _encode(_axis(value.columns)),
                 'data': [_encode(col.tolist()) for _, col in value.items()],
                 'dtypes': list(map(str, value.dtypes))}
@@ -96,6 +97,8 @@ def _decode(obj):
                 in enumerate(zip(obj['data'], obj['dtypes']))}
         frame = pd.DataFrame(data, index=_index(obj['index']))
         frame.columns = _index(obj['columns'])
+        if 'splits' in obj:
+            frame.attrs['splits'] = {date.fromisoformat(day): f for day, f in obj['splits'].items()}
         return frame
     return obj
 

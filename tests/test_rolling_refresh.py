@@ -157,6 +157,25 @@ def test_a_missing_exchange_rate_is_never_held_against_the_ticker(run, monkeypat
     assert db.ledger == [("GOOD", None)]
 
 
+def test_a_stock_held_for_a_split_stays_due_every_night(run, monkeypatch):
+    from MOSEE.splits import SplitPending
+
+    def engine(ticker, *args, **kwargs):
+        if ticker == "SPLIT":
+            raise SplitPending("Share split on 23 Dec 2026")
+        return {"intelligence_report": {"verdict": "HOLD"}}
+
+    real = runner.run_analysis
+    monkeypatch.setattr(runner, "run_analysis",
+                        lambda *a, **k: monkeypatch.setattr(runner, "run_single_analysis", engine) or real(*a, **k))
+    db = FakeDB()
+    many = ["SPLIT"] * (runner.MAX_CONSECUTIVE_FAILURES + 1)
+    saved, stats = run(many + ["GOOD"], db, reachable=False)
+    assert saved == 1 and stats["abort_reason"] is None and stats["failed_count"] == 0
+    assert stats["failure_reasons"] == {"share split pending": len(many)}
+    assert db.ledger == [("GOOD", None)]
+
+
 def test_a_failed_size_check_does_not_kill_the_run(run):
     db = FakeDB()
     db.get_database_size_mb = lambda: 1 / 0

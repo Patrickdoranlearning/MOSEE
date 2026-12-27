@@ -75,6 +75,7 @@ def run_single_analysis(
     company metadata and derives a cap-size bucket for the report profile.
     """
     from MOSEE.analysis_runner import run_single_analysis as _shared_run_single_analysis
+    from MOSEE.splits import SplitPending
     from MOSEE.data_retrieval.market_data import get_ticker_info
 
     if debug:
@@ -93,7 +94,10 @@ def run_single_analysis(
         if debug:
             print(f"    Could not fetch company info: {e}")
 
-    result = _shared_run_single_analysis(ticker, start_date, end_date, ticker_info)
+    try:
+        result = _shared_run_single_analysis(ticker, start_date, end_date, ticker_info)
+    except SplitPending:
+        return None  # the engine has printed why
     if result is None:
         return None
 

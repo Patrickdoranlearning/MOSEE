@@ -23,6 +23,8 @@ from typing import Any, Callable, Dict, Optional, TypeVar
 import yfinance as yf
 import pandas as pd
 
+from MOSEE.splits import take_events
+
 # Type variable for generic return type
 T = TypeVar('T')
 
@@ -437,9 +439,14 @@ def download_stock_data(ticker: str, start: str, end: str, progress: bool = Fals
 
     Splits need no handling by the caller: Yahoo's Close is split-adjusted either
     way, and auto_adjust only controls the dividend adjustment.
+
+    actions=True costs no extra request. The split dates, today's and tomorrow's included, end up in
+    attrs['splits']; the prices are those of a plain download to `end` (MOSEE/splits.py).
     """
-    return yf.download(ticker, start=start, end=end, progress=progress,
-                       auto_adjust=False)
+    last = datetime.strptime(end, '%Y-%m-%d').date()
+    frame = yf.download(ticker, start=start, end=(last + timedelta(days=2)).isoformat(),
+                        progress=progress, auto_adjust=False, actions=True)
+    return take_events(frame, last)
 
 
 def get_fast_info(ticker: str) -> dict:

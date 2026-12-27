@@ -95,6 +95,7 @@ def _analyse_and_save(ticker: str, db, run_id, scope: dict) -> dict:
     # batch runner) so on-demand rows can never diverge from weekly-computed
     # rows in the table the site serves.
     from MOSEE.analysis_runner import run_single_analysis
+    from MOSEE.splits import SplitPending
     from MOSEE.financial_history import HISTORY_SOURCE
     from MOSEE.data_retrieval.market_data import get_ticker_info
     from MOSEE.db_client import MOSEEDatabaseClient
@@ -123,7 +124,10 @@ def _analyse_and_save(ticker: str, db, run_id, scope: dict) -> dict:
 
     # Run the analysis via the shared engine
     engine_has_warehouse = db is not None
-    result = run_single_analysis(ticker, start_date, end_date, ticker_info, db_client=db)
+    try:
+        result = run_single_analysis(ticker, start_date, end_date, ticker_info, db_client=db)
+    except SplitPending as e:
+        return {"status": "error", "ticker": ticker, "error": str(e)}
 
     if result is None:
         return {
@@ -205,7 +209,8 @@ def main():
 
     try:
         result = run_on_demand(ticker)
-        print(json.dumps(result))
+        # On a line of its own: the engine may have left one unfinished.
+        print("\n" + json.dumps(result))
         sys.exit(0 if result["status"] == "success" else 1)
     except Exception as e:
         log(f"Unexpected error: {e}")

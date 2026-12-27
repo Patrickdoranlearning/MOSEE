@@ -27,6 +27,7 @@ from MOSEE.fundamental_analysis.normalized_earnings import (
 from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.insurers import INPUT_ROWS, is_covered
 from MOSEE.sectors import _is_unmodeled_financial
+from MOSEE.splits import SplitPending, check_share_count
 
 
 def _derive_cap_size(market_cap_usd: float) -> str:
@@ -366,6 +367,19 @@ def run_single_analysis(
             print(f"✗ No FX rate for trading currency {stock_currency}", end=" ")
             return None
 
+        # Get shares outstanding
+        shares_outstanding = get_shares_outstanding(ticker)
+        # Before the currency step and the fallback below, both of which trip over or hide a
+        # missing count. The market value was built from the fast_info count, so that one has
+        # to have caught up too.
+        splits = stock_data.attrs.get('splits')
+        if splits:
+            accounts = (balance_sheet.loc['Ordinary Shares Number']
+                        if 'Ordinary Shares Number' in balance_sheet.index else None)
+            check_share_count(
+                splits, latest_value(accounts), [shares_outstanding, stock_data.attrs.get('shares')],
+                datetime.strptime(end_date, '%Y-%m-%d').date())
+
         # Convert financial statements from reporting currency to USD
         if reporting_currency != 'USD':
             print(f"    Converting financials from {reporting_currency} to USD (rate: {reporting_to_usd_rate:.6f})")
@@ -380,8 +394,6 @@ def run_single_analysis(
             current_price = convert_value_to_usd(current_price, stock_currency, trading_to_usd_rate)
             stock_cap = convert_value_to_usd(stock_cap, stock_currency, trading_to_usd_rate)
 
-        # Get shares outstanding
-        shares_outstanding = get_shares_outstanding(ticker)
         if shares_outstanding == 0:
             shares_outstanding = stock_cap / current_price if current_price > 0 else 1
 
@@ -1277,6 +1289,9 @@ def run_single_analysis(
             'raw_data': raw_data,
         }
 
+    except SplitPending as e:
+        print(f"✗ {e}", end=" ")
+        raise
     except Exception as e:
         import traceback
         print(f"    Error analyzing {ticker}: {e}")

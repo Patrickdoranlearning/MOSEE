@@ -55,6 +55,7 @@ from MOSEE.db_client import MOSEEDatabaseClient, init_database
 from MOSEE.analysis_runner import run_single_analysis
 from MOSEE.constants import METHODOLOGY_VERSION, price_history_start_date
 from MOSEE.data_retrieval import rate_limiter
+from MOSEE.splits import SplitPending
 from MOSEE.data_retrieval.market_data import (
     SUPPORTED_CURRENCIES,
     get_exchange_rate_to_usd,
@@ -632,6 +633,13 @@ def run_analysis(
             else:
                 print("✗ No data")
                 failure, tickers_fault = _no_result_reason(row)
+        except SplitPending:
+            # Not a failure: Yahoo answered, and the stock did nothing wrong. It gets no
+            # strike, so it is still due tomorrow.
+            failure_reasons['share split pending'] += 1
+            consecutive_failures = 0
+            confirm_failures()
+            continue
         except Exception as e:
             print(f"✗ Error: {e}")
             failure = type(e).__name__

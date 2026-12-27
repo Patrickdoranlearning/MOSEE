@@ -17,6 +17,7 @@ import time
 import json
 import urllib.request
 import urllib.error
+from urllib.parse import quote
 from typing import Dict, Optional, List
 import pandas as pd
 import numpy as np
@@ -175,16 +176,17 @@ def get_extended_financials(ticker: str) -> Optional[Dict[str, pd.DataFrame]]:
         return _CACHE[cache_key]
 
     # FMP uses the same ticker format as yfinance for most exchanges
-    # (e.g., EDEN.PA, SAP.DE, NESN.SW)
+    # (e.g., EDEN.PA, SAP.DE, NESN.SW). Encoded: a bare "M&M.NS" asks for "M", Macy's.
+    symbol = quote(ticker, safe='')
 
     income_data = _rate_limited_get(
-        f"{_FMP_BASE_URL}/income-statement?symbol={ticker}&period=annual&apikey={api_key}"
+        f"{_FMP_BASE_URL}/income-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
     balance_data = _rate_limited_get(
-        f"{_FMP_BASE_URL}/balance-sheet-statement?symbol={ticker}&period=annual&apikey={api_key}"
+        f"{_FMP_BASE_URL}/balance-sheet-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
     cashflow_data = _rate_limited_get(
-        f"{_FMP_BASE_URL}/cash-flow-statement?symbol={ticker}&period=annual&apikey={api_key}"
+        f"{_FMP_BASE_URL}/cash-flow-statement?symbol={symbol}&period=annual&apikey={api_key}"
     )
 
     income_df = _statements_to_dataframe(income_data or [], _INCOME_FIELD_MAP)

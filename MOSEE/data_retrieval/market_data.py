@@ -80,8 +80,10 @@ def get_stock_data(ticker, start_date, end_date):
     # assignments can silently create stray flat columns instead of landing on the
     # real one, which would leave the minor-unit correction below unapplied — a
     # 100x error that no FX test would catch.
+    # Always a copy: the frame is cached, and the division below would be applied to the
+    # cached prices again on every later read.
+    stock_data = stock_data.copy()
     if isinstance(stock_data.columns, pd.MultiIndex):
-        stock_data = stock_data.copy()
         stock_data.columns = stock_data.columns.get_level_values(0)
 
     # No split adjustment here: with auto_adjust=False Yahoo's Close is ALREADY
@@ -91,6 +93,7 @@ def get_stock_data(ticker, start_date, end_date):
     # download shares outstanding via the rate-limited/cached fast_info wrapper
     tick_info = rl_get_fast_info(ticker)
     shares_outstanding = tick_info['shares']
+    stock_data.attrs['shares'] = shares_outstanding  # for the split check in the runner
 
     # Get closing price as scalar (yfinance may return Series with ticker index)
     closing_price = stock_data['Close'].iloc[-1]
