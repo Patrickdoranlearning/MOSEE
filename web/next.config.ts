@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   turbopack: { root },
   outputFileTracingIncludes: {
     "/**": ["../data/ticker_data_enhanced.csv"],
+    "/api/report/*": ["./fonts/*.ttf"],
     "/api/knowledge-base": ["../knowledge_base/*/*.{txt,md}"],
   },
   reactCompiler: true,

@@ -6,6 +6,16 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — New downloadable report (branch `job/better-report`)
+
+- **What**: the PDF is rebuilt (`web/src/lib/report/`). 4 to 7 pages, was 15 to 17 half-empty ones. Page 1 is the decision: rating and reason, price against value, buy price, expected return, checks, good points and concerns.
+- **New in it**: expected return with a 3, 5 and 10 year table, survival checks, price history, dividends and buybacks, competitors, a normal year against the latest one.
+- **Wrong before, right now**: "Projection Years $10.00", scores with 14 decimals, "N/A" for values it had, "quality business, price too high" for stocks with no value.
+- **Rule**: the report words and rearranges saved figures. It never rates or values a stock, and gives no advice that was not saved with the rating.
+- **Font**: Liberation Sans is in `web/fonts/` (open licence). With the built-in PDF font, Apple's Preview printed "€" on top of the next digit.
+- **Checked**: 83 web tests, build, 766 real stocks. Astra: 10 faults, then 7 smaller ones, all changed; it has not seen the last round.
+- **Found, not fixed**: a few stocks have the word "NaN" saved as their industry. The report hides it, the site does not.
+
 ## 2026-12-27 — Limit against the cautious value (`half-value-2`)
 
 - **What**: the buy price is the lower of half the middle value and 1.5 times the cautious value (`MAX_BUY_OVER_CAUTIOUS`). It is part of the buy price, not an extra check, so the price on the page is always one MOSEE would accept.

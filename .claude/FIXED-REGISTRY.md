@@ -348,7 +348,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **Protected until**: permanent
 
 ### Legacy DB rows render as "Composite", never "Business Quality"
-- **File**: `web/src/app/stock/[ticker]/BusinessQualityBreakdown.tsx` (null-guard), `QualityScoreBreakdown.tsx` + `plots/PlotsClient.tsx` + `api/report/[ticker]/route.ts` (labels)
+- **File**: `web/src/app/stock/[ticker]/BusinessQualityBreakdown.tsx` (null-guard), `QualityScoreBreakdown.tsx` + `plots/PlotsClient.tsx` + `web/src/lib/report/facts.ts` (`qualityView`, labels)
 - **What was fixed**: DB `quality_score`/`quality_grade` changed MEANING (composite → business quality) with no DDL; pre-overhaul rows must not masquerade under the new label
 - **What the fix looks like**: `business_quality_breakdown` in all_metrics is the discriminator — absent → only the Composite card renders, labeled "Composite Score (value + quality blend)". Never present a legacy score as "Business Quality"
 - **Date**: 2026-07-22
