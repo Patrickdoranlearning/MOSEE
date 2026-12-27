@@ -17,7 +17,8 @@ import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
 import { ConfidenceBreakdown } from './ConfidenceBreakdown'
 import { RunAnalysisPage } from './RunAnalysisPage'
 import { AnnualReportAnalysis } from './AnnualReportAnalysis'
-import { FafPanel } from './FafPanel'
+import { FafButton, FafPanel, FafProvider } from './FafPanel'
+import { fafReady } from '@/lib/faf'
 import { StockPageTabs } from './StockPageTabs'
 import { CompetitorAnalysis } from './CompetitorAnalysis'
 import { SnapshotSection as SnapshotSectionClient } from './SnapshotSection'
@@ -92,6 +93,7 @@ export default async function StockDetailPage({ params }: PageProps) {
   const recommendationText = allMetrics.recommendation_text as string | undefined
 
   return (
+    <FafProvider key={stock.ticker} ticker={stock.ticker}>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Breadcrumb */}
       <nav className="mb-4">
@@ -126,6 +128,7 @@ export default async function StockDetailPage({ params }: PageProps) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <PickButton ticker={stock.ticker} labelled />
+              {fafReady() && <FafButton />}
               {/* Live analysis spawns Python, which Vercel can't run (the API
                   returns 503 there) — so only offer the button where it works. */}
               {canAnalyse() && <ReAnalyseButton ticker={stock.ticker} />}
@@ -147,7 +150,7 @@ export default async function StockDetailPage({ params }: PageProps) {
         MOSEE analyses companies as <strong>5-10 year investments</strong>. Reports reflect long-term fundamentals, not short-term price movements.
       </div>
 
-      <FafPanel ticker={stock.ticker} />
+      <FafPanel />
 
       {/* Tabbed Content */}
       <StockPageTabs
@@ -213,6 +216,7 @@ export default async function StockDetailPage({ params }: PageProps) {
         ]}
       />
     </div>
+    </FafProvider>
   )
 }
 

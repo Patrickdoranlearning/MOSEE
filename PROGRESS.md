@@ -34,15 +34,16 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Checked**: 626 Python and 65 web tests, build.
 - **Closes** the open point in the entry below.
 
-## 2026-12-27 — Scuttlebutt button, FAF (built, not released)
+## 2026-12-27 — FAF, the scuttlebutt researcher
 
-- "Ask FAF" on each stock page, for signed-in people. FAF (Claude Opus 5.6, hosted by Anthropic) reads the newest results, then competitors, then customers and staff, and looks for reasons not to buy first
+- "Ask FAF" at the top of each stock page, and a FAF button in the menu that opens a page with a stock search and the newest report for each stock. Signed-in people only. FAF (Claude Sonnet 5.6, hosted by Anthropic) reads the newest results, then competitors, then customers and staff, and looks for reasons not to buy first
 - Each claim needs an address, a date and an exact quote. Code looks for the quote on the page FAF opened. A quote that is not there is sent back once, then dropped. "Not enough found" is an allowed answer
 - Ends with who to ring and what to ask. Never changes a rating
 - Two money limits: $3 a report (held by Anthropic) and 10 reports a month
-- Checked with a pretend Claude and a throwaway Postgres: 13 cases (double tap, two people after the last report, lost answer, invented quotes, both limits, timeout, failed start), phone and desktop. 79 web and 626 Python tests. No real Claude run yet
+- Checked with a pretend Claude and a throwaway Postgres: 13 cases (double tap, two people after the last report, lost answer, invented quotes, both limits, timeout, failed start), phone and desktop. 103 web and 626 Python tests, and 12 browser checks.
 - Astra: 13 points, then 8 and 5 on the fixes. Fixed: two people could both take the last report, a lost answer could start a second paid run, a limit of 0 or a mistyped one still spent, minus signs and decimals were ignored in quotes, and the smaller ones. Astra has not seen the last four small fixes
 - Left on purpose: a quote from a file that cannot be read is kept but marked unchecked; a source may be "undated"; a quote may come from a search result; an old report stays readable if FAF is switched off; when a claim is dropped but others stand, the headline stays, with a warning; a report first looked at after 30 minutes loses its bad quotes without a correction round; if the database fails in the moment after FAF starts, that report is lost but still counted
+- **Real runs on Jet2**: Sonnet $1.14, Opus $2.71. Both found the main points of the report made by hand: price cuts, half of next summer's fuel unfixed, easyJet holidays growing faster, net cash that is customers' money, and an out-of-date profit. Patrick chose Sonnet. Only Opus said the Which? survey was old, so the instructions now ask for that. One company is not proof
 
 ## 2026-12-27 — 50c buy price (`half-value-1`)
 

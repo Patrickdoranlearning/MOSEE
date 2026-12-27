@@ -117,13 +117,14 @@ export function readReport(input: unknown): { report: FafReport } | { problems: 
 /**
  * Letters and digits only, so that layout, dashes and curly quotes cannot hide a real quote.
  * Minus signs, decimal points and an opening bracket stay part of their number: -14 is not 14,
- * 14.5 is not 5, and accounts write a loss of 14 as (14).
+ * 14.5 is not 5, accounts write a loss of 14 as (14), and £14 is not $14.
  */
 const plain = (text: string) => text.normalize('NFKC').toLowerCase()
-  .replace(/(?<![\p{L}\p{N}])[-\u2010-\u2015\u2212]\s?\p{Sc}?(?=[.\d])/gu, ' minus')
-  .replace(/\(\s?\p{Sc}?(?=[.\d])/gu, ' bracket')
-  .replace(/<\s?(?=[.\d])/g, ' under')
-  .replace(/>\s?(?=[.\d])/g, ' over')
+  .replace(/\p{Sc}\s?/gu, sign => ` sign${sign.codePointAt(0)}x`)
+  .replace(/(?<![\p{L}\p{N}])[-\u2010-\u2015\u2212]\s*(?=(?:sign\d+x)?[.\d])/gu, ' minus')
+  .replace(/\(\s*(?=(?:sign\d+x)?[.\d])/gu, ' bracket')
+  .replace(/<\s*(?=(?:sign\d+x)?[.\d])/g, ' under')
+  .replace(/>\s*(?=(?:sign\d+x)?[.\d])/g, ' over')
   .replace(/(?<!\d)\.(?=\d)/g, 'point')
   .replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
   .replace(/(?<=\d)[.,](?=\d)/g, 'point')

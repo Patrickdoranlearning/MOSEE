@@ -34,13 +34,13 @@
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
 - **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
 
-### 2026-12-27 — Scuttlebutt button, FAF (branch `job/faf`, not released)
-- **From**: Patrick: "lets have a scuttlebutt button - We will call our AI - FAF". Details in `PROGRESS.md`.
-- **Where**: who FAF is, `web/src/lib/faf-agent.ts`; running it, `faf.ts`; checking its quotes, `faf-report.ts`; the card, `app/stock/[ticker]/FafPanel.tsx`; table `mosee_faf_reports`.
-- **To release, in this order**: (1) Claude Console key with credit in `web/.env.local`; (2) `node scripts/setup-faf.mjs` from `web/`, which prints two ids; (3) `ANTHROPIC_API_KEY`, `FAF_AGENT_ID` and `FAF_ENVIRONMENT_ID` in Vercel; (4) create `mosee_faf_reports` live with the website's own login; (5) push. Without the three settings the card stays hidden.
-- **Limits**: `FAF_MAX_CENTS` (default 300, one report) and `FAF_MONTHLY_REPORTS` (default 10, everyone together; failed ones count).
-- **Keep**: FAF never feeds a rating. It has web search and web fetch only, because it reads pages written by strangers. After editing `faf-agent.ts`, run the setup script again.
-- **Not tested**: a real Claude run. Real cost and report quality are unknown until the first one.
+### 2026-12-27 — FAF, the scuttlebutt researcher (branch `job/faf`)
+- **From**: Patrick: "lets have a scuttlebutt button - We will call our AI - FAF", then "lets use sonnet. lets put it live. please make a button for faf and inside a stock as well". Details in `PROGRESS.md`.
+- **Where**: who FAF is, `web/src/lib/faf-agent.ts`; running it, `faf.ts`; checking its quotes, `faf-report.ts`; the button and card on a stock, `app/stock/[ticker]/FafPanel.tsx`; its own page, `app/faf/`; table `mosee_faf_reports`.
+- **Settings** (Vercel production and `web/.env.local`): `ANTHROPIC_API_KEY`, `FAF_AGENT_ID`, `FAF_ENVIRONMENT_ID`. Without all three FAF is hidden. Claude usage is billed to Patrick's Claude Console account.
+- **Limits**: `FAF_MAX_CENTS` (default 300, one report) and `FAF_MONTHLY_REPORTS` (default 10, everyone together; failed ones count). A value that makes no sense stops FAF.
+- **Keep**: FAF never feeds a rating. It has web search and web fetch only, because it reads pages written by strangers. After editing `faf-agent.ts`, run `node scripts/setup-faf.mjs` from `web/`, or the live FAF keeps the old instructions.
+- **Known**: MOSEE cannot read PDF files, so a quote from one is kept and marked unchecked.
 
 ### 2026-12-27 — Customers' prepaid money counted as the company's cash (study only, nothing changed)
 - **Problem**: net cash is cash less debt, so a tour operator's customer deposits look like its own savings. Used in the debt check, the Lynch score and "Net Cash/Share" on the page.

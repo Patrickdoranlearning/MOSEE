@@ -48,8 +48,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   }
 }
 
-/** Starts a report. This spends money, so it needs a signed-in person. */
-export async function POST(_request: NextRequest, context: RouteContext) {
+/**
+ * Starts a report. This spends money, so it needs a signed-in person. `?seen=` is the date of
+ * the report on that person's screen: if a newer one exists, they get that instead of a new bill.
+ */
+export async function POST(request: NextRequest, context: RouteContext) {
   const session = await auth()
   if (!session?.user?.id) return refuse('Please sign in.', 401)
   const ticker = parseTicker((await context.params).ticker)
@@ -57,6 +60,11 @@ export async function POST(_request: NextRequest, context: RouteContext) {
   if (!fafReady()) return refuse(NOT_NOW, 503)
 
   try {
+    const { finished } = await getFafRuns(ticker)
+    if (finished && finished.requested_at.toISOString() !== request.nextUrl.searchParams.get('seen')) {
+      return NextResponse.json({ status: 'exists' })
+    }
+
     const stock = await getStockAnalysis(ticker)
     if (!stock) return refuse('MOSEE has no analysis of this stock yet.', 404)
     const metrics = (stock.all_metrics ?? {}) as Record<string, unknown>

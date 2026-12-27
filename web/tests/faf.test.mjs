@@ -52,6 +52,14 @@ test('a minus sign or a decimal point is part of the number', () => {
   assert.deepEqual(check({ quote: 'a loss of -£1,014.5m in the year' }, [page('A loss of –£1014.5m in the year')]).failures, [])
 })
 
+test('one currency is not another', () => {
+  const quote = 'profit for the year came to £14m'
+  assert.deepEqual(check({ quote }, [page('Profit for the year came to £14m.')]).failures, [])
+  for (const other of ['$14m', '€14m', '14m', '-£14m', '<£14m']) {
+    assert.equal(check({ quote }, [page(`Profit for the year came to ${other}.`)]).failures.length, 1, other)
+  }
+})
+
 test('the reader is sent to the address that was checked', () => {
   const { report: kept } = check({ url: 'http://example.com/results?utm_source=x' }, [page(claim().quote)])
   assert.equal(kept.reasons_against[0].url, 'https://example.com/results/')

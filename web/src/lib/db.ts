@@ -679,6 +679,29 @@ export async function getFafRuns(ticker: string): Promise<{ latest: FafRun | nul
   return { latest: rows[0] ?? null, finished: rows.find(row => row.status === 'done') ?? null }
 }
 
+export interface FafListing {
+  ticker: string
+  company_name: string | null
+  signal: FafReport['signal']
+  headline: string
+  dropped: number
+  requested_at: Date
+}
+
+/** The newest finished report for each stock, newest first. */
+export async function getFafListings(): Promise<FafListing[]> {
+  const { rows } = await sql<FafListing>`
+    SELECT ticker, requested_at, report->>'signal' AS signal, report->>'headline' AS headline,
+           COALESCE((report->>'dropped')::int, 0) AS dropped,
+           (SELECT company_name FROM mosee_stock_analyses s WHERE s.ticker = latest.ticker
+            ORDER BY analysis_date DESC LIMIT 1) AS company_name
+    FROM (SELECT DISTINCT ON (ticker) ticker, requested_at, report
+          FROM mosee_faf_reports WHERE status = 'done' ORDER BY ticker, requested_at DESC) latest
+    ORDER BY requested_at DESC LIMIT 100
+  `
+  return rows
+}
+
 export async function countFafRunsThisMonth(): Promise<number> {
   const { rows } = await sql`
     SELECT count(*)::int AS n FROM mosee_faf_reports WHERE requested_at >= date_trunc('month', now())

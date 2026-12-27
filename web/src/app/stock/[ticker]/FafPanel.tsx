@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport, type FafSignal } from '@/lib/faf-report'
 
@@ -85,8 +86,19 @@ function Report({ report }: { report: FafReport }) {
   )
 }
 
-/** The scuttlebutt button, and FAF's report once there is one. */
-export function FafPanel({ ticker }: { ticker: string }) {
+interface Faf {
+  signedIn: boolean
+  state: FafState | null
+  asking: boolean
+  error: string | null
+  ask: () => Promise<void>
+}
+const FafContext = createContext<Faf | null>(null)
+
+const showCard = () => document.getElementById('faf')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+/** Shares one FAF between the button at the top of a stock's page and the card below it. */
+export function FafProvider({ ticker, children }: { ticker: string; children: ReactNode }) {
   const { status } = useSession()
   const [state, setState] = useState<FafState | null>(null)
   const [asking, setAsking] = useState(false)
@@ -118,7 +130,7 @@ export function FafPanel({ ticker }: { ticker: string }) {
     setAsking(true)
     setError(null)
     try {
-      const response = await fetch(address, { method: 'POST' })
+      const response = await fetch(`${address}?seen=${encodeURIComponent(state?.reportedAt ?? '')}`, { method: 'POST' })
       if (!response.ok) setError((await response.json().catch(() => null))?.error ?? 'FAF could not start. Please try again.')
       await check()
     } catch {
@@ -128,13 +140,59 @@ export function FafPanel({ ticker }: { ticker: string }) {
     }
   }
 
+  // The card is not there yet when the browser itself looks for #faf.
+  const loaded = state !== null
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (!loaded || arrived.current) return
+    arrived.current = true
+    if (window.location.hash === '#faf') showCard()
+  }, [loaded])
+
+  return <FafContext value={{ signedIn, state, asking, error, ask }}>{children}</FafContext>
+}
+
+/** "Ask FAF" beside a stock's other buttons. Shows the report instead when there is one. */
+export function FafButton() {
+  const faf = useContext(FafContext)
+  const router = useRouter()
+  const { status } = useSession()
+  if (!faf || status === 'loading') return null
+  const { signedIn, state, asking, ask } = faf
+  if (signedIn && (!state || (!state.ready && !state.report))) return null
+
+  const onClick = () => {
+    if (!signedIn) {
+      router.push(`/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`)
+      return
+    }
+    showCard()
+    if (!state!.report && !state!.running && state!.left > 0) ask()
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={asking}
+      className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+    >
+      {asking ? 'Starting...' : state?.running ? 'FAF is working' : state?.report ? "FAF's report" : 'Ask FAF'}
+    </button>
+  )
+}
+
+/** The scuttlebutt card, and FAF's report once there is one. */
+export function FafPanel() {
+  const faf = useContext(FafContext)
   // Nothing to offer until FAF is set up, unless there is already a report to read.
-  if (!signedIn || !state || (!state.ready && !state.report)) return null
+  if (!faf?.signedIn || !faf.state || (!faf.state.ready && !faf.state.report)) return null
+  const { state, asking, error, ask } = faf
+  const running = Boolean(state.running)
 
   const { report, reportedAt, left } = state
   const problem = error ?? (running ? null : state.failure)
   return (
-    <section aria-label="Scuttlebutt" className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6 mb-6">
+    <section id="faf" aria-label="Scuttlebutt" className="scroll-mt-20 bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6 mb-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Scuttlebutt</h2>
@@ -149,7 +207,7 @@ export function FafPanel({ ticker }: { ticker: string }) {
             onClick={ask}
             disabled={asking || left === 0}
             className={`min-h-11 px-5 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-              report ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-blue-600 text-white hover:bg-blue-700'
+              report ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-indigo-600 text-white hover:bg-indigo-700'
             }`}
           >
             {asking ? 'Starting...' : report ? 'Ask FAF again' : 'Ask FAF'}

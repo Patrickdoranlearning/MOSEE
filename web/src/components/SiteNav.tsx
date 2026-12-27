@@ -21,6 +21,7 @@ const TABS: NavItem[] = [
   { href: '/stocks', label: 'Stocks', icon: 'M4 6h16M4 10h16M4 14h16M4 18h16' },
   { href: '/screener', label: 'Screener', icon: 'M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z' },
   { href: '/picks', label: 'Picks', icon: 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z' },
+  { href: '/faf', label: 'FAF', icon: 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z', signInNeeded: true },
 ]
 
 const MORE: NavItem[] = [
@@ -143,11 +144,12 @@ export function SiteNav() {
         aria-label="Tabs"
         className="xl:hidden fixed inset-x-0 bottom-0 z-[70] bg-white border-t border-gray-200 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-6 h-16">
           {TABS.map(item => (
             <Link
               key={item.href}
               href={item.href}
+              prefetch={item.signInNeeded ? false : null}
               onClick={() => setOpenOn(null)}
               aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
               className="flex flex-col items-center justify-center gap-0.5 text-gray-500 aria-[current=page]:text-blue-600"
