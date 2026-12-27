@@ -329,12 +329,13 @@ export interface VerdictRationale {
   buy_price_basis?: 'middle' | 'cautious'
 }
 
-/** Is the business getting worse against its own past? See MOSEE/scoring/deterioration.py. */
+/** Is the business weaker than its own past? See MOSEE/scoring/deterioration.py. */
 export interface Deterioration {
-  status: 'getting worse' | 'one sign' | 'no signs' | 'not enough history' | 'not checked'
+  status: 'weaker' | 'one sign' | 'no signs' | 'cannot tell' | 'not checked'
   signs: { name: string; status: 'worse' | 'ok' | 'unknown'; detail: string }[]
   worse: number
   tested: number
+  earlier_years: number
   latest_year: number | null
 }
 

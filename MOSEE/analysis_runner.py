@@ -1205,9 +1205,13 @@ def run_single_analysis(
         implied_annual_return = compute_implied_annual_return(intel_report, all_metrics)
         all_metrics['implied_annual_return'] = implied_annual_return
 
-        # ===== IS THE BUSINESS GETTING WORSE? =====
+        # ===== IS THE BUSINESS WEAKER THAN ITS OWN PAST? =====
         # A warning for the stock page. The rating is already final here, so this cannot change it.
-        all_metrics['deterioration'] = check_deterioration(all_metrics)
+        try:
+            all_metrics['deterioration'] = check_deterioration(all_metrics)
+        except Exception as e:  # a warning must not cost the stock its rating
+            print(f"    Weaker-than-its-past check failed for {ticker}: {e}")
+            all_metrics['deterioration'] = None
 
         # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
         # Computed AFTER the intelligence report, deliberately: the verdict, the

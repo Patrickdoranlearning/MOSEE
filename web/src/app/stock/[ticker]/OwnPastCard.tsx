@@ -1,10 +1,10 @@
 import type { Deterioration } from '@/types/mosee'
 
 const LOOK = {
-  'getting worse': { title: 'Getting worse', box: 'bg-red-50 border-red-200', text: 'text-red-800' },
+  weaker: { title: 'Weaker than its own past', box: 'bg-red-50 border-red-200', text: 'text-red-800' },
   'one sign': { title: 'One warning sign', box: 'bg-amber-50 border-amber-200', text: 'text-amber-800' },
-  'no signs': { title: 'No signs of getting worse', box: 'bg-white border-gray-100', text: 'text-gray-900' },
-  'not enough history': { title: 'Not enough history to tell', box: 'bg-white border-gray-100', text: 'text-gray-900' },
+  'no signs': { title: 'No warning signs', box: 'bg-white border-gray-100', text: 'text-gray-900' },
+  'cannot tell': { title: 'Not enough to tell', box: 'bg-white border-gray-100', text: 'text-gray-900' },
 } as const
 
 const MARK = {
@@ -14,12 +14,12 @@ const MARK = {
 } as const
 
 /** Ratings saved before this check have no result, and banks, insurers and property are not checked. */
-export function GettingWorseCard({ result }: { result: Deterioration | null | undefined }) {
+export function OwnPastCard({ result }: { result: Deterioration | null | undefined }) {
   if (!result || result.status === 'not checked') return null
   const look = LOOK[result.status]
   return (
     <section className={`mb-6 rounded-xl border p-4 shadow-sm sm:p-6 ${look.box}`}>
-      <h2 className="text-sm font-medium text-gray-600">Is the business getting worse?</h2>
+      <h2 className="text-sm font-medium text-gray-600">Is the business weaker than it was?</h2>
       <p className={`text-xl font-bold ${look.text}`}>{look.title}</p>
       <ul className="mt-3 space-y-2">
         {result.signs.map(sign => (
@@ -31,8 +31,10 @@ export function GettingWorseCard({ result }: { result: Deterioration | null | un
         ))}
       </ul>
       <p className="mt-3 text-xs text-gray-600">
-        The last two years of accounts against the company&apos;s own past. It takes two signs to say &ldquo;getting worse&rdquo;.
-        This is a prompt to look closer. It does not change the rating.
+        This compares the last two years of accounts with the years before.
+        {result.earlier_years === 2 && ' There are only two earlier years here, and they may have been unusually good or bad.'}
+        {' '}It does not change the rating, and it is not a reason to sell on its own. It shows what has happened, not what comes next:
+        tested on past accounts, it did not predict a further fall.
       </p>
     </section>
   )

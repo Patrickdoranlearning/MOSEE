@@ -6,15 +6,17 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
-## 2026-12-27 — Is the business getting worse? (NOT live)
+## 2026-12-27 — Is the business weaker than it was? (NOT live)
 
-- **What**: a card on every stock page comparing the last two years of accounts with the company's own past. Four signs: sales falling, gross margin, profitability (operating margin or return on capital, counted once) and debt. Both recent years must be worse, and two signs make "Getting worse". What cannot be tested is "not known", never a pass.
-- **A warning only**: it does not change any rating. The rating is final before it is worked out. The price plays no part.
-- **Today**, on the saved accounts of 6,228 stocks: 614 getting worse, 883 one sign, 2,933 no signs, 468 not enough history, 1,330 not checked (banks, insurers, property).
-- **Tested on the past** (each case sees only the years up to then; 198 "getting worse" cases from 136 companies, 1,894 with no signs from 621). Over the next 3 years average profit was under its usual level in 65% against 25%, under half of it in 42% against 13%, and there was a loss-making year in 46% against 16%.
-- **Limits**: about a third recovered. Part of the gap is that flagged companies start from lower profit. The sign did not predict later sales. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested.
-- **Not included**: rising overheads are not a sign of their own (they show in the operating margin), and MOSEE does not compare with its own earlier ratings.
-- **Checked**: 905 Python and 104 web tests, build.
+- **What**: a card on every stock page comparing the last two years of accounts with the company's own earlier years. Three signs: sales, profitability (operating margin, return on capital and gross margin, counted once because one cause moves all three) and debt. Both recent years must be worse, and two signs make "Weaker than its own past". What cannot be tested is "not known", never a pass.
+- **A description, not a forecast**: it does not change any rating, and the past test below gives no reason to let it. The price plays no part.
+- **Today**, on the saved accounts of 6,228 stocks: 549 weaker, 1,148 one sign, 2,376 no signs, 825 cannot tell, 1,330 not checked (banks, insurers, property).
+- **Tested on the past** (each case sees only the years up to then; 180 weaker cases from 129 companies, 3,097 with no signs from 970). Three years on, average profit was under its usual level in 68% against 22%, with a loss year in 47% against 14%. **That gap is mostly the starting point**: weaker companies began at a median of -0.25 times their usual profit, the others at 1.47 times.
+- **Compared like with like** (profit starting at 0 to half its usual level: 36 weaker cases, 103 no signs), a loss year followed in 22% of weaker against 44% of no signs. No sign that it predicts a further fall. The groups are small.
+- **Corrects** the first version of this entry, which gave the raw gap as if the check had predicted it.
+- **Limits**: 132 of the 180 weaker cases are from 2020 to 2022. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested. 2,641 stocks have only two earlier years to compare with, and the card says so. Cyclical businesses (oil, steel, chemicals, semiconductors) are flagged most.
+- **Reviews of the first version**: Astra 6 faults, quant-reviewer 10 findings and 5 conditions. All dealt with.
+- **Checked**: 930 Python and 104 web tests, build.
 
 ## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
 

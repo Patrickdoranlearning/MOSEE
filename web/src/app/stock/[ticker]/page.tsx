@@ -12,7 +12,7 @@ import { ReAnalyseButton } from '@/components/ReAnalyseButton'
 import { EarningsSection } from './EarningsSection'
 import { ValuationBasisSection } from './ValuationBasisSection'
 import { ValuationMethodsCard } from './ValuationMethodsCard'
-import { GettingWorseCard } from './GettingWorseCard'
+import { OwnPastCard } from './OwnPastCard'
 import { VerdictExplanation } from './VerdictExplanation'
 import { QualityScoreBreakdown } from './QualityScoreBreakdown'
 import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
@@ -275,7 +275,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
       <div className="mb-6">
         <VerdictExplanation rationale={verdictRationale} recommendationText={recommendationText} />
       </div>
-      <GettingWorseCard result={stock.all_metrics?.deterioration as Deterioration | undefined} />
+      <OwnPastCard result={stock.all_metrics?.deterioration as Deterioration | undefined} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           {perspectives.length > 0 && (

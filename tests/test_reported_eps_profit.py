@@ -242,3 +242,19 @@ def test_the_cap_judges_last_year_on_its_own_debt(cheap):
     metrics = _analyze()[1]
     assert metrics['profit_from_eps'] is True
     assert metrics['normal_earnings'] <= 2
+
+
+@pytest.mark.parametrize('result', [dict(status='weaker', signs=[], worse=3), RuntimeError('broken')])
+def test_the_weaker_than_its_past_warning_changes_nothing_else(cheap, monkeypatch, result):
+    from MOSEE import analysis_runner
+    report, metrics = _analyze()
+    assert metrics.pop('deterioration')['status'] == 'no signs'
+
+    def loud(_):
+        if isinstance(result, Exception):
+            raise result
+        return result
+    monkeypatch.setattr(analysis_runner, 'check_deterioration', loud)
+    other_report, other = _analyze()
+    assert other.pop('deterioration') == (None if isinstance(result, Exception) else result)
+    assert repr(other_report) == repr(report) and repr(other) == repr(metrics)
