@@ -119,6 +119,9 @@ def get_stock_data(ticker, start_date, end_date):
         stock_data['Low'] = stock_data['Low'] / divisor
         closing_price = closing_price / divisor
         currency = major_currency
+        dividends = stock_data.attrs.get('dividends')
+        if dividends:  # a new dict: attrs may be shared with the cached frame
+            stock_data.attrs['dividends'] = {day: paid / divisor for day, paid in dividends.items()}
 
     if shares_outstanding is not None:
         mcap = shares_outstanding * closing_price

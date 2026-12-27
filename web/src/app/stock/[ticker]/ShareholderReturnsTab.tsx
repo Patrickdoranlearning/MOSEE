@@ -13,6 +13,8 @@ import {
   ReferenceLine,
   Cell,
 } from 'recharts'
+import { dividendPoints, leftOut, noYield, perShare, type Tone } from '@/lib/dividends'
+import type { Dividends } from '@/types/mosee'
 
 interface YearValue {
   year: number
@@ -20,62 +22,118 @@ interface YearValue {
 }
 
 export interface ShareholderReturnsData {
+  /** Null for ratings saved before the dividend check. */
+  dividends: Dividends | null
+  currentPrice: number | null
+  buyBelowPrice: number | null
   dividendYield: number | null
   buybackYield: number | null
-  dividendGrowthRate: number | null
-  buybackGrowthRate: number | null
   historicalDividends: YearValue[]
   historicalNetBuybacks: YearValue[]
   historicalSharesOutstanding: YearValue[]
 }
 
 export function ShareholderReturnsTab({ data }: { data: ShareholderReturnsData }) {
-  const totalYield = (data.dividendYield || 0) + (data.buybackYield || 0)
+  const { dividends } = data
+  // The saved average counts old years, so it is only used where there is no yield of today.
+  const dividendYield = dividends ? dividends.yield_now ?? (dividends.status === 'never' || dividends.status === 'stopped' ? 0 : null) : data.dividendYield
+  const totalYield = dividendYield == null || data.buybackYield == null ? null : dividendYield + data.buybackYield
 
   return (
     <div className="space-y-6">
-      {/* Summary tiles */}
+      {dividends && <DividendCard dividends={dividends} price={data.currentPrice} buyPrice={data.buyBelowPrice} />}
+
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Shareholder Returns</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+        <h2 className="text-xl font-bold text-gray-900 mb-4">Paid back to owners each year</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           <Tile
-            label="Dividend Yield"
-            value={formatPct(data.dividendYield)}
-            color={data.dividendYield && data.dividendYield > 0.02 ? 'text-green-600' : undefined}
+            label={dividends ? 'Dividends' : 'Dividends, average year'}
+            value={formatPct(dividendYield)}
           />
           <Tile
-            label="Buyback Yield"
+            label="Buybacks, average year"
             value={formatPct(data.buybackYield)}
-            sublabel={data.buybackYield != null && data.buybackYield < 0 ? 'Net issuer' : undefined}
-            color={
-              data.buybackYield != null && data.buybackYield > 0.02 ? 'text-green-600'
-                : data.buybackYield != null && data.buybackYield < 0 ? 'text-red-500' : undefined
-            }
+            sublabel={data.buybackYield != null && data.buybackYield < 0 ? 'Sells more shares than it buys' : undefined}
+            color={data.buybackYield != null && data.buybackYield < 0 ? 'text-red-600' : undefined}
           />
-          <Tile
-            label="Total Shareholder Yield"
-            value={formatPct(totalYield)}
-            color={totalYield > 0.04 ? 'text-green-600' : totalYield > 0.02 ? 'text-yellow-600' : undefined}
-          />
-          <Tile
-            label="Dividend Growth"
-            value={data.dividendGrowthRate != null ? `${data.dividendGrowthRate > 0 ? '+' : ''}${(data.dividendGrowthRate * 100).toFixed(1)}%/yr` : 'N/A'}
-            color={data.dividendGrowthRate != null && data.dividendGrowthRate > 0 ? 'text-green-600' : data.dividendGrowthRate != null && data.dividendGrowthRate < 0 ? 'text-red-500' : undefined}
-          />
+          <Tile label="Together" value={formatPct(totalYield)} color={totalYield != null && totalYield < 0 ? 'text-red-600' : undefined} />
         </div>
+        <p className="mt-4 text-xs text-gray-600">
+          As a share of today&apos;s price.
+          {!dividends && ' The dividend figure is an average of past years, so a company that raised its dividend pays more than this. The next refresh of this stock replaces it.'}
+        </p>
       </div>
 
-      {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <DividendChart
-          historicalDividends={data.historicalDividends}
-          growthRate={data.dividendGrowthRate}
-        />
+        {dividends?.by_year?.length
+          ? <PerShareChart dividends={dividends} />
+          : <DividendChart historicalDividends={data.historicalDividends} />}
         <ShareCapitalChart
           historicalNetBuybacks={data.historicalNetBuybacks}
           historicalShares={data.historicalSharesOutstanding}
         />
       </div>
+    </div>
+  )
+}
+
+const TONES: Record<Tone, string> = {
+  good: 'text-green-700', watch: 'text-amber-700', bad: 'text-red-700', plain: 'text-gray-900',
+}
+
+function DividendCard({ dividends, price, buyPrice }: { dividends: Dividends; price: number | null; buyPrice: number | null }) {
+  const points = dividendPoints(dividends, price, buyPrice)
+  const none = noYield(dividends)
+  const left = leftOut(dividends)
+  return (
+    <section className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6">
+      <h2 className="text-xl font-bold text-gray-900">The dividend</h2>
+      {none && <p className="mt-2 text-gray-700">{none}</p>}
+      {points.length > 0 && (
+        <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          {points.map(point => (
+            <div key={point.label}>
+              <dt className="text-sm text-gray-600">{point.label}</dt>
+              <dd>
+                <span className={`block text-lg font-bold ${TONES[point.tone]}`}>{point.value}</span>
+                <span className="block break-words text-sm text-gray-600">{point.detail}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {left && <p className="mt-4 text-sm text-gray-600">{left}</p>}
+      {points.length > 0 && (
+        <p className="mt-4 text-xs text-gray-600">
+          Before tax. This shows what was paid, not what will be paid, and it does not change the rating.
+          &quot;Only just&quot; means more than three quarters of profit or cash was paid out.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function PerShareChart({ dividends }: { dividends: Dividends }) {
+  const years = dividends.by_year ?? []
+  const hasOneOff = years.some(y => y.one_off > 0)
+  const label = (value: number) => perShare(value, dividends.currency)
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h3 className="text-lg font-bold text-gray-900">Dividends per share</h3>
+      <p className="mb-4 text-sm text-gray-600">
+        {dividends.currency ? `In ${dividends.currency}, by` : 'By'} calendar year. {years[years.length - 1].year} is the year so far.
+      </p>
+      <ResponsiveContainer width="100%" height={250}>
+        <ComposedChart data={years}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+          <YAxis tick={{ fontSize: 11 }} width={60} />
+          <Tooltip formatter={value => label(Number(value))} />
+          {hasOneOff && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          <Bar dataKey="ordinary" name="Ordinary" stackId="paid" fill="#15803d" />
+          {hasOneOff && <Bar dataKey="one_off" name="One-off" stackId="paid" fill="#f59e0b" />}
+        </ComposedChart>
+      </ResponsiveContainer>
     </div>
   )
 }
@@ -94,13 +152,7 @@ function Tile({ label, value, sublabel, color }: {
 
 // --- Dividend History Chart ---
 
-function DividendChart({
-  historicalDividends,
-  growthRate,
-}: {
-  historicalDividends: YearValue[]
-  growthRate: number | null
-}) {
+function DividendChart({ historicalDividends }: { historicalDividends: YearValue[] }) {
   if (historicalDividends.length === 0) {
     return (
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
@@ -128,23 +180,9 @@ function DividendChart({
     return { ...d, yoyGrowth }
   })
 
-  const trendLabel = growthRate != null
-    ? growthRate > 0.01 ? 'Growing' : growthRate < -0.01 ? 'Declining' : 'Stable'
-    : null
-  const trendColor = growthRate != null
-    ? growthRate > 0.01 ? 'text-green-600' : growthRate < -0.01 ? 'text-red-500' : 'text-gray-600'
-    : 'text-gray-600'
-
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold text-gray-900">Dividend History</h3>
-        {trendLabel && (
-          <span className={`text-xs font-medium ${trendColor}`}>
-            {trendLabel} ({growthRate! > 0 ? '+' : ''}{(growthRate! * 100).toFixed(1)}%/yr)
-          </span>
-        )}
-      </div>
+      <h3 className="mb-4 text-lg font-bold text-gray-900">Dividend History</h3>
       <ResponsiveContainer width="100%" height={250}>
         <ComposedChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -307,7 +345,7 @@ function ShareCapitalTooltip({ active, payload, label }: {
           )
         }
         if (entry.dataKey === 'sharesOutstanding') {
-          return <p key={i} className="text-indigo-600">Shares: {formatCompact(entry.value)}</p>
+          return <p key={i} className="text-indigo-600">Shares: {formatCompact(entry.value).replace('$', '')}</p>
         }
         return null
       })}

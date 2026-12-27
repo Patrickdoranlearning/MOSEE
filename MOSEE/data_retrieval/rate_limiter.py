@@ -449,7 +449,7 @@ def download_stock_data(ticker: str, start: str, end: str, progress: bool = Fals
     way, and auto_adjust only controls the dividend adjustment.
 
     actions=True costs no extra request. The split dates, today's and tomorrow's included, end up in
-    attrs['splits']; the prices are those of a plain download to `end` (MOSEE/splits.py).
+    attrs['splits'] and the dividends per share in attrs['dividends']; the prices are those of a plain download to `end` (MOSEE/splits.py).
     """
     last = datetime.strptime(end, '%Y-%m-%d').date()
     frame = yf.download(ticker, start=start, end=(last + timedelta(days=2)).isoformat(),

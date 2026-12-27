@@ -339,6 +339,39 @@ export interface Deterioration {
   latest_year: number | null
 }
 
+/** What the dividend pays, whether it can last and how it grew. See MOSEE/scoring/dividends.py. */
+export interface Dividends {
+  status: 'pays' | 'stopped' | 'never' | 'no record' | 'disagree' | 'too high' | 'not known'
+  /** The currency of the share price. The payments per share are in it; the cover is in dollars. */
+  currency: string | null
+  cover: {
+    status: 'covered' | 'tight' | 'profit only' | 'cash only' | 'not covered' | 'unknown'
+    years: number[]
+    paid: number | null
+    parts: { name: 'profit' | 'free cash' | 'operating cash'; earned: number | null; share: number | null }[]
+  }
+  ignored?: { date: string; value: number }[]
+  by_year?: { year: number; ordinary: number; one_off: number }[]
+  one_offs?: { date: string; value: number }[]
+  last_payment?: { date: string; value: number }
+  /** Ordinary payments per share over 12 months, up to a_year_to. */
+  a_year?: number
+  /** The day of the analysis, or of the latest payment. */
+  a_year_to?: string
+  yield_now?: number
+  payments_a_year?: number
+  growth_5?: number | null
+  growth_10?: number | null
+  years_paid?: number
+  /** Paid in every year MOSEE can see, so perhaps for longer. */
+  whole_window?: boolean
+  rises_in_a_row?: number
+  last_cut?: { from_year: number; year: number; by: number } | null
+  usual_yield?: number
+  usual_years?: number
+  bought_before?: { years: number; price: number; yield_on_cost: number; paid_back: number }
+}
+
 export interface QualityComponent {
   name: string
   score: number

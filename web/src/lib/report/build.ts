@@ -2,10 +2,11 @@
 
 import {
   buyPriceBasis, FAIR_MULTIPLE, formatMosee, hideOldRating, insurerCaveat, isInsurer, isMoseeWarned, moseeParts, OLD_RULES, usesHalfValue,
-  type StockAnalysis, type VerdictGate,
+  type Dividends, type StockAnalysis, type VerdictGate,
 } from '../../types/mosee.ts'
 import { MINIMUM_RETURN } from '../best-returns.ts'
 import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport } from '../faf-report.ts'
+import { cover, noYield } from '../dividends.ts'
 import {
   actions, costPerEuro, DIVIDEND_CAP, exactEnough, expectedReturn, middleForSums, money, named, num, peerRow, percent, plain, priceToBuy, qualityView, rationaleOf,
   gateResult, RETURN_YEARS, canPrint, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
@@ -232,7 +233,7 @@ function worth(page: Page, stock: StockAnalysis, metrics: Metrics) {
   const expected = expectedReturn(stock)
   if (expected.value !== null) {
     page.heading('Expected return',
-      `${percent(expected.value)} a year: ${percent(expected.fromPrice)} from the price reaching the middle value in 5 years, plus ${percent(expected.fromDividend)} in dividends${(num(metrics.dividend_yield) ?? 0) > DIVIDEND_CAP ? ', the most MOSEE counts' : ''}. ` +
+      `${percent(expected.value)} a year: ${percent(expected.fromPrice)} from the price reaching the middle value in 5 years, plus ${percent(expected.fromDividend)} in dividends (an average of past years)${(num(metrics.dividend_yield) ?? 0) > DIVIDEND_CAP ? ', the most MOSEE counts' : ''}. ` +
       'The table shows the price part alone, for each value and for a faster or slower wait.', 34)
     page.table({
       head: [['If the price reaches', ...RETURN_YEARS.map(years => ({ content: `in ${years} years`, styles: right }))]],
@@ -388,12 +389,23 @@ function safety(page: Page, metrics: Metrics) {
     { size: 8, colour: GREY, after: 6 })
 }
 
+/** Today's yield where MOSEE has it. Older ratings only have an average of past years. */
+export function dividendNote(metrics: Metrics): string {
+  const dividends = metrics.dividends as Dividends | null | undefined
+  if (dividends) {
+    const affordable = dividends.status === 'pays' ? cover(dividends) : null
+    return dividends.yield_now == null ? noYield(dividends) ?? ''
+      : `The dividend is ${percent(dividends.yield_now)} of the price a year.${affordable ? ` ${affordable.label} ${affordable.value}: ${affordable.detail}` : ''}`
+  }
+  return num(metrics.dividend_yield) === null ? '' : `Dividends in an average past year are ${percent(metrics.dividend_yield)} of today's price.`
+}
+
 function owners(page: Page, metrics: Metrics) {
   const prices = monthPrices(metrics.price_history_monthly)
   const dividends = series(metrics.historical_dividends)
   const buybacks = series(metrics.historical_net_buybacks)
   const shares = series(metrics.historical_shares_outstanding)
-  const paid = dividends.some(p => p.value !== 0) || buybacks.some(p => p.value !== 0)
+  const paid = typeof (metrics.dividends as Dividends | null | undefined)?.yield_now === 'number' || dividends.some(p => p.value !== 0) || buybacks.some(p => p.value !== 0)
   if (prices.length < 2 && !paid && shares.length < 2) return
   page.title('What owners have had', 70)
 
@@ -408,9 +420,10 @@ function owners(page: Page, metrics: Metrics) {
     page.y += 57
   }
   if (paid || shares.length > 1) {
-    const facts = !isPositive(metrics.market_cap as number | null) ? '' : [
-      num(metrics.dividend_yield) === null ? '' : `Dividends are ${percent(metrics.dividend_yield)} of the price a year.`,
-      num(metrics.buyback_yield) === null ? '' : (metrics.buyback_yield as number) >= 0
+    const priced = isPositive(metrics.market_cap as number | null)
+    const facts = [
+      priced || metrics.dividends ? dividendNote(metrics) : '',
+      !priced || num(metrics.buyback_yield) === null ? '' : (metrics.buyback_yield as number) >= 0
         ? `Buybacks are ${percent(metrics.buyback_yield)}.` : `New shares sold are ${percent(-(metrics.buyback_yield as number))}, which dilutes owners.`,
     ].filter(Boolean).join(' ')
     page.heading('Paid back to owners', facts, 50)

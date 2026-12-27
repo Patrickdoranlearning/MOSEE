@@ -30,7 +30,8 @@ def _positive(value) -> Optional[float]:
 
 def take_events(frame, end: date):
     """
-    Move the split dates of a yfinance download into frame.attrs['splits'].
+    Move the split dates of a yfinance download into frame.attrs['splits'], and the dividends
+    per share, in the quoted unit, into frame.attrs['dividends'].
 
     The download must reach two days past `end`: yfinance drops events dated on its own end
     date, the day of the split is the day that matters, and in Asia that can already be
@@ -45,6 +46,16 @@ def take_events(frame, end: date):
     splits = {}
     for column in frame.loc[:, names == 'Stock Splits'].items():
         splits.update({day.date(): float(f) for day, f in column[1].items() if _positive(f)})
+    # Yahoo's library writes a dividend in another currency as text, '0.5 USD'. One payment that
+    # cannot be read makes the whole record unknown: a gap in it would look like a cut.
+    dividends = {} if (names == 'Dividends').any() else None
+    for column in frame.loc[:, names == 'Dividends'].items():
+        for day, paid in column[1].dropna().items():
+            if _positive(paid):
+                if dividends is not None:
+                    dividends[day.date()] = float(paid)
+            elif paid != 0:
+                dividends = None
     happened = frame.loc[:, events].fillna(0).ne(0).any(axis=1)
     prices = frame.loc[:, ~events]
     quoted = prices.loc[:, prices.columns.get_level_values(0) != 'Volume'].fillna(0).ne(0).any(axis=1)
@@ -52,6 +63,7 @@ def take_events(frame, end: date):
     if hasattr(prices.columns, 'remove_unused_levels'):
         prices.columns = prices.columns.remove_unused_levels()
     prices.attrs['splits'] = splits
+    prices.attrs['dividends'] = dividends  # None if not known, empty if there were none
     return prices
 
 

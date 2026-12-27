@@ -55,7 +55,10 @@ def _encode(value):
     # large share counts to float before JSON ever sees them.
     if isinstance(value, pd.DataFrame):
         splits = {day.isoformat(): f for day, f in value.attrs.get('splits', {}).items()}
-        return {'$frame': True, **({'splits': splits} if splits else {}), 'index': _encode(_axis(value.index)),
+        paid = value.attrs.get('dividends')
+        notes = {**({'splits': splits} if splits else {}),
+                 **({'dividends': {day.isoformat(): p for day, p in paid.items()}} if paid is not None else {})}
+        return {'$frame': True, **notes, 'index': _encode(_axis(value.index)),
                 'columns': _encode(_axis(value.columns)),
                 'data': [_encode(col.tolist()) for _, col in value.items()],
                 'dtypes': list(map(str, value.dtypes))}
@@ -97,8 +100,9 @@ def _decode(obj):
                 in enumerate(zip(obj['data'], obj['dtypes']))}
         frame = pd.DataFrame(data, index=_index(obj['index']))
         frame.columns = _index(obj['columns'])
-        if 'splits' in obj:
-            frame.attrs['splits'] = {date.fromisoformat(day): f for day, f in obj['splits'].items()}
+        for note in ('splits', 'dividends'):
+            if note in obj:
+                frame.attrs[note] = {date.fromisoformat(day): f for day, f in obj[note].items()}
         return frame
     return obj
 

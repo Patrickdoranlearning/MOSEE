@@ -167,3 +167,32 @@ def test_an_ampersand_never_asks_for_another_company(monkeypatch):
     monkeypatch.setattr(fmp_client, '_CACHE', {})
     fmp_client.get_extended_financials('M&M.NS')
     assert len(urls) == 3 and all('symbol=M%26M.NS&' in url for url in urls)
+
+
+@pytest.mark.parametrize('multi', [True, False])
+def test_dividends_are_kept_in_the_unit_of_the_price(monkeypatch, tmp_path, multi):
+    """Yahoo quotes London in pence, dividends too. The cached download keeps its own figures."""
+    from MOSEE.data_retrieval import market_data
+    from scripts import replay_analysis
+    data = frame(multi=multi)
+    data.loc[pd.Timestamp('2026-12-22'), [c for c in data.columns if 'Dividends' in c]] = 250.
+    cached = take_events(data, END)
+    assert cached.attrs['dividends'] == {date(2026, 12, 22): 250.}
+    monkeypatch.setattr(market_data, 'rl_download_stock_data', lambda *a, **k: cached)
+    monkeypatch.setattr(market_data, 'rl_get_fast_info', lambda t: dict(shares=100, currency='GBp', market_cap=None))
+    for _ in range(2):
+        assert market_data.get_stock_data('X.L', None, None)[0].attrs['dividends'] == {date(2026, 12, 22): 2.5}
+    assert cached.attrs['dividends'] == {date(2026, 12, 22): 250.}
+    replay_analysis._write(tmp_path / 'f.json', {'frame': cached})
+    back = json.loads((tmp_path / 'f.json').read_text(), object_hook=replay_analysis._decode)['frame']
+    assert back.attrs['dividends'] == cached.attrs['dividends']
+    assert take_events(plain(), END).attrs['dividends'] is None      # no column: nobody knows
+
+
+def test_a_dividend_that_cannot_be_read_makes_the_record_unknown():
+    data = frame(multi=False).astype({'Dividends': object})
+    data.loc[pd.Timestamp('2026-12-21'), 'Dividends'] = 0.4
+    assert take_events(data, END).attrs['dividends'] == {date(2026, 12, 21): 0.4}
+    data.loc[pd.Timestamp('2026-12-22'), 'Dividends'] = '0.5 USD'
+    out = take_events(data, END)
+    assert out.attrs['dividends'] is None and len(out) == 3

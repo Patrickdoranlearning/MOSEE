@@ -258,3 +258,19 @@ def test_the_weaker_than_its_past_warning_changes_nothing_else(cheap, monkeypatc
     other_report, other = _analyze()
     assert other.pop('deterioration') == (None if isinstance(result, Exception) else result)
     assert repr(other_report) == repr(report) and repr(other) == repr(metrics)
+
+
+@pytest.mark.parametrize('result', [dict(status='stopped'), RuntimeError('broken')])
+def test_the_dividend_check_changes_nothing_else(cheap, monkeypatch, result):
+    from MOSEE import analysis_runner
+    report, metrics = _analyze()
+    assert metrics.pop('dividends')['status'] in ('not known', 'never', 'no record')
+
+    def loud(*_):
+        if isinstance(result, Exception):
+            raise result
+        return result
+    monkeypatch.setattr(analysis_runner, 'check_dividends', loud)
+    other_report, other = _analyze()
+    assert other.pop('dividends') == (None if isinstance(result, Exception) else result)
+    assert repr(other_report) == repr(report) and repr(other) == repr(metrics)

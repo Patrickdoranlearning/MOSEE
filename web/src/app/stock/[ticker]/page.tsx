@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { buyPriceBasis, type Deterioration, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { buyPriceBasis, type Deterioration, type Dividends, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { customersMoneyNote } from '@/lib/report/facts'
 import { BackLink } from '@/components/BackLink'
@@ -202,10 +202,11 @@ export default async function StockDetailPage({ params }: PageProps) {
               const m = (stock.all_metrics || {}) as Record<string, unknown>
               return (
                 <ShareholderReturnsTab data={{
+                  dividends: (m.dividends as Dividends | null | undefined) ?? null,
+                  currentPrice: stock.current_price,
+                  buyBelowPrice: stock.buy_below_price,
                   dividendYield: typeof m.dividend_yield === 'number' ? m.dividend_yield : null,
                   buybackYield: typeof m.buyback_yield === 'number' ? m.buyback_yield : null,
-                  dividendGrowthRate: typeof m.dividend_growth_rate === 'number' ? m.dividend_growth_rate : null,
-                  buybackGrowthRate: typeof m.buyback_growth_rate === 'number' ? m.buyback_growth_rate : null,
                   historicalDividends: Array.isArray(m.historical_dividends) ? m.historical_dividends as { year: number; value: number }[] : [],
                   historicalNetBuybacks: Array.isArray(m.historical_net_buybacks) ? m.historical_net_buybacks as { year: number; value: number }[] : [],
                   historicalSharesOutstanding: Array.isArray(m.historical_shares_outstanding) ? m.historical_shares_outstanding as { year: number; value: number }[] : [],

@@ -25,6 +25,7 @@ from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
 from MOSEE.scoring.deterioration import check_deterioration
+from MOSEE.scoring.dividends import check_dividends
 from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.insurers import INPUT_ROWS, is_covered
 from MOSEE.sectors import _is_unmodeled_financial
@@ -1214,6 +1215,16 @@ def run_single_analysis(
         except Exception as e:  # a warning must not cost the stock its rating
             print(f"    Weaker-than-its-past check failed for {ticker}: {e}")
             all_metrics['deterioration'] = None
+
+        # ===== WHAT DOES THE DIVIDEND PAY, AND CAN IT LAST? =====
+        # For the stock page and the report. The rating is already final here too.
+        try:
+            all_metrics['dividends'] = check_dividends(
+                stock_data.attrs.get('dividends'), stock_data['Close'], all_metrics, stock_cap,
+                datetime.strptime(end_date, '%Y-%m-%d').date())
+        except Exception as e:
+            print(f"    Dividend check failed for {ticker}: {e}")
+            all_metrics['dividends'] = None
 
         # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
         # Computed AFTER the intelligence report, deliberately: the verdict, the
