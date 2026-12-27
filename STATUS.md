@@ -64,7 +64,7 @@
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
 - **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
 
-### 2026-12-27 — Talking to FAF, and FAF in the PDF (branch `job/faf-chat`)
+### 2026-12-27 — Talking to FAF, and FAF in the PDF (branch `job/faf-chat`, live as `cccbb7c`)
 - **From**: Patrick: "it needs to be more like a chat. or do the report then we can chat to faf about it", then "fafs report should go on the pdf report if it has been made".
 - **Where**: `web/src/lib/faf-chat.ts` (running it), `CHAT_SYSTEM` in `faf-agent.ts` (its instructions), `faf-reply.ts` (reading its answers), `app/stock/[ticker]/FafChat.tsx`, `app/api/faf/[ticker]/chat/`. PDF: `scuttlebutt` in `web/src/lib/report/build.ts`. Table `mosee_faf_chats`.
 - **How**: one chat for each person and report, in its own Claude session. The words are kept by Claude and not in the database. The same stored FAF is used with other instructions (`agent_with_overrides`), so a change to `CHAT_SYSTEM` needs no setup script.

@@ -16,8 +16,9 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 - **Reviews**: the first build changed 96, of which 40 came from gaps in the yearly figures. quant-reviewer blocked it for that. Astra found the same and two rounding faults. Second look: quant-reviewer approved with one condition, Astra found 2 small points. All fixed; neither has seen those last fixes.
 - **Checked**: 1010 Python and 116 web tests, build.
 
-## 2026-12-27 — Talk to FAF, and FAF in the PDF
+## 2026-12-27 — Talk to FAF, and FAF in the PDF (live)
 
+- **Live** (`cccbb7c`): table `mosee_faf_chats` added first, then the code. Checked signed out: the chat and report addresses ask for sign-in, the button shows, the PDF opens. Not checked signed in on the live site.
 - **Chat** under FAF's report: ask anything about it. FAF answers from the report, looks up what is not there, links each fact and never says buy or sell. A link to a page FAF never saw is shown as "source not found" and cannot be tapped
 - **PDF**: the report's section has every point, its source as a link, its quote, what FAF could not find and who to ring. Signed-in people only, as on the site
 - **Real chat on Jet2** (throwaway database): two answers in 10 and 6 seconds, for 4 cents together. FAF disagreed with "2 billion in net cash, so surely it is safe?"
