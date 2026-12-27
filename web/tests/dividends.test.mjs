@@ -60,6 +60,7 @@ test('a company without a yield says why', () => {
 
 test('payments left out are listed', () => {
   assert.equal(leftOut(coke), null)
+  assert.match(leftOut({ ...coke, checked: false }), /not counted in the expected return/)
   const both = leftOut({ ...coke, one_offs: [{ date: '2026-11-24', value: 30 }], ignored: [{ date: '2026-12-23', value: 5064.65 }] })
   assert.match(both, /USD 30\.00 \(24 Nov 2026\).*mistake at Yahoo.*USD 5,065 \(23 Dec 2026\)/)
   assert.deepEqual([1878, 2.12, 0.53, 0.0318].map(v => perShare(v, null)), ['1,878', '2.12', '0.53', '0.0318'])

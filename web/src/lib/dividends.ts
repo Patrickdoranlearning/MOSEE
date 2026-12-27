@@ -106,6 +106,7 @@ export function leftOut(d: Dividends): string | null {
   const recent = (d.one_offs ?? []).slice(-3).reverse()
   const wrong = d.ignored ?? []
   return [
+    d.checked === false ? 'The accounts show no dividends to check these payments against, so they are not counted in the expected return.' : '',
     recent.length ? `One-off payments, not counted in the yield or the growth: ${recent.map(p => `${perShare(p.value, d.currency)} (${day(p.date)})`).join(', ')}.` : '',
     wrong.length ? `Ignored as a mistake at Yahoo, because it is more than half the share price: ${wrong.map(p => `${perShare(p.value, d.currency)} (${day(p.date)})`).join(', ')}.` : '',
   ].filter(Boolean).join(' ') || null

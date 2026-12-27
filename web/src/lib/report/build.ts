@@ -233,7 +233,7 @@ function worth(page: Page, stock: StockAnalysis, metrics: Metrics) {
   const expected = expectedReturn(stock)
   if (expected.value !== null) {
     page.heading('Expected return',
-      `${percent(expected.value)} a year: ${percent(expected.fromPrice)} from the price reaching the middle value in 5 years, plus ${percent(expected.fromDividend)} in dividends (an average of past years)${(num(metrics.dividend_yield) ?? 0) > DIVIDEND_CAP ? ', the most MOSEE counts' : ''}. ` +
+      `${percent(expected.value)} a year: ${percent(expected.fromPrice)} from the price reaching the middle value in 5 years, plus ${percent(expected.fromDividend)} in dividends${num(metrics.return_dividend_yield) === null ? ' (an average of past years)' : ''}${(expected.fromDividend ?? 0) >= DIVIDEND_CAP ? ', the most MOSEE counts' : ''}. ` +
       'The table shows the price part alone, for each value and for a faster or slower wait.', 34)
     page.table({
       head: [['If the price reaches', ...RETURN_YEARS.map(years => ({ content: `in ${years} years`, styles: right }))]],

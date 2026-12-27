@@ -272,5 +272,6 @@ def test_the_dividend_check_changes_nothing_else(cheap, monkeypatch, result):
         return result
     monkeypatch.setattr(analysis_runner, 'check_dividends', loud)
     other_report, other = _analyze()
+    assert metrics['return_dividend_yield'] == other['return_dividend_yield'] == 0  # no yield in either
     assert other.pop('dividends') == (None if isinstance(result, Exception) else result)
     assert repr(other_report) == repr(report) and repr(other) == repr(metrics)

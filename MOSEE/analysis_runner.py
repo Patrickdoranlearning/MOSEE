@@ -244,7 +244,7 @@ def run_single_analysis(
     from MOSEE.fundamental_analysis.growth_metrics import get_fisher_metrics
     from MOSEE.MOS import mos_dollar
     from MOSEE.confidence import calculate_confidence
-    from MOSEE.mosee_intelligence import generate_mosee_intelligence, compute_implied_annual_return
+    from MOSEE.mosee_intelligence import generate_mosee_intelligence, compute_implied_annual_return, return_dividend_yield
 
     try:
         # Get stock data
@@ -1203,10 +1203,23 @@ def run_single_analysis(
         all_metrics['recommendation_text'] = intel_report.recommendation
         all_metrics['confidence_breakdown'] = confidence.to_dict()
 
+        # ===== WHAT DOES THE DIVIDEND PAY, AND CAN IT LAST? =====
+        # The rating is already final, so this cannot change it. It does feed the expected return below.
+        try:
+            # Yahoo's newest price row can be blank, which leaves the market value blank too.
+            value = stock_cap if stock_cap > 0 else shares_outstanding * current_price
+            all_metrics['dividends'] = check_dividends(
+                stock_data.attrs.get('dividends'), stock_data['Close'], all_metrics, value,
+                datetime.strptime(end_date, '%Y-%m-%d').date())
+        except Exception as e:
+            print(f"    Dividend check failed for {ticker}: {e}")
+            all_metrics['dividends'] = None
+
         # Implied annualised return (composite_base convergence over 5yr + clamped
         # dividend yield). None when guardrails fail — never a fabricated number.
         implied_annual_return = compute_implied_annual_return(intel_report, all_metrics)
         all_metrics['implied_annual_return'] = implied_annual_return
+        all_metrics['return_dividend_yield'] = return_dividend_yield(all_metrics)  # the part of it from dividends
 
         # ===== IS THE BUSINESS WEAKER THAN ITS OWN PAST? =====
         # A warning for the stock page. The rating is already final here, so this cannot change it.
@@ -1215,16 +1228,6 @@ def run_single_analysis(
         except Exception as e:  # a warning must not cost the stock its rating
             print(f"    Weaker-than-its-past check failed for {ticker}: {e}")
             all_metrics['deterioration'] = None
-
-        # ===== WHAT DOES THE DIVIDEND PAY, AND CAN IT LAST? =====
-        # For the stock page and the report. The rating is already final here too.
-        try:
-            all_metrics['dividends'] = check_dividends(
-                stock_data.attrs.get('dividends'), stock_data['Close'], all_metrics, stock_cap,
-                datetime.strptime(end_date, '%Y-%m-%d').date())
-        except Exception as e:
-            print(f"    Dividend check failed for {ticker}: {e}")
-            all_metrics['dividends'] = None
 
         # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
         # Computed AFTER the intelligence report, deliberately: the verdict, the

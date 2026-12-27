@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
+from MOSEE.mosee_intelligence import return_dividend_yield
 from MOSEE.scoring.dividends import check_cover, check_dividends
 
 TODAY = date(2026, 12, 27)
@@ -142,6 +143,54 @@ def test_a_one_off_early_in_a_company_year_that_ends_in_march():
     assert r['status'] == 'pays' and r['a_year'] == 4
 
 
+def test_two_specials_on_usual_days_do_not_hide_each_other():
+    r = check({**quarterly(), date(2026, 3, 10): 6., date(2026, 12, 10): 5.})
+    assert r['a_year'] == 4 and [o['value'] for o in r['one_offs']] == [5., 4.]
+
+
+def test_a_special_days_before_the_usual_payment():
+    paid = quarterly()
+    del paid[date(2026, 12, 10)]
+    r = check({**paid, date(2026, 12, 4): 6., date(2026, 12, 17): 1.})
+    assert r['a_year'] == 4 and [o['value'] for o in r['one_offs']] == [6.]
+
+
+def test_a_yearly_payment_that_comes_late_and_higher():
+    paid = {date(y, 6, 10): 4. for y in range(2012, 2026)}
+    r = check({**paid, date(2026, 8, 14): 6.5})
+    assert r['status'] == 'pays' and r['a_year'] == 6.5 and r['one_offs'] == []
+
+
+def test_two_payments_close_together_and_one_of_them_late():
+    paid = {date(y, m, d): v for y in range(2012, 2027) for m, d, v in ((5, 8, 3.), (6, 4, 1.)) if (y, m) != (2025, 6)}
+    r = check({**paid, date(2025, 6, 25): 1.})
+    assert r['last_cut'] is None and r['growth_5'] == 0 and r['a_year'] == 4
+
+
+def test_a_raise_that_has_lasted_two_payments_is_no_special():
+    r = check({**quarterly(), date(2026, 9, 10): 4., date(2026, 12, 10): 4.})
+    assert r['one_offs'] == [] and r['a_year'] == 10
+
+
+def test_the_usual_yield_does_not_reach_past_a_suspension():
+    r = check(quarterly(lambda y: 2., [*range(2012, 2021), 2025, 2026]), accounts(paid=(None, None, 8.)))
+    assert r['status'] == 'pays' and 'usual_yield' not in r
+
+
+def test_payments_the_accounts_cannot_back_up_are_marked():
+    assert check(quarterly())['checked'] is True
+    assert check(quarterly(), accounts(paid=()))['checked'] is False
+    assert check(quarterly(), accounts(paid=(0., 0., 0.)))['checked'] is False
+    assert check(quarterly(), cap=float('nan'))['checked'] is False
+
+
+def test_a_big_yearly_payment_beside_small_quarterly_ones_is_ordinary():
+    """Concha y Toro: about 5 pesos a quarter and about 30 every May."""
+    paid = {date(y, m, d): v for y in range(2012, 2027) for m, d, v in ((3, 26, .5), (5, 8, 3.), (9, 25, .5), (12, 23, .5))}
+    r = check(paid)
+    assert r['one_offs'] == [] and r['a_year'] == 4.5
+
+
 def test_a_new_payer_has_not_stopped_before_a_full_year():
     r = check({date(2026, 4, 10): 1., date(2026, 7, 10): 1.}, accounts(paid=()))
     assert r['status'] == 'pays'
@@ -249,3 +298,14 @@ def test_banks_are_judged_on_profit_and_property_on_operating_cash():
     assert check_cover(accounts(profit=(3.,) * 3, industry='Banks - Regional'))['status'] == 'not covered'
     reit = check_cover(accounts(profit=(1.,) * 3, cash=(-9.,) * 3, operating=(8.,) * 3, industry='REIT - Retail'))
     assert reit['status'] == 'covered' and [p['name'] for p in reit['parts']] == ['operating cash']
+
+
+@pytest.mark.parametrize('block,counted', [
+    (dict(status='pays', checked=True, yield_now=.045), .045), (dict(status='pays', checked=True, yield_now=.25), .10),
+    (dict(status='pays', checked=False, yield_now=.045), 0),
+    (dict(status='stopped'), 0), (dict(status='disagree'), 0), (dict(status='never'), 0), (None, 0),
+    (dict(status='pays', checked=True, yield_now=float('nan')), 0),
+])
+def test_the_expected_return_counts_what_was_paid_and_never_the_old_average(block, counted):
+    assert return_dividend_yield({'dividends': block, 'dividend_yield': .08}) == counted
+    assert return_dividend_yield({'dividend_yield': .08}) == 0

@@ -262,3 +262,12 @@ test('a report is made for every kind of stock', () => {
     assert.ok(pages >= 1 && pages <= 8, `${name}: ${pages} pages`)
   }
 })
+
+test('the dividend part of the return is the one the engine counted, and only old ratings use the average', () => {
+  const value = stock.implied_annual_return
+  assert.equal(expectedReturn(stock).fromDividend, 0.02)
+  const now = expectedReturn(changed({}, { return_dividend_yield: 0.035 }))
+  assert.equal(now.fromDividend, 0.035)
+  assert.equal(now.fromPrice, value - 0.035)
+  assert.equal(expectedReturn(changed({}, { return_dividend_yield: 0 })).fromDividend, 0)
+})

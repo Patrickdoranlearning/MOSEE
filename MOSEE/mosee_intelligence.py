@@ -1301,6 +1301,20 @@ def _finite_positive(value) -> bool:
     return value > 0
 
 
+def return_dividend_yield(metrics: Dict[str, Any]) -> float:
+    """
+    The dividend yield counted in the expected return: what was paid over the last 12 months
+    (MOSEE/scoring/dividends.py), between 0 and 10%.
+
+    Zero, not the average of past years, where there is no yield to trust: the company has
+    stopped paying, or the accounts do not back up the payments. The return is then the
+    price part alone, which can only be too low.
+    """
+    dividends = (metrics or {}).get('dividends') or {}
+    paid = dividends.get('yield_now') if dividends.get('checked') else None
+    return min(float(paid), _DIVIDEND_YIELD_CAP) if _finite_positive(paid) else 0.0
+
+
 def compute_implied_annual_return(
     report: "MOSEEIntelligenceReport",
     metrics: Dict[str, Any],
@@ -1310,7 +1324,7 @@ def compute_implied_annual_return(
     the composite BASE fair value over a 5-year horizon, plus a clamped dividend yield.
 
         implied_annual_return = (composite_base / current_price) ** (1/5) - 1
-                                + dividend_yield_clamped
+                                + return_dividend_yield(metrics)
 
     composite_base already embeds growth internally (it is built from the growth-
     aware lenses), so dividends are the only legitimate additive term, and the
@@ -1371,21 +1385,10 @@ def compute_implied_annual_return(
     if metrics.get('earnings_classification') == 'Distressed':
         return None
 
-    # Dividend yield: clamp to [0, 10%]; NaN/None -> 0.
-    dividend_yield = metrics.get('dividend_yield')
-    if dividend_yield is None:
-        dividend_yield_clamped = 0.0
-    else:
-        try:
-            if math.isnan(dividend_yield) or not math.isfinite(dividend_yield):
-                dividend_yield_clamped = 0.0
-            else:
-                dividend_yield_clamped = max(0.0, min(float(dividend_yield), _DIVIDEND_YIELD_CAP))
-        except (TypeError, ValueError):
-            dividend_yield_clamped = 0.0
+    dividend = return_dividend_yield(metrics)
 
     price_convergence = (composite_base / current_price) ** (1 / _IMPLIED_RETURN_HORIZON_YEARS) - 1
-    implied_annual_return = price_convergence + dividend_yield_clamped
+    implied_annual_return = price_convergence + dividend
 
     # Data-artifact ceiling: anything above 40%/yr is almost certainly bad data.
     if implied_annual_return > _IMPLIED_RETURN_CEILING:

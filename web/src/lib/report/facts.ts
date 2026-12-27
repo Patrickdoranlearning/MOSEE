@@ -186,6 +186,10 @@ export interface ExpectedReturn {
 
 export const DIVIDEND_CAP = 0.1 // _DIVIDEND_YIELD_CAP in MOSEE/mosee_intelligence.py
 
+/** The dividend part of the saved return. Older ratings counted an average of past years. */
+const countedDividend = (metrics: Record<string, unknown>): number =>
+  num(metrics.return_dividend_yield) ?? Math.max(0, Math.min(num(metrics.dividend_yield) ?? 0, DIVIDEND_CAP))
+
 export function expectedReturn(stock: StockAnalysis): ExpectedReturn {
   const metrics = record(stock.all_metrics)
   const value = stock.verdict === OLD_RULES || insurerCaveat(metrics) ? null : num(stock.implied_annual_return)
@@ -198,7 +202,7 @@ export function expectedReturn(stock: StockAnalysis): ExpectedReturn {
     }
   }
   const doubts = returnDoubts({ ...stock, return_screen: (metrics.return_screen ?? null) as never })
-  const fromDividend = Math.max(0, Math.min(num(metrics.dividend_yield) ?? 0, DIVIDEND_CAP))
+  const fromDividend = countedDividend(metrics)
   const becomes = hundredBecomes(value)
   const minimum = `${MINIMUM_RETURN * 100}% minimum`
   return {

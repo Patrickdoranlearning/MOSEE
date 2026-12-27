@@ -351,6 +351,8 @@ export interface Dividends {
     parts: { name: 'profit' | 'free cash' | 'operating cash'; earned: number | null; share: number | null }[]
   }
   ignored?: { date: string; value: number }[]
+  /** False if the accounts show no dividends to hold the payments against. */
+  checked?: boolean
   by_year?: { year: number; ordinary: number; one_off: number }[]
   one_offs?: { date: string; value: number }[]
   last_payment?: { date: string; value: number }

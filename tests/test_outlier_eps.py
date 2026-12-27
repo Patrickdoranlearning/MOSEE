@@ -138,5 +138,8 @@ def test_tax_credit_cannot_lift_the_ceiling_and_guarded_earnings_give_no_return(
     metrics = dict(survival_checks=checks, earnings_equity=.2, eps=amount / 10, free_cash_flow=10, shares_outstanding=1,
                    owner_earnings_per_share=10, observed_income_years=6)
     report = generate_mosee_intelligence('X', 40, metrics)
-    assert compute_implied_annual_return(report, metrics) is not None
+    alone = compute_implied_annual_return(report, metrics)
+    assert alone is not None
+    paid = dict(metrics, dividend_yield=.09, dividends=dict(status='pays', checked=True, yield_now=.03))
+    assert compute_implied_annual_return(report, paid) == pytest.approx(alone + .03)
     assert compute_implied_annual_return(report, dict(metrics, earnings_audit=audit)) is None

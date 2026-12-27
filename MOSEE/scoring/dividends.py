@@ -3,7 +3,7 @@ What does the dividend pay, can the company afford it, and is it growing?
 
 Two sources. The payments per share come with the daily prices (attrs['dividends'], see
 MOSEE/splits.py) in the currency of the share price. The yearly totals come from the
-accounts, in USD. Nothing here is a rating, and nothing here can change one.
+accounts, in USD. Nothing here can change a rating. The yield is counted in the expected return.
 
 A one-off payment is shown, but it is left out of the yield and the growth. Where the two
 sources do not agree, no yield is given.
@@ -63,20 +63,33 @@ def _split_payments(payments: Dict[date, float], price_before):
         after = [d for d, _ in rest if 0 < (d - day).days <= NEAR_DAYS]
         if not before or (day - earlier[0]).days < 330:
             continue  # less than a year of payments does not show what is usual
+        gaps = _gaps(earlier[-6:])
         due = [d + timedelta(days=365) for d in before if abs((day - d).days - YEAR) <= 45]
-        if after:  # without this payment, would the company have missed a payment day?
+        beside = min(abs((o - day).days) for o, _ in rest if o != day)
+        if beside < 0.6 * min(gaps, default=YEAR):
+            in_place = False  # squeezed in next to another payment
+        elif after:  # without this payment, would the company have missed a payment day?
             in_place = ((after[0] - before[-1]).days > MISSED * max(_gaps(before), default=YEAR)
                         or any(abs((day - d).days) == min(abs((o - d).days) for o, _ in rest) <= 20 for d in due))
-        else:  # the newest: it paid at this time last year too, and not just before this
-            in_place = bool(due) and (day - before[-1]).days >= 0.6 * min(_gaps(earlier[-6:]), default=YEAR)
-        # An extra payment is set against the middle one, or two extras would hide each other.
-        measure, times = (max, IN_PLACE) if in_place else (median, EXTRA)
-        # Later payments have shown whether a raise stayed, so there the smaller step is enough.
-        if paid > times * measure([payments[d] for d in before]) and paid > EXTRA * measure([payments[d] for d in after] or [0]):
-            # The usual for this time of year: a final payment is often bigger than an interim one.
-            usual = payments[min(due, key=lambda d: abs((day - d).days)) - timedelta(days=365)] if due else payments[before[-1]]
-            one_offs[day] = paid - usual if in_place else paid
-            ordinary[day] = paid - one_offs[day]
+        else:  # the newest: it paid at this time last year too, or the usual payment came late
+            in_place = bool(due) or (day - before[-1]).days > 1.1 * max(gaps, default=YEAR)
+        if in_place:
+            # Set against the same time last year: a final payment is often bigger than an interim one.
+            # Its ordinary part, or a special last year would hide the one this year.
+            usual = (ordinary[min(due, key=lambda d: abs((day - d).days)) - timedelta(days=365)] if due
+                     else ordinary[before[-1]])
+            next_year = [d for d in after if abs((d - day).days - YEAR) <= 45]
+            stayed = payments[next_year[0]] if next_year else median([payments[d] for d in after] or [0])
+            special = paid > IN_PLACE * usual and paid > EXTRA * max(stayed, payments[before[-1]])
+        else:
+            # An extra payment is set against the middle one, or two extras would hide each other.
+            # One that comes back at the same time of year is a yearly payment, not an extra.
+            usual = 0
+            yearly = any(abs(abs((day - d).days) - YEAR) <= 45 and payments[d] * EXTRA >= paid for d in before + after)
+            special = (not yearly and paid > EXTRA * median([payments[d] for d in before])
+                       and paid > EXTRA * median([payments[d] for d in after] or [0]))
+        if special:
+            one_offs[day], ordinary[day] = paid - usual, usual
     return {d: p for d, p in ordinary.items() if p > 0}, one_offs, unbelievable
 
 
@@ -89,6 +102,11 @@ def _yearly(ordinary: Dict[date, float], first_day: date) -> List[Tuple[int, flo
     """
     days = sorted(ordinary)
     gaps = _gaps(days[-6:])
+    # The years are cut halfway to the next payment day, as last year's gap at this time shows it,
+    # so that a payment some weeks early or late stays in its own year.
+    last_year = min(days[:-1], key=lambda d: abs((days[-1] - d).days - YEAR), default=None)
+    if last_year and abs((days[-1] - last_year).days - YEAR) <= 45:
+        gaps = [(days[days.index(last_year) + 1] - last_year).days]
     margin = min(120, min(gaps) // 2) if gaps else 45
     end, totals = days[-1] + timedelta(days=margin), []
     while True:
@@ -210,7 +228,7 @@ def check_dividends(payments: Optional[Dict[date, float]], closes, metrics: Dict
     # Do the payments add up to roughly what the accounts say was paid?
     real = {d: ordinary.get(d, 0) + one_offs.get(d, 0) for d in {**ordinary, **one_offs}}
     years = [y for y in sorted(accounts)[-COVER_YEARS:] if y > first_day.year]
-    in_accounts = sum(accounts[y] for y in years) / stock_cap * price if stock_cap > 0 else 0
+    in_accounts = sum(accounts[y] for y in years) / stock_cap * price if stock_cap > 0 else 0  # NaN is not above 0
     # Company years rarely end in December, so a one-off can fall on either side: any of these will do.
     sums = [sum(p for d, p in group.items() if d.year + shift in years) for group in (real, ordinary) for shift in (0, 1)]
     if in_accounts > 0 and max(sums) > 0 and not any(1 / AGREE <= s / in_accounts <= AGREE for s in sums):
@@ -222,6 +240,8 @@ def check_dividends(payments: Optional[Dict[date, float]], closes, metrics: Dict
             by_year[day.year][kind] += paid
     order = sorted(ordinary)
     latest = order[-1]
+    # False if the accounts show no dividends to hold the payments against. Shown, but not counted in the return.
+    result["checked"] = in_accounts > 0
     result.update(
         by_year=list(by_year.values()),
         one_offs=[{"date": d.isoformat(), "value": p} for d, p in sorted(one_offs.items())],
@@ -255,8 +275,8 @@ def check_dividends(payments: Optional[Dict[date, float]], closes, metrics: Dict
         if day - timedelta(days=365) < max(first_day, today - timedelta(days=round(YEAR * (USUAL_YEARS + 1)))):
             continue
         paid = sum(p for d, p in ordinary.items() if day - timedelta(days=365) < d <= day)
-        if paid > 0:
-            yields.append(paid / float(close))
+        # Only the years without a break: what it paid before a suspension is not its usual.
+        yields = yields + [paid / float(close)] if paid > 0 else []
     if len(yields) >= MIN_USUAL_MONTHS:
         result.update(usual_yield=median(yields), usual_years=len(yields) // 12)
 
