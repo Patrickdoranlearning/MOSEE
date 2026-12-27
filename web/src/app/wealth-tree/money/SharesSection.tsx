@@ -9,9 +9,10 @@ import { useMarketSearch } from '@/lib/use-market-search'
 import { useStockList } from '@/lib/use-stock-list'
 import { readAmount } from '@/lib/read-amount'
 import { formatMoney, formatPercent, oldPriceNote, type MyMoney, type MyShares } from '@/types/wealth-tree'
+import { ImportShares } from './ImportShares'
 import { addButton, AmountInput, Field, inputStyle, Problem, Row, Section, useSending, type Send } from './parts'
 
-interface Choice {
+export interface Choice {
   ticker: string
   name: string
 }
@@ -25,6 +26,7 @@ export function SharesSection({ data, send }: { data: MyMoney; send: Send }) {
         </ul>
       )}
       <AddShares send={send} />
+      <ImportShares data={data} send={send} />
     </Section>
   )
 }
@@ -113,7 +115,7 @@ function AddShares({ send }: { send: Send }) {
   )
 }
 
-function StockSearch({ onChoose }: { onChoose: (choice: Choice) => void }) {
+export function StockSearch({ onChoose, label = 'Add a stock or fund' }: { onChoose: (choice: Choice) => void; label?: string }) {
   const [query, setQuery] = useState('')
   const [used, setUsed] = useState(false)
   const { list } = useStockList(used)
@@ -128,7 +130,7 @@ function StockSearch({ onChoose }: { onChoose: (choice: Choice) => void }) {
   ]
   return (
     <div>
-      <Field label="Add a stock or fund">
+      <Field label={label}>
         <input type="search" value={query} placeholder="Company name or ticker" autoComplete="off" autoCapitalize="off" autoCorrect="off"
           onFocus={() => setUsed(true)} onChange={event => setQuery(event.target.value)} className={inputStyle} />
       </Field>

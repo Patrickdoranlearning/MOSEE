@@ -468,6 +468,52 @@ export async function updateShares(
   return (rowCount ?? 0) > 0
 }
 
+export interface ImportedShares {
+  ticker: string
+  name: string
+  quantity: number
+  paid: number | null
+  currency: string
+  /** What the page showed before. Null for a stock that was not there. */
+  had: { quantity: number; paid: number | null; currency: string } | null
+}
+
+/** Saves all of them or none. Gives the ticker that is no longer as the page showed it, if any. */
+export async function importShares(userId: string, shares: ImportedShares[]): Promise<string | null> {
+  class Changed extends Error {}
+  const home = await getCurrency(userId)
+  try {
+    await inTransaction(async client => {
+      // One import at a time: the same file sent twice must not add everything twice.
+      await client.query('SELECT 1 FROM mosee_users WHERE id = $1 FOR NO KEY UPDATE', [userId])
+      const { rows } = await client.query(`
+        SELECT id, ticker, quantity, purchase_price, currency FROM wt_investments WHERE user_id = $1 AND ticker = ANY($2) FOR UPDATE
+      `, [userId, shares.map(stock => stock.ticker)])
+      for (const { ticker, name, quantity, paid, currency, had } of shares) {
+        const saved = rows.filter(row => row.ticker === ticker)
+        const same = had === null ? saved.length === 0 : saved.length === 1
+          && toNum(saved[0].quantity) === had.quantity && toNum(saved[0].purchase_price) === had.paid
+          && (saved[0].currency ?? home) === had.currency
+        if (!same) throw new Changed(ticker)
+        if (had === null) {
+          await client.query(`
+            INSERT INTO wt_investments (user_id, asset_type, name, ticker, purchase_price, quantity, currency)
+            VALUES ($1, 'stock', $2, $3, $4, $5, $6)
+          `, [userId, name, ticker, paid, quantity, currency])
+        } else {
+          await client.query(`
+            UPDATE wt_investments SET quantity = $2, purchase_price = $3, currency = $4, updated_at = now() WHERE id = $1
+          `, [saved[0].id, quantity, paid, currency])
+        }
+      }
+    })
+    return null
+  } catch (error) {
+    if (error instanceof Changed) return error.message
+    throw error
+  }
+}
+
 export async function deleteInvestment(userId: string, id: string): Promise<boolean> {
   const { rowCount } = await sql`
     DELETE FROM wt_investments WHERE id = ${id} AND user_id = ${userId}

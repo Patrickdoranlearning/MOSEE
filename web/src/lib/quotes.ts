@@ -42,7 +42,8 @@ async function fromYahoo(symbol: string): Promise<Quote | null> {
   }
 }
 
-async function askEach<Answer>(items: string[], ask: (item: string) => Promise<Answer>): Promise<Answer[]> {
+/** A few at a time, so Yahoo does not refuse. */
+export async function askEach<Item, Answer>(items: Item[], ask: (item: Item) => Promise<Answer>): Promise<Answer[]> {
   const answers: Answer[] = []
   for (let i = 0; i < items.length; i += AT_ONCE) {
     answers.push(...(await Promise.all(items.slice(i, i + AT_ONCE).map(ask))))

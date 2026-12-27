@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { convert, toMajorUnits, valueHolding } from '../src/lib/holdings.ts'
+import { brokerPrice, mergePosition, paidLooksWrong, convert, toMajorUnits, valueHolding } from '../src/lib/holdings.ts'
 import { datesDue, laterThisMonth, perMonth } from '../src/lib/recurring.ts'
 import { formatMoney, formatWealthCurrency } from '../src/types/wealth-tree.ts'
 import { readAmount } from '../src/lib/read-amount.ts'
@@ -79,4 +79,23 @@ test('typed amounts: thousands and signs are read, anything doubtful is refused'
   assert.equal(readAmount(' €2500 '), 2500)
   assert.equal(readAmount('1,234,567'), 1234567)
   for (const doubtful of ['', '12,50', '1.234,50', '-5', '1e5', 'abc', '1,23,456']) assert.equal(readAmount(doubtful), null, doubtful)
+})
+
+test('a broker file: pence become pounds, and what is there is replaced or added to', () => {
+  assert.deepEqual(brokerPrice(72.5, 'GBX'), { price: 0.725, currency: 'GBP' })
+  assert.deepEqual(brokerPrice(72.5, 'EUR'), { price: 72.5, currency: 'EUR' })
+  const file = { quantity: 30, paid: 20, currency: 'EUR' }
+  const there = { quantity: 10, paid: 40, currency: 'EUR' }
+  assert.deepEqual(mergePosition(file, null, 'replace'), file)
+  assert.deepEqual(mergePosition(file, there, 'replace'), file)
+  assert.deepEqual(mergePosition({ ...file, paid: null }, there, 'replace'), { quantity: 30, paid: 40, currency: 'EUR' })
+  assert.deepEqual(mergePosition(file, there, 'add'), { quantity: 40, paid: 25, currency: 'EUR' })
+  assert.equal(mergePosition({ ...file, currency: 'USD' }, there, 'add').paid, null)
+})
+
+test('a price paid in the wrong unit is noticed', () => {
+  const quote = { price: 0.8, currency: 'GBP', day: '2026-12-24' }
+  assert.equal(paidLooksWrong({ quantity: 1, paid: 72.5, currency: 'GBP' }, quote), true)
+  assert.equal(paidLooksWrong({ quantity: 1, paid: 0.7, currency: 'GBP' }, quote), false)
+  assert.equal(paidLooksWrong({ quantity: 1, paid: 72.5, currency: 'EUR' }, quote), false)
 })

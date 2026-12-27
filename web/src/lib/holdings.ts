@@ -81,3 +81,40 @@ export function valueHolding(
     gain: typed !== null && paid && quantity ? typed / (paid * quantity) - 1 : null,
   }
 }
+
+/** Brokers write London pence as GBX, GBp or GBPp. */
+const PENCE = new Set(['GBX', 'GBp', 'GBPp'])
+
+/** The major currency of what a broker's file calls it: 'GBX' is GBP. */
+export const brokerCurrency = (written: string) => toMajorUnits(1, PENCE.has(written) ? 'GBp' : written).currency
+
+export function brokerPrice(price: number, written: string): { price: number; currency: string } {
+  return toMajorUnits(price, PENCE.has(written) ? 'GBp' : written)
+}
+
+export interface Position {
+  quantity: number
+  paid: number | null
+  /** Of `paid`, in major units. */
+  currency: string
+}
+
+/** What is saved for a stock from a file, given what was there already. */
+export function mergePosition(fromFile: Position, there: Position | null, how: 'replace' | 'add'): Position {
+  if (!there) return fromFile
+  // A list of holdings may not say what was paid. What the person typed then stays.
+  if (how === 'replace') return fromFile.paid === null ? { ...there, quantity: fromFile.quantity } : fromFile
+  const quantity = Number((there.quantity + fromFile.quantity).toFixed(8))
+  const known = there.paid !== null && fromFile.paid !== null && there.currency === fromFile.currency
+  return {
+    quantity,
+    paid: known ? Number(((there.paid! * there.quantity + fromFile.paid! * fromFile.quantity) / quantity).toFixed(8)) : null,
+    currency: there.currency,
+  }
+}
+
+/** Pence read as pounds, or the other way round, is a hundred times off. */
+export function paidLooksWrong({ paid, currency }: Position, quote: Quote | null): boolean {
+  if (paid === null || !quote || quote.currency !== currency) return false
+  return paid / quote.price > 50 || quote.price / paid > 50
+}
