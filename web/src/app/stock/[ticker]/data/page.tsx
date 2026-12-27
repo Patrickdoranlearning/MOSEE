@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getStockRawData, getFinancialHistory } from '@/lib/db'
-import { formatCurrency, formatValuation, formatPercent, type RawFinancialStatement } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatPercent, insurerCaveat, type RawFinancialStatement } from '@/types/mosee'
 
 export const revalidate = 3600
 
@@ -511,6 +511,9 @@ export default async function DataPage({ params }: PageProps) {
           Valuation Summary
           <span className="text-sm font-normal text-gray-500 ml-2">(per method)</span>
         </h2>
+        {insurerCaveat(stock.all_metrics) && (
+          <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-4">{insurerCaveat(stock.all_metrics)}</p>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -526,7 +529,9 @@ export default async function DataPage({ params }: PageProps) {
             </thead>
             <tbody>
               <tr className="border-b border-gray-50">
-                <td className="py-2 pr-4 font-medium text-gray-800">PAD</td>
+                <td className="py-2 pr-4 font-medium text-gray-800">
+                  {insurerCaveat(stock.all_metrics) ? 'Book value and return on equity' : 'PAD'}
+                </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {formatValuation(stock.valuation_conservative)}
                 </td>

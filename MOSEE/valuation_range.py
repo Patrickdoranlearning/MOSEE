@@ -134,8 +134,24 @@ class CompositeValuationRange:
     book_excluded: bool = False
     book_retention_reason: Optional[str] = None
     survival_passed: bool = False
+    directional: bool = True    # False: a value to read, never a recommendation
     ignored_methods: List[str] = field(default_factory=list, init=False)
     earnings_reference: Optional[float] = field(default=None, init=False, repr=False)
+
+    @classmethod
+    def from_single_method(cls, ticker: str, valuation: ValuationRange, quality_score: float):
+        """
+        A composite that is exactly its one method, at LOW confidence. The normal path would
+        call one method SPECULATIVE and clip the top of the range by the industrial quality
+        score. Only for callers that never give a directional verdict on it (insurers).
+        """
+        composite = cls(ticker=ticker, individual_ranges=[], quality_score=quality_score, directional=False)
+        composite.individual_ranges = [valuation]
+        composite.composite_conservative = valuation.conservative
+        composite.composite_base = valuation.base
+        composite.composite_optimistic = valuation.optimistic
+        composite.composite_confidence = ValueConfidence.LOW
+        return composite
 
     @property
     def method_count(self):
@@ -281,12 +297,13 @@ class CompositeValuationRange:
         
         Returns actionable insight acknowledging the range nature of value.
         """
-        mos = self.margin_of_safety(current_price)
+        mos = self.margin_of_safety(current_price) if self.directional else None
         if mos is None:
             return dict(ticker=self.ticker, current_price=current_price, recommendation="Research only",
                         position="Not valued", margin_of_safety=None, has_margin_of_safety=False,
                         buy_below_price=None, valuation_range=self.to_dict()["composite_range"],
-                        confidence=self.composite_confidence.value, range_width_pct=None, insight="burns cash")
+                        confidence=self.composite_confidence.value, range_width_pct=None,
+                        insight="burns cash" if self.directional else "value only, no recommendation")
         buy_below = self.composite_conservative * required_mos
         
         # Determine position relative to range

@@ -21,12 +21,14 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 from enum import Enum
 
+from .insurers import value_insurer
 from .sectors import outside_model
 from .scoring.quality_capitulation import survival_checks
 from .fundamental_analysis.normalized_earnings import MIN_YEARS_FOR_NORMALISATION
 from .valuation_range import (
     available_methods,
     CompositeValuationRange,
+    ValuationRange,
     build_composite_valuation,
     ValueConfidence,
     MIN_VALUATION_METHODS
@@ -176,7 +178,7 @@ class MOSEEIntelligenceReport:
             f"",
             f"MARGIN OF SAFETY: {self.margin_of_safety:.1%} of conservative value",
             f"  {'✓ Has adequate margin of safety' if self.has_margin_of_safety else '✗ NO margin of safety'}",
-            f"  Buy below: ${self.buy_below_price:.2f}",
+            f"  Buy below: {'—' if self.buy_below_price is None else f'${self.buy_below_price:.2f}'}",
             f"",
             f"VERDICT: {self.verdict.value}",
             f"",
@@ -524,6 +526,7 @@ def _determine_verdict(
     averaged_fcf: bool = False,
     research_reason: Optional[str] = None,
     survival: Optional[dict] = None,
+    insurer: Optional[dict] = None,
 ) -> tuple:
     """
     Determine final investment verdict with rationale.
@@ -681,8 +684,21 @@ def _determine_verdict(
                    else f"Confidence: {confidence} (not SPECULATIVE)")
     })
 
+    if is_unmodeled_financial and insurer and insurer['status'] == 'valued':
+        # Never a direction, in either sense: what we cannot see is what sinks insurers.
+        gates.append({"gate": "Insurer value", "passed": True,
+                      "detail": f"Price is {mos_ratio:.0%} of the cautious value, from book value and "
+                                f"return on equity over {insurer['years'][0]}-{insurer['years'][1]}. "
+                                f"Profit-to-book check: {insurer['profit_check']}"})
+        gates.append({"gate": "Reserves and solvency", "passed": False, "detail": insurer['caveat']})
+        return InvestmentVerdict.WATCHLIST, {
+            "gates": gates, "thresholds": thresholds,
+            "summary": f"WATCHLIST: valued on book value and return on equity. {insurer['caveat']}"
+        }
+
     if is_unmodeled_financial:
-        detail = f"Sector not modelled — {industry or 'unsupported industry'}"
+        detail = (f"Insurer not valued: {insurer['reason']}" if insurer
+                  else f"Sector not modelled — {industry or 'unsupported industry'}")
         gates.append({"gate": "Sector Model Fit", "passed": False, "detail": detail})
         return InvestmentVerdict.WATCHLIST, {
             "gates": gates, "thresholds": thresholds, "summary": f"WATCHLIST: {detail}"
@@ -967,20 +983,31 @@ def generate_mosee_intelligence(
     }
 
     if outside_model(metrics):
-        # Preserve the data gate without pricing an unsupported business.
+        # Preserve the data gate without pricing an unsupported business. Insurers with a
+        # long, clean record get a value (MOSEE/insurers.py) but never a direction.
         count = len(available_methods(valuation_metrics))
+        insurer = value_insurer({**metrics, 'ticker': ticker, 'current_price': current_price})
+        valuation = mos_ratio = None
+        if insurer and insurer['status'] == 'valued' and count >= MIN_VALUATION_METHODS:
+            valuation = CompositeValuationRange.from_single_method(ticker, ValuationRange(
+                conservative=insurer['conservative'], base=insurer['base'], optimistic=insurer['optimistic'],
+                method="Insurer Book Value", confidence=ValueConfidence.LOW, assumptions=insurer), quality_score)
+            mos_ratio = valuation.margin_of_safety(current_price)
         verdict, rationale = _determine_verdict(
-            False, quality_score, None,
+            False, quality_score, mos_ratio,
             "SPECULATIVE" if count < MIN_VALUATION_METHODS else None,
             required_mos=required_mos, is_unmodeled_financial=True, survival=survival,
             industry=metrics.get('industry'), num_valuation_methods=count,
-            dropped_methods=metrics.get('dropped_methods'))
+            dropped_methods=metrics.get('dropped_methods'), insurer=insurer)
+        concern = ("Sector not modelled" if insurer is None else insurer['caveat'] if valuation
+                   else f"Insurer not valued: {insurer.get('reason', 'too little data')}")
         return MOSEEIntelligenceReport(
-            ticker=ticker, current_price=current_price, valuation=None,
+            ticker=ticker, current_price=current_price, valuation=valuation,
             quality_score=quality_score, quality_grade=quality_grade,
-            margin_of_safety=None, has_margin_of_safety=False, buy_below_price=None,
+            margin_of_safety=mos_ratio, has_margin_of_safety=False, buy_below_price=None,
             lenses=[], verdict=verdict, recommendation=rationale["summary"],
-            confidence=None, strengths=[], concerns=["Sector not modelled"], action_items=[],
+            confidence=valuation.composite_confidence.value if valuation else None,
+            strengths=[], concerns=[concern], action_items=[],
             verdict_rationale=rationale, quality_breakdown=composite.to_dict(),
             composite_score=composite_score,
             business_quality_breakdown={**business_quality.to_dict(), "grade": quality_grade})
@@ -1247,6 +1274,9 @@ def compute_implied_annual_return(
       - the computed return exceeds the 40%/yr data-artifact ceiling
     """
     if report is None or report.valuation is None:
+        return None
+    # An insurer's value is for reading, not for screening on.
+    if outside_model(metrics or {}):
         return None
 
     valuation = report.valuation

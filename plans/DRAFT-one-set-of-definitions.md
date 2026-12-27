@@ -28,7 +28,7 @@ Limits marked * are proposals that have not been tested on past results.
 | Good business | Business quality of 65 or more, with no price in the score | Older rows use a different score |
 | Missing figures | Unknown, never zero | Missing liabilities and capital spending become zero |
 | Debt and cash | All borrowings; cash plus short-term investments; leases shown separately | Several versions |
-| Property, banks, insurers | Not valued until there is a proper method | Banks and insurers capped; 438 property companies are not |
+| Property, banks, insurers | Not valued until there is a proper method. Property & casualty, diversified and reinsurance insurers have one since 2026-12-27 (`MOSEE/insurers.py`): a value, never a BUY | Banks and insurers capped; 438 property companies are not |
 | Company size | The six bands in the main engine | Local report uses five with other names |
 | Currency | Value in dollars, show in the listing currency at a dated rate | Everything shown in dollars; one chart puts $ on local prices |
 | Fresh | Price no more than 7 days old * | Up to 28 days old |

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { formatCurrency, formatValuation, formatMoS, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS, insurerCaveat, OLD_RULES, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
@@ -241,6 +241,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
           marginOfSafety: stock.margin_of_safety,
           hasMarginOfSafety: stock.has_margin_of_safety,
           buyBelowPrice: stock.buy_below_price,
+          caveat: insurerCaveat(stock.all_metrics),
           earningsEquity: typeof m.earnings_equity === 'number' ? m.earnings_equity : null,
           ownerEarningsYield: typeof m.owner_earnings_yield === 'number' ? m.owner_earnings_yield : null,
           qualityGrade: stock.quality_grade,
@@ -329,7 +330,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
             <h2 className="text-lg font-bold text-gray-900 mb-4">Margin of Safety</h2>
             <div className={`text-center p-4 rounded-lg ${stock.has_margin_of_safety ? 'bg-green-50' : 'bg-orange-50'}`}>
               <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
-              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS'}</div>
+              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : insurerCaveat(stock.all_metrics) ?? (stock.has_margin_of_safety ? 'Sufficient MoS' : 'Insufficient MoS')}</div>
             </div>
             {stock.buy_below_price && (
               <div className="mt-4 text-center">
@@ -456,6 +457,7 @@ function ValuationRangeCard({ stock }: { stock: NonNullable<Awaited<ReturnType<t
     base: stock.valuation_base ? stock.valuation_base * sharesOutstanding : null,
     optimistic: stock.valuation_optimistic ? stock.valuation_optimistic * sharesOutstanding : null,
   } : null
+  const caveat = insurerCaveat(stock.all_metrics)
   const getUpsidePercent = (impliedMcap: number | null) => {
     if (!impliedMcap || !stock.market_cap) return null
     return ((impliedMcap - stock.market_cap) / stock.market_cap) * 100
@@ -481,6 +483,7 @@ function ValuationRangeCard({ stock }: { stock: NonNullable<Awaited<ReturnType<t
         </div>
       </div>
       {stock.valuation_confidence && <p className="text-sm text-gray-500 mt-2 mb-4">Valuation confidence: {stock.valuation_confidence}</p>}
+      {caveat && <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-4">{caveat}</p>}
       {impliedMarketCaps && (
         <div className="mt-4 pt-4 border-t border-gray-100">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">Implied Market Cap</h3>

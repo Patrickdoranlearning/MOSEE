@@ -7,7 +7,7 @@
 
 import { sql } from '@/lib/pg'
 import { withCompanyDetails } from '@/lib/company-names'
-import { hideOldRating, OLD_RULES } from '@/types/mosee'
+import { hideInsurerValue, hideOldRating, OLD_RULES } from '@/types/mosee'
 import type { StockAnalysis, StockRow, TopPick, NearPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
 
 // True for a rating made under the old rules: its run has no methodology stamp, or a
@@ -96,7 +96,7 @@ const listingOrder = `
       ELSE 9
     END,
     -- A stock we could not value is not a better pick than one we could.
-    (margin_of_safety IS NULL),
+    (margin_of_safety IS NULL OR industry LIKE 'Insurance%'),
     quality_score DESC NULLS LAST
 `
 
@@ -110,7 +110,7 @@ const screenerColumns = [
 export async function getStockList(): Promise<StockRow[]> {
   const { rows } = await queryListings([...cardColumns, 'country', 'cap_size', ...screenerColumns], listingOrder)
   return rows.map(row => {
-    const stock = convertNumericFields(row) as unknown as Record<string, unknown>
+    const stock = convertNumericFields(hideInsurerValue(row)) as unknown as Record<string, unknown>
     for (const field of ['qc_mechanical', 'qc_low', 'qc_total', 'qc_drawdown', 'qc_statement_years']) {
       const value = stock[field] == null ? null : Number(stock[field])
       stock[field] = Number.isNaN(value) ? null : value

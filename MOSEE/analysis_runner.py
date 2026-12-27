@@ -25,6 +25,7 @@ from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
 from MOSEE.scoring.quality_capitulation import survival_checks
+from MOSEE.insurers import INPUT_ROWS, is_covered
 from MOSEE.sectors import _is_unmodeled_financial
 
 
@@ -1061,6 +1062,18 @@ def run_single_analysis(
                 'formula': 'Net Income + Depreciation - Average CapEx',
             },
         }
+
+        # ===== INSURER INPUTS =====
+        # Raw yearly rows, already in USD. A missing row or year stays missing: the
+        # method treats an unknown payout differently from none paid.
+        if is_covered(ticker_info.get('industry')):
+            frames = {'balance_sheet': balance_sheet, 'income_statement': income_statement, 'cash_flow': cash_flow}
+            all_metrics['insurer_inputs'] = {
+                name: series_to_yearly(next(
+                    (frames[sheet].loc[row] for row in names if row in frames[sheet].index), None))
+                for name, (sheet, names) in INPUT_ROWS.items()
+            }
+            all_metrics['insurer_as_of_year'] = int(str(end_date)[:4])
 
         # ===== CURRENCY CONTRACT (QC 1.7) =====
         # The engine holds two currency spaces: statements/market cap are converted

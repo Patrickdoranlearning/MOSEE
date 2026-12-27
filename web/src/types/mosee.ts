@@ -505,6 +505,35 @@ export function hideOldRating(row: Record<string, unknown>): Record<string, unkn
   return hidden
 }
 
+/**
+ * The warning that travels with an insurer's value, or null for every other stock.
+ * Its text is written once, in MOSEE/insurers.py. Show it wherever the range is shown.
+ */
+export function insurerCaveat(allMetrics: unknown): string | null {
+  const details = (allMetrics as { valuation_range_details?: {
+    individual_valuations?: { method?: string; assumptions?: { caveat?: unknown } }[]
+  } } | null | undefined)?.valuation_range_details
+  const method = details?.individual_valuations?.find(m => m.method === 'Insurer Book Value')
+  return typeof method?.assumptions?.caveat === 'string' ? method.assumptions.caveat : null
+}
+
+export function isInsurer(industry: string | null | undefined): boolean {
+  return industry?.startsWith('Insurance') ?? false
+}
+
+/**
+ * For lists, where there is no room for the caveat: an insurer's value and margin are left
+ * out, so no column, sort, filter or colour can present them as a bargain.
+ */
+export function hideInsurerValue<T extends Record<string, unknown>>(row: T): T {
+  if (!isInsurer(row.industry as string | null)) return row
+  const hidden: Record<string, unknown> = { ...row }
+  for (const field of ['margin_of_safety', 'valuation_conservative', 'valuation_base', 'valuation_optimistic']) {
+    if (field in hidden) hidden[field] = null
+  }
+  return hidden as T
+}
+
 // Verdict colors for UI
 export const VERDICT_COLORS: Record<Verdict, string> = {
   'STRONG BUY': '#16a34a',

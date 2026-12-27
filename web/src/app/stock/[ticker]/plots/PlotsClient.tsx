@@ -27,6 +27,7 @@ import {
   type FinancialStatements,
   type YearlyDataPoint,
   type QualityBreakdown,
+  insurerCaveat,
 } from '@/types/mosee'
 
 // ============================================================================
@@ -322,6 +323,9 @@ function ValuationComparisonChart({ stock }: { stock: StockAnalysis }) {
 
   return (
     <div>
+      {insurerCaveat(stock.all_metrics) && (
+        <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-4">{insurerCaveat(stock.all_metrics)}</p>
+      )}
       <ResponsiveContainer width="100%" height={250}>
         <BarChart
           data={data}

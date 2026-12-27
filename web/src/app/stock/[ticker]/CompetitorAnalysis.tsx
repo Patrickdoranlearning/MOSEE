@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import type { StockAnalysis } from '@/types/mosee'
-import { formatCurrency, formatValuation, formatMoS } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS, insurerCaveat, isInsurer } from '@/types/mosee'
 
 interface CompetitorAnalysisProps {
   stock: StockAnalysis
@@ -95,7 +95,9 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
 
   const moseeRanks = rankDesc(moseeScores)
   const qualityRanks = rankDesc(qualityScores)
-  const mosRanks = rankAsc(mosValues) // lower MoS ratio = better (more undervalued)
+  // Lower MoS ratio = more undervalued. Insurers are not ranked on it: see insurerCaveat.
+  const mosRanks = isInsurer(stock.industry) ? mosValues.map(() => null) : rankAsc(mosValues)
+  const caveat = allCompanies.map(s => insurerCaveat(s.all_metrics)).find(Boolean)
   const roeRanks = rankDesc(roeValues)
   const roicRanks = rankDesc(roicValues)
   const peRanks = rankAsc(peValues) // lower PE = cheaper
@@ -276,6 +278,11 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
             </tbody>
           </table>
         </div>
+        {caveat && (
+          <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mt-4">
+            Insurers&apos; fair values do not check claims reserves or solvency, so they are not ranked by price.
+          </p>
+        )}
       </div>
 
       {/* Ranking Summary */}

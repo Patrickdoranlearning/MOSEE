@@ -32,6 +32,7 @@ export interface SnapshotData {
   marginOfSafety: number | null
   hasMarginOfSafety: boolean
   buyBelowPrice: number | null
+  caveat: string | null
   earningsEquity: number | null
   ownerEarningsYield: number | null
   qualityGrade: string | null
@@ -117,6 +118,8 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
           }
         />
       </div>
+
+      {data.caveat && <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-6">{data.caveat}</p>}
 
       {/* Row 2: Charts */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">

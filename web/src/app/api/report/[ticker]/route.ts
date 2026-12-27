@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { getStockAnalysis } from '@/lib/db'
-import { formatCurrency, formatValuation, formatMoS } from '@/types/mosee'
+import { formatCurrency, formatValuation, formatMoS, insurerCaveat } from '@/types/mosee'
 
 interface RouteContext {
   params: Promise<{ ticker: string }>
@@ -631,9 +631,12 @@ export async function GET(
     const mosRatio = stock.margin_of_safety
     const hasMoS = stock.has_margin_of_safety
 
+    const caveat = insurerCaveat(stock.all_metrics)
     let mosText = 'Not valued'
     if (mosRatio != null && isFinite(mosRatio)) {
-      if (hasMoS) {
+      if (caveat) {
+        mosText = `${(mosRatio * 100).toFixed(0)}% - Not checked`
+      } else if (hasMoS) {
         mosText = `${(mosRatio * 100).toFixed(0)}% - Good MoS`
       } else if (mosRatio < 1.0) {
         mosText = `${(mosRatio * 100).toFixed(0)}% - Fair`
@@ -665,7 +668,7 @@ export async function GET(
       },
       columnStyles: {
         1: { textColor: GRADE_COLORS[qualityGrade] || COLORS.dark },
-        2: { textColor: mosRatio == null ? COLORS.muted : hasMoS ? COLORS.success : (mosRatio && mosRatio < 1 ? COLORS.warning : COLORS.danger) }
+        2: { textColor: mosRatio == null ? COLORS.muted : hasMoS ? COLORS.success : (mosRatio && (mosRatio < 1 || caveat) ? COLORS.warning : COLORS.danger) }
       },
       margin: { left: margin, right: margin }
     })
@@ -836,7 +839,7 @@ export async function GET(
 
     const currentPrice = stock.current_price || 0
     const getVsPriceColor = (value: number | null): [number, number, number] => {
-      if (!value || !currentPrice) return COLORS.dark
+      if (!value || !currentPrice || caveat) return COLORS.dark
       const diff = ((currentPrice / value) - 1) * 100
       if (diff < 0) return COLORS.success
       if (diff < 15) return COLORS.warning
@@ -888,6 +891,11 @@ export async function GET(
     pdf.setFontSize(9)
     pdf.setTextColor(...COLORS.muted)
     pdf.text(`Valuation Confidence: ${stock.valuation_confidence || '—'}`, margin, yPos)
+    if (caveat) {
+      const lines: string[] = pdf.splitTextToSize(caveat, pageWidth - 2 * margin)
+      pdf.text(lines, margin, yPos + 5)
+      yPos += 5 * lines.length
+    }
     yPos += 10
 
     // --- CHART: Valuation Comparison ---

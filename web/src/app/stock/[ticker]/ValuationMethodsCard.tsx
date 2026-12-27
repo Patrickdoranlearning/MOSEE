@@ -11,6 +11,7 @@ import {
   OwnerEarningsScenario,
   ValuationBreakdown,
   BookValueBreakdown,
+  insurerCaveat,
 } from '@/types/mosee'
 import {
   InputsTable,
@@ -59,6 +60,8 @@ function formatPct(val: number | null): string {
   return `${val > 0 ? '+' : ''}${val.toFixed(0)}%`
 }
 
+const INSURER_METHOD = 'insurer book value'
+
 function pctColor(val: number | null): string {
   if (val == null) return 'text-gray-400'
   if (val > 0) return 'text-green-600'
@@ -93,6 +96,8 @@ function MethodCard({
 }) {
   const hasRange = method.conservative != null && method.base != null && method.optimistic != null
   const hasValue = method.intrinsicValuePerShare != null && method.intrinsicValuePerShare > 0
+  // An insurer's value carries a caveat, so nothing here is coloured as cheap or dear
+  const isUnchecked = method.key === INSURER_METHOD
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -117,7 +122,7 @@ function MethodCard({
             {method.mos != null && (
               <div className="text-right">
                 <div className="text-xs text-gray-500">MoS</div>
-                <div className={`text-sm font-bold ${mosColor(method.mos)}`}>
+                <div className={`text-sm font-bold ${isUnchecked ? 'text-gray-900' : mosColor(method.mos)}`}>
                   {formatMoS(method.mos)}
                 </div>
               </div>
@@ -148,7 +153,7 @@ function MethodCard({
                   {formatCurrency(method.impliedMarketCap)}
                 </span>
                 {method.upsidePercent != null && (
-                  <span className={`ml-1 text-sm font-semibold ${pctColor(method.upsidePercent)}`}>
+                  <span className={`ml-1 text-sm font-semibold ${isUnchecked ? 'text-gray-600' : pctColor(method.upsidePercent)}`}>
                     ({formatPct(method.upsidePercent)})
                   </span>
                 )}
@@ -174,6 +179,7 @@ function MethodCard({
               perShare={method.conservative!}
               mcap={method.conservativeMcap}
               marketCap={marketCap}
+              unchecked={isUnchecked}
               color="red"
             />
             <ScenarioBox
@@ -181,6 +187,7 @@ function MethodCard({
               perShare={method.base!}
               mcap={method.baseMcap}
               marketCap={marketCap}
+              unchecked={isUnchecked}
               color="yellow"
             />
             <ScenarioBox
@@ -188,6 +195,7 @@ function MethodCard({
               perShare={method.optimistic!}
               mcap={method.optimisticMcap}
               marketCap={marketCap}
+              unchecked={isUnchecked}
               color="green"
             />
           </div>
@@ -219,12 +227,14 @@ function ScenarioBox({
   perShare,
   mcap,
   marketCap,
+  unchecked,
   color,
 }: {
   label: string
   perShare: number
   mcap: number | null
   marketCap: number | null
+  unchecked: boolean
   color: 'red' | 'yellow' | 'green'
 }) {
   const bg = { red: 'bg-red-50', yellow: 'bg-yellow-50', green: 'bg-green-50' }[color]
@@ -240,7 +250,7 @@ function ScenarioBox({
         <div className="text-xs text-gray-600">{formatCurrency(mcap)}</div>
       )}
       {upside != null && (
-        <div className={`text-xs font-semibold ${pctColor(upside)}`}>{formatPct(upside)}</div>
+        <div className={`text-xs font-semibold ${unchecked ? 'text-gray-600' : pctColor(upside)}`}>{formatPct(upside)}</div>
       )}
     </div>
   )
@@ -264,6 +274,14 @@ function DrillDown({ method }: { method: MethodData }) {
   }
   if (method.key === 'book' || method.key === 'quality-adjusted book value') {
     return <BookDrillDown rangeDetail={rangeDetail} bookData={bookData} />
+  }
+  if (method.key === INSURER_METHOD) {
+    const steps = (rangeDetail?.assumptions?.calculation_chain ?? []) as string[]
+    return (
+      <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
+        {steps.map(step => <li key={step}>{step}</li>)}
+      </ol>
+    )
   }
   if (method.key === 'owner earnings (buffett)') {
     return <OwnerEarningsDrillDown rangeDetail={rangeDetail} />
@@ -647,6 +665,26 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
         : null,
   }))
 
+  // Insurers have this one method and none of the others
+  const insurerRange = rangeLookup[INSURER_METHOD] || null
+  if (insurerRange) {
+    methods.push(buildMethod({
+      key: INSURER_METHOD,
+      displayName: 'Book Value and Return on Equity',
+      totalValue: null,
+      perShareValue: insurerRange.base,
+      mcap: sharesOutstanding ? insurerRange.base * sharesOutstanding : null,
+      marketCap: stock.market_cap,
+      sharesOutstanding,
+      mos: stock.margin_of_safety,
+      mosee: null,
+      rangeDetail: insurerRange,
+      basisData: null,
+      bookData: null,
+      keyInputsSummary: null,
+    }))
+  }
+
   // 4. Owner Earnings (only from range details)
   const oeRange = rangeLookup['owner earnings (buffett)'] || null
   if (oeRange) {
@@ -686,8 +724,12 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
       <h2 className="text-xl font-bold text-gray-900 mb-1">Valuation Methods Comparison</h2>
       <p className="text-sm text-gray-500 mb-2">
-        How we valued this company using {visibleMethods.length} methods. Click any method to see the full calculation.
+        How we valued this company using {visibleMethods.length} {visibleMethods.length === 1 ? 'method' : 'methods'}. Click any method to see the full calculation.
       </p>
+
+      {insurerCaveat(allMetrics) && (
+        <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-4">{insurerCaveat(allMetrics)}</p>
+      )}
 
       {/* Current reference bar */}
       {stock.market_cap && stock.current_price && (
