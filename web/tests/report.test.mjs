@@ -102,6 +102,7 @@ test("the engine's notes keep their figures in plain words", () => {
   assert.equal(plain('MoS ratio 0.70 > 0.70 threshold — trading above conservative intrinsic value'),
     'Price is 70% of the cautious value, above the 70% limit to buy')
   assert.equal(plain('Years to payback 50 > 50 year threshold'), 'takes 50 years to earn back its price, over the limit of 50')
+  assert.equal(plain('Years to payback 50.1 > 50 year threshold'), 'takes 50.1 years to earn back its price, over the limit of 50')
   assert.equal(plain('Confidence: LOW (not SPECULATIVE)'), 'Low confidence in the value')
   assert.equal(plain('Quality score 60/100 < 65 threshold'), 'Score 60/100, below the 65 needed')
   assert.equal(plain('Quality score 77/100 ≥ 65 threshold'), 'Score 77/100, meets the 65 needed')

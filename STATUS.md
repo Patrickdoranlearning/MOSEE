@@ -21,6 +21,10 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — REDUCE and SELL need a reason to leave (branch `job/sell-rules`)
+- **From**: Patrick: "put the limit live and fix the other two jumps". He saw the before and after, then: "yes to all, then put it live" (1.5 times the middle value, missing earnings not a reason to sell, a failed debt or cash check above the middle value is REDUCE).
+- **Where**: `SELL_OVER_MIDDLE` in `MOSEE/constants.py`, the "Not a buy" branch of `_determine_verdict`, `tests/test_sell_rules.py`.
+
 ### 2026-12-27 — Google sign-in and sign-up (branch `job/google-sign-in`)
 - **From**: Patrick: "you set up sign in or sign up with google".
 - **Where**: `web/src/auth.ts` (signIn and jwt callbacks), `web/src/lib/google-rules.ts` (who is refused), `web/src/lib/invite.ts` (one invite check for email and Google), `web/src/components/GoogleButton.tsx`.

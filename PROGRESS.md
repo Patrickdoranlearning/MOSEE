@@ -6,6 +6,18 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — REDUCE and SELL need a reason to leave (`half-value-3`)
+
+- **What**: a stock is REDUCE or SELL only for one of three reasons. (1) Its price is over 1.5 times the middle value (`SELL_OVER_MIDDLE`): REDUCE at quality 65 or more, SELL below. (2) It loses money: rated on the cautious value as before. (3) It fails a debt or cash check outright and costs more than the middle value: REDUCE. Everything else that is not a buy is WATCHLIST or HOLD. A missing earnings figure still blocks a buy but is no reason to sell.
+- **Why**: one cent over the buy price could turn a buy into REDUCE or SELL (scores 60 to 64), and so could a tiny price rise that failed the earnings check. Patrick sells only when the business gets worse or the price is far above its value. He approved the 1.5 and reasons 2 and 3.
+- **Before/after** (3,418 saved ratings): 1,338 change. SELL 2,487 to 1,550, REDUCE 745 to 408, HOLD 135 to 1,408, WATCHLIST 50 to 51. BUY is unchanged (Innoviva). Of the 1,958 still REDUCE or SELL, 1,478 are far above their value, 415 lose money and 65 fail a debt or cash check.
+- **Outside that count**: 138 of the 149 companies rated REDUCE or SELL while burning cash also leave, because they have no recorded average loss. They have no value to compare. They become HOLD, or INSUFFICIENT DATA if the latest year was not profitable.
+- **Home**: the proven list is unchanged. CHTR and POST enter the unproven one, GASS and BUR.PA drop off.
+- **Cannot do yet**: MOSEE rates each stock as it is today. It does not compare with its earlier ratings, so it cannot say "this business has got worse".
+- **Reviews**: first round, quant-reviewer approved with 5 conditions and Astra found 4 faults, all dealt with. Second round, Astra found no fault in the ratings and 5 small points. 4 are fixed. Left: a share priced under a cent can go from a buy to REDUCE in one cent, because that cent is a several-fold rise.
+- **Also**: the stock report reads the payback sentence, so it now accepts a decimal.
+- **Checked**: 878 Python and 89 web tests, build. A price sweep over 196 kinds of company finds no step from a buy to a sell.
+
 ## 2026-12-27 — New downloadable report (branch `job/better-report`)
 
 - **What**: the PDF is rebuilt (`web/src/lib/report/`). 4 to 7 pages, was 15 to 17 half-empty ones. Page 1 is the decision: rating and reason, price against value, buy price, expected return, checks, good points and concerns.

@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Any, Optional, List
 from enum import Enum
 
-from .constants import BUY_PRICE_FRACTION, DEEP_DISCOUNT_FRACTION, MAX_BUY_OVER_CAUTIOUS, MIN_BUY_QUALITY
+from .constants import BUY_PRICE_FRACTION, DEEP_DISCOUNT_FRACTION, MAX_BUY_OVER_CAUTIOUS, MIN_BUY_QUALITY, SELL_OVER_MIDDLE
 from .insurers import value_insurer
 from .sectors import outside_model
 from .scoring.quality_capitulation import survival_checks
@@ -517,6 +517,11 @@ def _cost(value_ratio: Optional[float]) -> str:
     return f"{math.ceil(round(value_ratio * 1000, 6)) / 10:.1f}c for each €1 of middle value"
 
 
+def _long_payback(years: float) -> str:
+    """Rounded up, so a payback just over the limit never reads as meeting it."""
+    return f"{math.ceil(round(years * 10, 6)) / 10:.1f}"
+
+
 def _share_of_cautious(mos_ratio: float) -> str:
     """Price against the cautious value, rounded up for the same reason as _cost."""
     if not math.isfinite(mos_ratio):
@@ -554,9 +559,12 @@ def _determine_verdict(
     1. A buy needs a price at or below BUY_PRICE_FRACTION of the middle value
        (value_ratio is price / middle value), no more than MAX_BUY_OVER_CAUTIOUS
        times the cautious value (has_mos covers both), AND grade C or better.
-    2. A stock that fails only the cautious part of (1) is WATCHLIST. Any other stock
-       that is not a buy is rated on mos_ratio, price / cautious value.
-    3. MOSEE score and years to payback are critical - high payback years = poor investment.
+    2. A stock that fails only the cautious part of (1) is WATCHLIST.
+    3. REDUCE and SELL need a reason to leave: losses, a price over SELL_OVER_MIDDLE times
+       the middle value, or a debt or cash check that fails outright (not one that is only
+       unknown) at a price above the middle value. Any other stock that is not a buy is
+       WATCHLIST (score 65 or more, near the cautious value) or HOLD.
+    4. MOSEE score and years to payback are critical - high payback years = poor investment.
 
     MOSEE thresholds (on the middle value):
     - >= 0.15: Excellent (undervalued + strong earnings)
@@ -588,6 +596,7 @@ def _determine_verdict(
         "deep_discount_fraction": DEEP_DISCOUNT_FRACTION,
         "max_buy_over_cautious": MAX_BUY_OVER_CAUTIOUS,
         "min_buy_quality": MIN_BUY_QUALITY,
+        "sell_over_middle": SELL_OVER_MIDDLE,
         "quality_min": 65,
         # Phase 1.7: a directional verdict requires >= this many valuation methods.
         "min_valuation_methods": MIN_VALUATION_METHODS,
@@ -767,7 +776,7 @@ def _determine_verdict(
 
     if years_to_payback is not None and years_to_payback > 50:
         has_poor_earnings_power = True
-        earnings_details.append(f"Years to payback {years_to_payback:.0f} > 50 year threshold")
+        earnings_details.append(f"Years to payback {_long_payback(years_to_payback)} > 50 year threshold")
 
     if has_poor_earnings_power:
         gates.append({
@@ -789,12 +798,21 @@ def _determine_verdict(
             "detail": ", ".join(ep_parts) if ep_parts else "Acceptable earnings power"
         })
 
+    # A known loss. Weak earnings FOR THE PRICE, or no earnings figure at all, are different:
+    # they block a buy, but are no reason to sell.
+    losing = earnings_equity is not None and not ee_is_nan and earnings_equity <= 0
+
     if burns_cash:
         gates.append({"gate": "Cash burn", "passed": False,
                       "detail": "Company burns cash on average. DCF excluded. No cautious value."})
-        if has_poor_earnings_power and mos_ratio is not None and mos_ratio > 1:
+        if losing and mos_ratio is not None and mos_ratio > 1:
             verdict = InvestmentVerdict.REDUCE if is_quality or mos_ratio <= 1.5 else InvestmentVerdict.SELL
             return _finalize(verdict, f"{verdict.value}: Poor earnings power and burns cash.")
+        if has_poor_earnings_power and profitable and mos_ratio is not None and mos_ratio > 1:
+            weak = ("its average earnings are unknown" if earnings_equity is None or ee_is_nan
+                    else "earnings are too low for the price")
+            return _finalize(InvestmentVerdict.HOLD, f"HOLD: Makes money but burns cash, and {weak}. "
+                             "There is no value to judge the price against.")
         if profitable:
             return _finalize(InvestmentVerdict.WATCHLIST, "WATCHLIST: burns cash — investing heavily: research only")
         return _finalize(InvestmentVerdict.INSUFFICIENT_DATA,
@@ -815,8 +833,7 @@ def _determine_verdict(
         "detail": f"Quality score {shown_quality}/100. {MIN_BUY_QUALITY} (grade C) or more is needed to buy"
     })
 
-    # If poor earnings power, downgrade verdict significantly
-    if has_poor_earnings_power:
+    if losing:
         if mos_ratio <= 1.0:
             verdict = InvestmentVerdict.WATCHLIST if is_quality else InvestmentVerdict.HOLD
             summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {quality_score:.0f}) but poor earnings power ({'; '.join(earnings_details)}). Even below the cautious value, earnings are too low to justify a BUY."
@@ -830,44 +847,46 @@ def _determine_verdict(
         return _finalize(verdict, summary)
 
     # Standard verdict logic for stocks with acceptable earnings power
-    if has_mos and buy_quality:
+    if has_mos and buy_quality and not has_poor_earnings_power:
         deep = value_ratio <= DEEP_DISCOUNT_FRACTION
         if is_quality:
             verdict = InvestmentVerdict.STRONG_BUY if deep else InvestmentVerdict.BUY
         else:
             verdict = InvestmentVerdict.BUY if deep else InvestmentVerdict.ACCUMULATE
         summary = f"{verdict.value}: {'Quality company' if is_quality else 'Company'} (score {shown_quality}) at {cost}."
-    elif buy_quality and value_ratio is not None and value_ratio <= BUY_PRICE_FRACTION:
+    elif (buy_quality and not has_poor_earnings_power and value_ratio is not None
+          and value_ratio <= BUY_PRICE_FRACTION):
         # Under half the middle value but over the limit on the cautious one: the value is
         # too uncertain to buy yet, which is no reason to tell an owner to sell.
         verdict = InvestmentVerdict.WATCHLIST
         summary = (f"WATCHLIST: Price is {cost}, but {_share_of_cautious(mos_ratio)} of the "
                    f"cautious value. {MAX_BUY_OVER_CAUTIOUS:.0%} is the most a buy can cost.")
-    else:  # Not a buy: rated on the cautious value
-        if mos_ratio <= 1.15:  # Slightly overvalued
-            if is_quality:
-                verdict = InvestmentVerdict.WATCHLIST
-                summary = f"WATCHLIST: Quality company (score {quality_score:.0f}) but trading at {mos_ratio:.0%} of conservative value — no margin of safety. Wait for price below buy-below target."
-            else:
-                verdict = InvestmentVerdict.HOLD
-                summary = f"HOLD: Trading near fair value (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). No action needed."
-        elif mos_ratio <= 1.5:
-            if not is_quality:
-                verdict = InvestmentVerdict.REDUCE
-                summary = f"REDUCE: Overvalued (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). Consider trimming."
-            else:
-                verdict = InvestmentVerdict.HOLD
-                summary = f"HOLD: Quality company (score {quality_score:.0f}) but overvalued at {mos_ratio:.0%} of conservative value. Hold existing position but don't add."
-        else:  # Significantly overvalued
-            if not is_quality:
-                verdict = InvestmentVerdict.SELL
-                summary = f"SELL: Significantly overvalued (MoS {mos_ratio:.0%}) with quality below 65 (score {shown_quality}). Exit position."
-            else:
-                verdict = InvestmentVerdict.REDUCE
-                summary = f"REDUCE: Quality company (score {quality_score:.0f}) but significantly overvalued at {mos_ratio:.0%} of conservative value. Consider trimming."
-        if has_mos:  # Cheap enough, so say that quality is what stops it
-            summary = (f"{verdict.value}: Price is {cost}, but quality (score {shown_quality}) is below the "
-                       f"{MIN_BUY_QUALITY} (grade C) needed to buy. Price is {mos_ratio:.0%} of the cautious value.")
+    else:  # Not a buy
+        failed_checks = [name for name, status in survival["checks"].items() if status == "fail"]
+        far_above = value_ratio is not None and value_ratio > SELL_OVER_MIDDLE
+        company = f"{'Quality company' if is_quality else 'Company'} (score {shown_quality})"
+        if far_above:
+            verdict = InvestmentVerdict.REDUCE if is_quality else InvestmentVerdict.SELL
+            summary = (f"{verdict.value}: {company}, but the price is far above its value: {cost}. "
+                       + ("Consider trimming." if is_quality else "Exit position."))
+        elif failed_checks and value_ratio is not None and value_ratio > 1:
+            verdict = InvestmentVerdict.REDUCE
+            summary = (f"REDUCE: {company} at {cost}, above its value, and it fails on {', '.join(failed_checks)}. "
+                       "Consider trimming.")
+        elif is_quality and mos_ratio <= 1.15:
+            verdict = InvestmentVerdict.WATCHLIST
+            summary = f"WATCHLIST: {company} at {cost}. Wait for the buy price."
+        else:
+            verdict = InvestmentVerdict.HOLD
+            summary = f"HOLD: {company} at {cost}. Not cheap enough to buy, not dear enough to sell."
+        if value_ratio is None:
+            summary = f"{verdict.value}: {company}, but there is no usable value to judge the price against."
+        elif verdict != InvestmentVerdict.REDUCE and not far_above:  # say what else stops a buy, or the price alone would seem to
+            if has_poor_earnings_power:
+                summary = f"{verdict.value}: {company} at {cost}, but poor earnings power ({'; '.join(earnings_details)})."
+            elif has_mos:
+                summary = (f"{verdict.value}: Price is {cost}, but quality (score {shown_quality}) is below the "
+                           f"{MIN_BUY_QUALITY} (grade C) needed to buy.")
 
     return _finalize(verdict, summary)
 
@@ -1141,7 +1160,7 @@ def generate_mosee_intelligence(
     elif verdict == InvestmentVerdict.WATCHLIST:
         recommendation = f"Watchlist - Quality company, wait for price below ${buy_below:.2f}"
     elif verdict == InvestmentVerdict.HOLD:
-        recommendation = f"Hold - Fair value, no action needed"
+        recommendation = f"Hold - Not a buy, and no reason to sell"
     elif verdict == InvestmentVerdict.REDUCE:
         recommendation = f"Reduce - Overvalued, consider trimming"
     elif verdict == InvestmentVerdict.SELL:
@@ -1207,7 +1226,7 @@ def generate_mosee_intelligence(
 
     # MOSEE and years to payback concerns
     if years_to_payback is not None and years_to_payback > 50:
-        concerns.append(f"Extremely high years to payback ({years_to_payback:.0f} years) - poor earnings power relative to price")
+        concerns.append(f"Extremely high years to payback ({_long_payback(years_to_payback)} years) - poor earnings power relative to price")
     elif years_to_payback is not None and years_to_payback > 25:
         concerns.append(f"High years to payback ({years_to_payback:.0f} years)")
 

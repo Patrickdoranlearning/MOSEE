@@ -55,18 +55,18 @@ quadrantChart
 - **Action:** Monitor, set price alerts, wait for opportunity
 
 ### HOLD
-- Quality Score: 50-70
-- Margin of Safety: > 1.0
+- Not a buy, and no reason to sell: the company makes money and the price is up to 1.5 times the middle value
 - **Action:** No action if owned, don't buy
 
 ### REDUCE
-- Quality Score: < 50
-- Margin of Safety: 1.0-1.5
+- Quality Score: 65+, price over 1.5 times the middle value (`SELL_OVER_MIDDLE`)
+- Or any company that fails a debt or cash check outright, priced above its middle value
+- Or any other company with losses, priced above its cautious value
 - **Action:** Trim position if overweight
 
 ### SELL
-- Quality Score: Any
-- Margin of Safety: > 1.5 (significantly overvalued)
+- Quality Score: under 65, price over 1.5 times the middle value
+- Or under 65 with losses, priced over 1.5 times its cautious value
 - **Action:** Exit position
 
 ### AVOID
@@ -115,8 +115,7 @@ flowchart TB
 | 0.5-0.7 | Good value | 50+ |
 | 0.7-1.0 | Fair value with some buffer | 60+ |
 | 1.0-1.2 | Full value, no safety | Watchlist only |
-| 1.2-1.5 | Overvalued | Consider selling |
-| > 1.5 | Significantly overvalued | Sell |
+| > 1.2 | Above the cautious value | Hold. A sale depends on the middle value, losses or a failed debt or cash check |
 
 ## The Google Example
 

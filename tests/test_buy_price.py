@@ -39,8 +39,8 @@ def test_the_minimum_is_grade_c():
 
 @pytest.mark.parametrize('cents,quality,expected', [
     (35, 65, 'STRONG BUY'), (35.1, 65, 'BUY'), (50, 65, 'BUY'), (50.1, 65, 'HOLD'),
-    (35, 60, 'BUY'), (35.1, 60, 'ACCUMULATE'), (50, 64.9, 'ACCUMULATE'), (50.1, 64.9, 'REDUCE'),
-    (10, 59.9, 'REDUCE'), (10, 0, 'REDUCE'),
+    (35, 60, 'BUY'), (35.1, 60, 'ACCUMULATE'), (50, 64.9, 'ACCUMULATE'), (50.1, 64.9, 'HOLD'),
+    (10, 59.9, 'HOLD'), (10, 0, 'HOLD'),
 ])
 def test_price_and_grade_decide_a_buy(cents, quality, expected):
     assert rate(cents, quality)[0] == expected
@@ -148,7 +148,7 @@ def test_a_near_miss_never_reads_as_met():
     assert 'score 59.9)' in rate(20, 59.96)[1]['summary']
 
 
-@pytest.mark.parametrize('cautious_share,expected', [(.34, 'REDUCE'), (.45, 'HOLD')])
+@pytest.mark.parametrize('cautious_share,expected', [(.34, 'HOLD'), (.45, 'HOLD')])
 def test_a_cheap_weak_company_is_not_called_overvalued(report, monkeypatch, cautious_share, expected):
     real = engine.build_composite_valuation
 
@@ -208,7 +208,7 @@ def test_float_division_does_not_push_a_price_over_the_cautious_limit(value_of):
     assert value_of(15.06, base=10.04 * 10, conservative=10.04).verdict.value == 'STRONG BUY'
 
 
-@pytest.mark.parametrize('quality,expected', [(80, 'WATCHLIST'), (60, 'WATCHLIST'), (59.9, 'SELL')])
+@pytest.mark.parametrize('quality,expected', [(80, 'WATCHLIST'), (60, 'WATCHLIST'), (59.9, 'HOLD')])
 def test_a_cheap_stock_over_the_limit_is_watched_only_if_the_company_is_good_enough(value_of, quality, expected):
     result = value_of(20, quality=quality, base=100, conservative=10)
     assert result.verdict.value == expected and not result.has_margin_of_safety
@@ -216,4 +216,4 @@ def test_a_cheap_stock_over_the_limit_is_watched_only_if_the_company_is_good_eno
 
 
 def test_over_the_limit_does_not_excuse_poor_earnings(value_of):
-    assert value_of(20, given=dict(earnings_equity=.0001), base=100, conservative=10).verdict.value == 'REDUCE'
+    assert value_of(20, given=dict(earnings_equity=.0001), base=100, conservative=10).verdict.value == 'HOLD'

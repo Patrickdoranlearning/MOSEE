@@ -124,7 +124,7 @@ export function plain(text: string): string {
     .replace(/Quality score (\d+(?:\.\d+)?)(?:\/100)? (<|≥|>=) (\d+)(?: threshold)?/g,
       (_, got, sign, needed) => `Score ${got}/100, ${sign === '<' ? 'below' : 'meets'} the ${needed} needed`)
     .replace(/payback (\d+(?:\.\d+)?) yrs <= (\d+)/g, 'earns back its price in $1 years (limit $2)')
-    .replace(/Years to payback (\d+) > (\d+) year threshold/g, 'takes $1 years to earn back its price, over the limit of $2')
+    .replace(/Years to payback (\d+(?:\.\d+)?) > (\d+) year threshold/g, 'takes $1 years to earn back its price, over the limit of $2')
     .replace(/^Confidence: (\w+) \(not SPECULATIVE\)$/g, (_, level) => `${level[0]}${level.slice(1).toLowerCase()} confidence in the value`)
     .replace(/Confidence (?:level )?is SPECULATIVE/g, 'Too little reliable data')
     .replace(/Too little reliable data\. Not enough reliable data to make/g, 'Too little reliable data to make')
