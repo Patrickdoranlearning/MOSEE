@@ -544,6 +544,17 @@ def init_database():
         )
     """)
 
+    # My picks: each person's own list of stocks (website: web/src/lib/db.ts)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_user_picks (
+            user_id UUID NOT NULL REFERENCES mosee_users(id) ON DELETE CASCADE,
+            ticker TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (user_id, ticker)
+        )
+    """)
+    cur.execute("ALTER TABLE mosee_user_picks ENABLE ROW LEVEL SECURITY")
+
     # ─── Wealth Tree Data Tables ─────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_profiles (

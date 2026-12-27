@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { CommandPalette } from '@/components/CommandPalette'
+import { MyPicksSync } from '@/components/MyPicksSync'
 import { OfflinePage } from '@/components/OfflinePage'
 import { SessionWrapper } from '@/components/SessionWrapper'
 import { SiteNav } from '@/components/SiteNav'
@@ -33,6 +34,7 @@ export default function RootLayout({
         <SessionWrapper>
           <SiteNav />
           <OfflinePage />
+          <MyPicksSync />
 
           {/* Command Palette (Cmd+K search) */}
           <CommandPalette />

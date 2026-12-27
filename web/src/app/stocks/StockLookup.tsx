@@ -10,6 +10,7 @@ import { useStockView } from '@/lib/use-stock-view'
 import { extraFigures } from '@/components/extra-figures'
 import { FilterBar } from '@/components/FilterBar'
 import { MobileSort, NoStocks, Pager, pageRows, SortHeader, WithQuery } from '@/components/ListControls'
+import { PickButton } from '@/components/PickButton'
 import { StockRowCard } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -88,10 +89,15 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
                 return (
                   <tr key={stock.ticker} className={`hover:bg-gray-50 ${stock.analyzed ? '' : 'bg-gray-50/30'}`}>
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <div className="font-medium text-gray-900">{stock.ticker}</div>
-                      {stock.company_name && (
-                        <div className="text-sm text-gray-500 max-w-[150px] truncate">{stock.company_name}</div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <PickButton ticker={stock.ticker} />
+                        <div>
+                          <div className="font-medium text-gray-900">{stock.ticker}</div>
+                          {stock.company_name && (
+                            <div className="text-sm text-gray-500 max-w-[150px] truncate">{stock.company_name}</div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       {stock.analyzed ? (

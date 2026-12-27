@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — My picks and the sign-in fix (branch `job/my-picks`)
+- **From**: Patrick: "There is no button to add to favourites or to my pick". One list was built, not two.
+- **Live table**: `mosee_user_picks` was created on 2026-12-27 with the website's own login (`mosee_app`), before the push. Released without Astra's check of the final version, on Patrick's word.
+- **Where**: `web/src/lib/use-my-picks.ts` (one shared copy), `components/PickButton.tsx`, `app/picks/MyPicks.tsx`, `/api/my-picks`.
+- **Keep**: in the store, `wanted` (taps) sits on top of `confirmed` (the server's list) until a save is answered; `tests/my-picks.test.mjs` pins the timing cases. Nothing under `web/src/app/api/auth/` may use an address next-auth needs (`tests/auth-routes.test.mjs`).
+- **Warning**: the Supabase tool in Claude Code is connected to a different project, not MOSEE. Do not create MOSEE tables through it.
+
 ### 2026-12-27 — Engine tests on GitHub (branch `job/engine-checks`)
 - **From**: Patrick: "track down the failing engine tests before tonight's refresh".
 - **Cause**: GitHub installs the newest yfinance (1.9.0), the Mac has 1.2.0. The new one asks again in pieces after a failed statement request.

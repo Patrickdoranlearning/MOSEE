@@ -67,6 +67,14 @@ export function AuthButton() {
           </div>
 
           <Link
+            href="/picks?mine=1"
+            onClick={() => setMenuOpen(false)}
+            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            My Picks
+          </Link>
+
+          <Link
             href="/wealth-tree"
             onClick={() => setMenuOpen(false)}
             className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"

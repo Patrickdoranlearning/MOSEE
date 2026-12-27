@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — My picks, and sign-in repaired
+
+- A star on every stock in Stocks, Screener, Picks and phone lists, and a button on the stock's own page. Picks has two tabs, "All picks" and "My picks" (`/picks?mine=1`), and the account menu links to it
+- Saved per person in `mosee_user_picks`, so phone and computer agree. Signed out, the star goes to sign-in and back
+- fix: password sign-in never sent anything. MOSEE's own `/api/auth/providers` took the address next-auth uses for its list of sign-in methods, on the live site too. Route removed, guard test added
+- 63 web tests, 573 Python tests, build, and 19 browser checks on a throwaway database (two people, failed save, expired sign-in, phone width)
+- Astra: 7 faults in round one (stars after a change of account, late answers, quick double taps, early taps, filters on unrated picks), all fixed with tests. The reviewer agent found 5 more points over two rounds, also fixed. Astra has not seen the final version (no internet)
+- Not included: a star on the Home cards, or on the page of a stock with no analysis (its row in Stocks has one)
+
 ## 2026-12-27 — Engine tests pass on GitHub again
 
 - fix(engine): GitHub installs the newest yfinance (1.9.0), which asks again in pieces after a failed statement request. When Yahoo was slow that doubled the wait, and a stock whose pieces arrived was still held back. MOSEE now stops there if the first request never got through, and lets the pieces run in every other case

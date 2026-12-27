@@ -6,6 +6,7 @@ import { useStockList } from '@/lib/use-stock-list'
 import { useStockView } from '@/lib/use-stock-view'
 import { FilterBar } from '@/components/FilterBar'
 import { MobileSort, NoStocks, Pager, pageRows, SortHeader, WithQuery } from '@/components/ListControls'
+import { PickButton } from '@/components/PickButton'
 import { StockRowCard, type RowFigure } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -121,12 +122,15 @@ function Screener({ firstStocks, total, query }: ScreenerClientProps & { query: 
                 return (
                   <tr key={stock.ticker} className="hover:bg-gray-50">
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                        <div className="font-medium text-blue-600 hover:text-blue-700">{stock.ticker}</div>
-                        {stock.company_name && (
-                          <div className="text-sm text-gray-500 max-w-[160px] truncate">{stock.company_name}</div>
-                        )}
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <PickButton ticker={stock.ticker} />
+                        <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
+                          <div className="font-medium text-blue-600 hover:text-blue-700">{stock.ticker}</div>
+                          {stock.company_name && (
+                            <div className="text-sm text-gray-500 max-w-[160px] truncate">{stock.company_name}</div>
+                          )}
+                        </Link>
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-700">
                       {stock.current_price != null ? formatCurrency(stock.current_price) : <span className="text-gray-300">—</span>}

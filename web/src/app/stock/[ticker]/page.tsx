@@ -5,6 +5,7 @@ import { canAnalyse } from '@/lib/python'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
+import { PickButton } from '@/components/PickButton'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
 import { ReAnalyseButton } from '@/components/ReAnalyseButton'
 import { EarningsSection } from './EarningsSection'
@@ -123,6 +124,7 @@ export default async function StockDetailPage({ params }: PageProps) {
               <div className="text-sm text-gray-500">Current Price</div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <PickButton ticker={stock.ticker} labelled />
               {/* Live analysis spawns Python, which Vercel can't run (the API
                   returns 503 there) — so only offer the button where it works. */}
               {canAnalyse() && <ReAnalyseButton ticker={stock.ticker} />}

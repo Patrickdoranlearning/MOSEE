@@ -625,3 +625,26 @@ export async function getQCAssessment(ticker: string): Promise<QCAssessment | nu
     return null
   }
 }
+
+// ─── My picks: each person's own list (mosee_user_picks) ───────────────────
+
+export async function getUserPicks(userId: string): Promise<string[]> {
+  const { rows } = await sql`
+    SELECT ticker FROM mosee_user_picks
+    WHERE user_id = ${userId}
+    ORDER BY created_at DESC
+  `
+  return rows.map(row => String(row.ticker))
+}
+
+export async function addUserPick(userId: string, ticker: string): Promise<void> {
+  await sql`
+    INSERT INTO mosee_user_picks (user_id, ticker)
+    VALUES (${userId}, ${ticker})
+    ON CONFLICT (user_id, ticker) DO NOTHING
+  `
+}
+
+export async function removeUserPick(userId: string, ticker: string): Promise<void> {
+  await sql`DELETE FROM mosee_user_picks WHERE user_id = ${userId} AND ticker = ${ticker}`
+}

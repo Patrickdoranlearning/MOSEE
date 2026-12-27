@@ -9,6 +9,7 @@ import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 import { extraFigures } from './extra-figures'
 import { MobileSort, NoStocks, pageRows, SortHeader } from './ListControls'
+import { PickButton } from './PickButton'
 import { StockRowCard } from './StockRowCard'
 
 /** The current page of a list. */
@@ -71,12 +72,15 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
             return (
               <tr key={stock.ticker} className="hover:bg-gray-50 cursor-pointer">
                 <td className={`${cellPad} whitespace-nowrap`}>
-                  <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    <div className="font-medium text-gray-900">{stock.ticker}</div>
-                    <div className="text-sm text-gray-500 max-w-[150px] truncate">
-                      {stock.company_name}
-                    </div>
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <PickButton ticker={stock.ticker} />
+                    <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
+                      <div className="font-medium text-gray-900">{stock.ticker}</div>
+                      <div className="text-sm text-gray-500 max-w-[150px] truncate">
+                        {stock.company_name}
+                      </div>
+                    </Link>
+                  </div>
                 </td>
                 <td className={`${cellPad} whitespace-nowrap`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`}>
