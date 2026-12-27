@@ -24,6 +24,7 @@ from MOSEE.financial_history import HISTORY_SOURCE
 from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
+from MOSEE.scoring.deterioration import check_deterioration
 from MOSEE.scoring.quality_capitulation import survival_checks
 from MOSEE.insurers import INPUT_ROWS, is_covered
 from MOSEE.sectors import _is_unmodeled_financial
@@ -1203,6 +1204,10 @@ def run_single_analysis(
         # dividend yield). None when guardrails fail — never a fabricated number.
         implied_annual_return = compute_implied_annual_return(intel_report, all_metrics)
         all_metrics['implied_annual_return'] = implied_annual_return
+
+        # ===== IS THE BUSINESS GETTING WORSE? =====
+        # A warning for the stock page. The rating is already final here, so this cannot change it.
+        all_metrics['deterioration'] = check_deterioration(all_metrics)
 
         # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
         # Computed AFTER the intelligence report, deliberately: the verdict, the

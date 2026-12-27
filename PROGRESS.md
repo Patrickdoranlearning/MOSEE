@@ -6,6 +6,16 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Is the business getting worse? (NOT live)
+
+- **What**: a card on every stock page comparing the last two years of accounts with the company's own past. Four signs: sales falling, gross margin, profitability (operating margin or return on capital, counted once) and debt. Both recent years must be worse, and two signs make "Getting worse". What cannot be tested is "not known", never a pass.
+- **A warning only**: it does not change any rating. The rating is final before it is worked out. The price plays no part.
+- **Today**, on the saved accounts of 6,228 stocks: 614 getting worse, 883 one sign, 2,933 no signs, 468 not enough history, 1,330 not checked (banks, insurers, property).
+- **Tested on the past** (each case sees only the years up to then; 198 "getting worse" cases from 136 companies, 1,894 with no signs from 621). Over the next 3 years average profit was under its usual level in 65% against 25%, under half of it in 42% against 13%, and there was a loss-making year in 46% against 16%.
+- **Limits**: about a third recovered. Part of the gap is that flagged companies start from lower profit. The sign did not predict later sales. Only companies still listed are in the data, so failures are missing. Share prices afterwards were not tested.
+- **Not included**: rising overheads are not a sign of their own (they show in the operating margin), and MOSEE does not compare with its own earlier ratings.
+- **Checked**: 905 Python and 104 web tests, build.
+
 ## 2026-12-27 — Customers' prepaid money is not the company's cash (`own-cash-1`)
 
 - **What**: a debt or cash check that passes only because of money customers paid in advance now reads "not known", which blocks a buy. It can never fail a stock or make it REDUCE. Net Cash/Share takes out the figure Yahoo reports, or says the cash may be customers' money.

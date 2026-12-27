@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers, getQCAssessment } from '@/lib/db'
-import { buyPriceBasis, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { buyPriceBasis, type Deterioration, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { customersMoneyNote } from '@/lib/report/facts'
 import { BackLink } from '@/components/BackLink'
@@ -12,6 +12,7 @@ import { ReAnalyseButton } from '@/components/ReAnalyseButton'
 import { EarningsSection } from './EarningsSection'
 import { ValuationBasisSection } from './ValuationBasisSection'
 import { ValuationMethodsCard } from './ValuationMethodsCard'
+import { GettingWorseCard } from './GettingWorseCard'
 import { VerdictExplanation } from './VerdictExplanation'
 import { QualityScoreBreakdown } from './QualityScoreBreakdown'
 import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
@@ -274,6 +275,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
       <div className="mb-6">
         <VerdictExplanation rationale={verdictRationale} recommendationText={recommendationText} />
       </div>
+      <GettingWorseCard result={stock.all_metrics?.deterioration as Deterioration | undefined} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           {perspectives.length > 0 && (
