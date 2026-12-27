@@ -32,7 +32,8 @@
 - **Where**: the rule, `web/src/lib/access.ts` (`aiRefusal`); which buttons show, `use-access.ts`; the owner's page, `app/people/`; column `mosee_users.access_level` (`basic`, `approved`, `owner`).
 - **Keep**: read from the database on every request, never from the sign-in cookie. Nothing on the website can make an owner: `UPDATE mosee_users SET access_level = 'owner' WHERE id = ...`. Add the column before the code goes live, or every AI feature refuses.
 - **Assessments**: `NarrativeAssessment.tsx` loads them for signed-in people. Never put one in the stock's page, which anyone can open. The writer's email is not sent at all.
-- **Not covered, Patrick told**: anyone signed in can still write an assessment, which counts towards that stock's Quality Capitulation score, and can press "Update now" on Picks.
+- **Also needs approval**, since Patrick's "yes, limit both to approved people and put it live": writing an assessment (it counts towards the stock's score for everybody) and "Update now" on Picks. Everyone signed in can still read assessments.
+- **Left**: once scored, the public Capitulation card gives the verdict and conviction of an assessment, not its words.
 
 ### 2026-12-27 — Dividends, and the expected return (branch `job/dividends`, live)
 - **From**: Patrick: "Can we please do better insights on dividends?", then "yes, put it live and use the new yield too".

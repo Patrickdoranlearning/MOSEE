@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { triggerDeepDive } from '@/lib/deep-dive'
 
 export async function POST() {
@@ -8,6 +9,8 @@ export async function POST() {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const refusal = await aiRefusal(session.user.id)
+    if (refusal) return refusal
 
     const result = await triggerDeepDive({
       kind: 'manual',

@@ -54,7 +54,8 @@ export function useAccess(): Shown | null {
   const person = data?.user?.id ?? null
   const known = useSyncExternalStore(subscribe, () => state, () => null)
   useEffect(() => {
-    if (person && state?.person !== person) void load(person)
+    // Also when a new page brings new buttons, in case the answer has changed.
+    if (person && (state?.person !== person || Date.now() - askedAt > STALE_MS)) void load(person)
     if (!person && status === 'unauthenticated' && state) set(null)
   }, [person, status])
   if (status === 'loading') return null

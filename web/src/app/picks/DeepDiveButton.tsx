@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState, useCallback } from 'react'
+import { useAccess } from '@/lib/use-access'
 
 type RunStatus = 'pending' | 'running' | 'completed' | 'failed'
 
@@ -63,6 +64,7 @@ function fmtEta(run: Run): string | null {
 }
 
 export function DeepDiveButton() {
+  const access = useAccess()
   const [active, setActive] = useState<Run | null>(null)
   const [latest, setLatest] = useState<Run | null>(null)
   const [coverage, setCoverage] = useState<Coverage | null>(null)
@@ -138,7 +140,7 @@ export function DeepDiveButton() {
           </p>
         </div>
 
-        {!isInFlight && (
+        {!isInFlight && access?.ai && (
           <button
             type="button"
             disabled={submitting}

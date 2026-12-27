@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { sql } from '@/lib/pg'
 import { getQCAssessment } from '@/lib/db'
 import { ASSESSMENT_QUESTIONS, MIN_ANSWER_CHARS } from '@/types/mosee'
@@ -32,12 +33,14 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ ticker: string }> }
 ) {
-  // Mutating route: session required before anything touches the database.
-  // Same pattern as api/deep-dive/trigger — see FIXED-REGISTRY.
+  // An assessment counts towards the stock's score for everybody, so writing one
+  // needs an approved person — see FIXED-REGISTRY.
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  const refusal = await aiRefusal(session.user.id)
+  if (refusal) return refusal
 
   const { ticker: raw } = await params
   const ticker = decodeURIComponent(raw).toUpperCase()

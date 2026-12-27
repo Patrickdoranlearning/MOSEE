@@ -17,7 +17,7 @@ export default async function PeoplePage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <h1 className="text-3xl font-bold text-gray-900">People</h1>
       <p className="mt-1 text-gray-600">
-        Approved people can ask FAF and re-analyse stocks. Everybody else can still read MOSEE and keep their own picks and money.
+        Approved people can ask FAF, re-analyse stocks, write assessments and update the market data. Everybody else can still read MOSEE and keep their own picks and money.
       </p>
       <ul className="mt-6 space-y-3">
         {people.map(person => (

@@ -1,5 +1,5 @@
 /**
- * Who may use what costs money. An account starts as 'basic'; an owner approves it on /people.
+ * Who may use what costs money, or changes what everybody sees. An account starts as 'basic'; an owner approves it on /people.
  * Nothing on the website makes an owner: that is set in the database.
  *
  * Read from the database each time and never kept in the sign-in cookie, so taking approval
@@ -20,7 +20,7 @@ export async function getAccess(userId: string): Promise<Access | null> {
 
 export const mayUseAi = (access: Access | null) => access === 'approved' || access === 'owner'
 
-/** The answer for somebody who may not use the AI, or null to go ahead. A check that fails is a no. */
+/** The answer for somebody who is not approved, or null to go ahead. A check that fails is a no. */
 export async function aiRefusal(userId: string): Promise<NextResponse | null> {
   const refuse = (error: string, status: number) => NextResponse.json({ status: 'error', error }, { status })
   try {

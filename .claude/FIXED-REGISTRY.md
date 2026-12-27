@@ -463,7 +463,7 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 ### Anything that costs money needs an approved account
 - **File**: `web/src/lib/access.ts`, and the POST in `web/src/app/api/faf/[ticker]/route.ts`, `faf-chat/route.ts`, `ai-analysis/[ticker]/route.ts`, `analyze/[ticker]/route.ts`
 - **What was fixed**: being signed in was enough, so anyone with the shared invite code could use up the month's FAF reports and chats
-- **What the fix looks like**: after the session check, `const refusal = await aiRefusal(session.user.id); if (refusal) return refusal`, before any work starts. It reads the database each time (the cookie would keep a removed person going for weeks) and a failed read refuses. Stopping a chat stays open to its own reader. A new route that spends money needs the same check. Test-pinned: `web/tests/access.test.mjs`
+- **What the fix looks like**: after the session check, `const refusal = await aiRefusal(session.user.id); if (refusal) return refusal`, before any work starts. It reads the database each time (the cookie would keep a removed person going for weeks) and a failed read refuses. Stopping a chat stays open to its own reader. Writing an assessment and `deep-dive/trigger` have the same check, because they change what everybody sees. A new route that does either needs it too. Test-pinned: `web/tests/access.test.mjs`
 - **Date**: 2026-12-27
 - **Protected until**: permanent
 

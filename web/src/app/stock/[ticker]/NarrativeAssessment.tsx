@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
+import { useAccess } from '@/lib/use-access'
 import {
   ASSESSMENT_QUESTIONS,
   MIN_ANSWER_CHARS,
@@ -56,13 +57,14 @@ export function NarrativeAssessment(props: Props) {
       <Link href={`/login?callbackUrl=${encodeURIComponent(`/stock/${props.ticker}`)}`} className="font-medium text-blue-600 hover:text-blue-700">
         Sign in
       </Link>{' '}
-      to read or write it.
+      to read it.
     </p>
   )
 }
 
 function SignedInAssessment(props: Props) {
   const { ticker } = props
+  const access = useAccess()
   // undefined until loaded: an empty form must not hide an assessment that is there.
   const [existing, setExisting] = useState<QCAssessment | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -80,7 +82,10 @@ function SignedInAssessment(props: Props) {
     return () => controller.abort()
   }, [ticker])
 
-  if (existing !== undefined) return <AssessmentForm {...props} existing={existing} onSaved={setExisting} />
+  // Who may write is asked separately, so an empty form waits for that answer too.
+  if (existing || (existing === null && access)) {
+    return <AssessmentForm {...props} existing={existing} mayWrite={Boolean(access?.ai)} onSaved={setExisting} />
+  }
   return (
     <p role={failed ? 'alert' : undefined} className={NOTE}>
       {failed ? 'The written judgement could not be loaded. Please reload the page.' : 'Loading the written judgement...'}
@@ -88,11 +93,13 @@ function SignedInAssessment(props: Props) {
   )
 }
 
-function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanical }: Props & {
+function AssessmentForm({ ticker, existing, mayWrite, onSaved, currentDrawdown, qcMechanical }: Props & {
   existing: QCAssessment | null
+  mayWrite: boolean
   onSaved: (assessment: QCAssessment) => void
 }) {
-  const [open, setOpen] = useState(!existing)
+  // Stays open if approval is taken away meanwhile, so nothing typed is lost.
+  const [open, setOpen] = useState(!existing && mayWrite)
   const [verdict, setVerdict] = useState<AssessmentVerdict | ''>(existing?.verdict ?? '')
   const [conviction, setConviction] = useState<AssessmentConviction | ''>(existing?.conviction ?? '')
   const [answers, setAnswers] = useState<Record<string, string>>(existing?.answers ?? {})
@@ -143,8 +150,12 @@ function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanic
     }
   }
 
+  if (!existing && !open && !mayWrite) {
+    return <p className={NOTE}>Nobody has written this stock&apos;s judgement yet. Only approved people can write one. Ask Patrick for access.</p>
+  }
+
   // --- collapsed view of an existing assessment ---
-  if (!open) {
+  if (existing && !open) {
     return (
       <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
         <div className="flex items-start justify-between gap-4">
@@ -158,12 +169,14 @@ function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanic
                 ` · written at −${(existing.drawdown_at_assessment * 100).toFixed(0)}%`}
             </div>
           </div>
-          <button
-            onClick={() => { setOpen(true); setSaved(false) }}
-            className="text-sm text-emerald-800 underline hover:text-emerald-900 whitespace-nowrap"
-          >
-            Revisit
-          </button>
+          {mayWrite && (
+            <button
+              onClick={() => { setOpen(true); setSaved(false) }}
+              className="text-sm text-emerald-800 underline hover:text-emerald-900 whitespace-nowrap"
+            >
+              Revisit
+            </button>
+          )}
         </div>
         {saved && (
           <p className="mt-2 text-xs text-emerald-800">Saved. The score updates on the next analysis run.</p>
@@ -175,6 +188,12 @@ function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanic
               <p className="text-sm text-emerald-800 whitespace-pre-wrap">{existing?.answers?.[q.key]}</p>
             </div>
           ))}
+          {existing.notes && (
+            <div>
+              <div className="text-xs font-medium text-emerald-900">Notes</div>
+              <p className="text-sm text-emerald-800 whitespace-pre-wrap">{existing.notes}</p>
+            </div>
+          )}
         </div>
       </div>
     )
@@ -278,7 +297,7 @@ function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanic
       <div className="mt-4 flex items-center gap-3">
         <button
           onClick={submit}
-          disabled={!complete || saving}
+          disabled={!complete || saving || !mayWrite}
           className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-600 text-white disabled:bg-amber-300 disabled:cursor-not-allowed hover:bg-amber-700 transition-colors"
         >
           {saving ? 'Saving…' : existing ? 'Update assessment' : 'Record assessment'}
@@ -291,7 +310,11 @@ function AssessmentForm({ ticker, existing, onSaved, currentDrawdown, qcMechanic
             Cancel
           </button>
         )}
-        {!complete && (
+        {!mayWrite ? (
+          <span role="status" className="text-xs text-red-700">
+            Your account is no longer approved to save this. Copy your words if you want to keep them.
+          </span>
+        ) : !complete && (
           <span className="text-xs text-amber-700">
             All three answers, a judgement and a conviction are required.
           </span>
