@@ -44,6 +44,7 @@ export interface SnapshotData {
   fiftyTwoWeekLow: number | null
   // 5-year price
   priceHistoryMonthly: PricePoint[]
+  priceCurrency: string | null
 }
 
 export function SnapshotSection({ data }: { data: SnapshotData }) {
@@ -141,7 +142,7 @@ export function SnapshotSection({ data }: { data: SnapshotData }) {
         />
         <PriceSparkline
           data={data.priceHistoryMonthly}
-          currentPrice={data.currentPrice}
+          currency={data.priceCurrency}
         />
       </div>
     </div>
@@ -308,10 +309,10 @@ function FiftyTwoWeekRange({
 
 function PriceSparkline({
   data,
-  currentPrice,
+  currency,
 }: {
   data: PricePoint[]
-  currentPrice: number | null
+  currency: string | null
 }) {
   if (data.length < 2) {
     return (
@@ -330,7 +331,9 @@ function PriceSparkline({
   return (
     <div className="border border-gray-100 rounded-lg p-4">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold text-gray-700">Price History</h3>
+        <h3 className="text-sm font-semibold text-gray-700">
+          Price History{currency && currency !== 'USD' && ` (${currency})`}
+        </h3>
         {totalReturn != null && (
           <span className={`text-xs font-medium ${isPositive ? 'text-green-600' : 'text-red-500'}`}>
             {isPositive ? '+' : ''}{totalReturn.toFixed(0)}% total
@@ -355,13 +358,13 @@ function PriceSparkline({
           />
           <YAxis
             tick={{ fontSize: 10 }}
-            tickFormatter={(v: number) => formatPrice(v)}
-            width={55}
+            tickFormatter={(v: number) => formatTradedPrice(v, currency)}
+            width={62}
             axisLine={false}
             tickLine={false}
             domain={['auto', 'auto']}
           />
-          <Tooltip content={<PriceTooltip />} />
+          <Tooltip content={<PriceTooltip currency={currency} />} />
           <Area
             type="monotone"
             dataKey="price"
@@ -375,16 +378,17 @@ function PriceSparkline({
   )
 }
 
-function PriceTooltip({ active, payload, label }: {
+function PriceTooltip({ active, payload, label, currency }: {
   active?: boolean
   payload?: Array<{ value: number }>
   label?: string
+  currency: string | null
 }) {
   if (!active || !payload || payload.length === 0) return null
   return (
     <div className="bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2 text-sm">
       <p className="text-gray-500">{label}</p>
-      <p className="font-semibold text-gray-900">{formatPrice(payload[0].value)}</p>
+      <p className="font-semibold text-gray-900">{formatTradedPrice(payload[0].value, currency)}</p>
     </div>
   )
 }
@@ -419,6 +423,16 @@ function compactAxis(val: number): string {
   if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(0)}M`
   if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(0)}K`
   return `${val}`
+}
+
+// A price in the currency the stock trades in. Unknown currency: the bare number, never "$".
+function formatTradedPrice(val: number, currency: string | null): string {
+  const digits = Math.abs(val) >= 1000 ? 0 : 2
+  return val.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    ...(currency ? { style: 'currency' as const, currency } : {}),
+  })
 }
 
 function formatPrice(val: number | null | undefined): string {

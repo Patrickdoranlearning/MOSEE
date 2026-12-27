@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import type { TickerEntry, Verdict, QualityGrade } from '@/types/mosee'
+import { searchStocksAndIndustries } from '@/lib/search'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { compareValuation, formatCurrency, formatMoS, VERDICT_PRIORITY } from '@/types/mosee'
@@ -112,7 +113,7 @@ export function StockLookup({ stocks }: StockLookupProps) {
   }
 
   const filteredStocks = useMemo(() => {
-    return stocks.filter(stock => {
+    return searchStocksAndIndustries(stocks, textSearch).filter(stock => {
       if (analysisFilter === 'analyzed' && !stock.analyzed) return false
       if (analysisFilter === 'unanalyzed' && stock.analyzed) return false
 
@@ -122,16 +123,6 @@ export function StockLookup({ stocks }: StockLookupProps) {
       if (selectedVerdict && stock.verdict !== selectedVerdict) return false
       if (selectedGrade && stock.quality_grade !== selectedGrade) return false
 
-      if (textSearch) {
-        const q = textSearch.toLowerCase()
-        if (
-          !stock.ticker.toLowerCase().includes(q) &&
-          !(stock.company_name?.toLowerCase().includes(q) ?? false) &&
-          !(stock.industry?.toLowerCase().includes(q) ?? false)
-        ) {
-          return false
-        }
-      }
 
       return true
     })

@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import type { ScreenerRow, Verdict, QualityGrade } from '@/types/mosee'
+import { searchStocks } from '@/lib/search'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import { DOUBLER_RETURN, DOUBLER_MAX_MOS, DOUBLER_MIN_CONFIDENCE, meetsDoubler, meetsMinimumReturn } from '@/types/mosee'
@@ -128,7 +129,7 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
   const maxMoSNum = maxMoS !== '' && !isNaN(Number(maxMoS)) ? Number(maxMoS) : null
 
   const filteredStocks = useMemo(() => {
-    return stocks.filter(stock => {
+    return searchStocks(stocks, textSearch).filter(stock => {
       // Doubler preset is a hard gate on top of the adjustable filters.
       if (preset === 'doubler' && !meetsDoubler(stock)) return false
       if (preset === 'capitulation' && !meetsCapitulation(stock)) return false
@@ -146,15 +147,6 @@ export function ScreenerClient({ stocks }: ScreenerClientProps) {
       if (selectedCountry && stock.country !== selectedCountry) return false
       if (selectedIndustry && stock.industry !== selectedIndustry) return false
 
-      if (textSearch) {
-        const q = textSearch.toLowerCase()
-        if (
-          !stock.ticker.toLowerCase().includes(q) &&
-          !(stock.company_name?.toLowerCase().includes(q) ?? false)
-        ) {
-          return false
-        }
-      }
 
       return true
     })

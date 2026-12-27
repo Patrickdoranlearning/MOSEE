@@ -1,50 +1,26 @@
-import { promises as fs } from 'fs'
-import path from 'path'
 import { getStockSummaries, getAnalysisStats } from '@/lib/db'
+import { readUniverse } from '@/lib/company-names'
 import { StockLookup } from './StockLookup'
 import type { TickerEntry } from '@/types/mosee'
 
-export const revalidate = 3600
+// A visit after this many seconds rebuilds the page. The daily refresh workflow opens the
+// list pages when it finishes, so the first visitor does not get the previous day's page.
+export const revalidate = 300
 
 export const metadata = {
   title: 'Stock Lookup - MOSEE',
   description: 'Browse and filter all 7,000+ stocks by verdict, industry, quality grade, and more.',
 }
 
-function parseCSVLine(line: string): string[] {
-  const fields: string[] = []
-  let current = ''
-  let inQuotes = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (inQuotes) {
-      if (ch === '"') { inQuotes = false } else { current += ch }
-    } else if (ch === '"') {
-      inQuotes = true
-    } else if (ch === ',') {
-      fields.push(current)
-      current = ''
-    } else {
-      current += ch
-    }
-  }
-  fields.push(current)
-  return fields
-}
-
-async function loadTickerUniverse(): Promise<TickerEntry[]> {
-  const csvPath = path.join(process.cwd(), '..', 'data', 'ticker_data_enhanced.csv')
-  const csv = await fs.readFile(csvPath, 'utf-8')
-  const lines = csv.trim().split('\n')
-  // Skip header: ticker,cap,country,industry,financial_currency,currency
+function loadTickerUniverse(): TickerEntry[] {
+  // Columns: ticker,cap,country,industry,financial_currency,currency,name
   const tickers: TickerEntry[] = []
 
-  for (let i = 1; i < lines.length; i++) {
-    const cols = parseCSVLine(lines[i])
+  for (const cols of readUniverse()) {
     if (cols.length < 6) continue
     tickers.push({
       ticker: cols[0],
-      company_name: null,
+      company_name: cols[6] || null,
       industry: cols[3] || null,
       country: cols[2] || null,
       cap_size: cols[1] || null,
@@ -92,7 +68,7 @@ export default async function StocksPage() {
         return {
           ...entry,
           analyzed: true,
-          company_name: analysis.company_name,
+          company_name: analysis.company_name || entry.company_name,
           industry: analysis.industry || entry.industry,
           country: analysis.country || entry.country,
           cap_size: analysis.cap_size || entry.cap_size,

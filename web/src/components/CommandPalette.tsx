@@ -2,20 +2,14 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { searchStocks } from '@/lib/search'
+import { useMarketSearch } from '@/lib/use-market-search'
 import { StockSummary, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
-
-interface MarketResult {
-  symbol: string
-  name: string
-  exchange: string
-  type: string
-}
 
 export function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [stocks, setStocks] = useState<StockSummary[]>([])
-  const [marketResults, setMarketResults] = useState<MarketResult[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -59,57 +53,14 @@ export function CommandPalette() {
 
   const results = useMemo(() => {
     if (!query.trim()) return stocks.slice(0, 8)
-    const q = query.toLowerCase()
-    return stocks
-      .filter(s =>
-        s.ticker.toLowerCase().includes(q) ||
-        (s.company_name?.toLowerCase().includes(q) ?? false)
-      )
-      .slice(0, 8)
+    return searchStocks(stocks, query).slice(0, 8)
   }, [query, stocks])
 
   useEffect(() => {
     setSelectedIndex(0)
   }, [results])
 
-  // When the local (analyzed-stocks) filter yields few/no hits, resolve the
-  // query against Yahoo's search so company names map to tickers (e.g.
-  // "everplay" -> EVPL.L). Debounced to avoid hammering the endpoint.
-  useEffect(() => {
-    const q = query.trim()
-    if (q.length < 2 || results.length >= 3) {
-      setMarketResults([])
-      return
-    }
-
-    let cancelled = false
-    const timer = setTimeout(() => {
-      fetch(`/api/ticker-search?q=${encodeURIComponent(q)}`)
-        .then(res => res.json())
-        .then(data => {
-          if (cancelled) return
-          setMarketResults(Array.isArray(data?.results) ? data.results : [])
-        })
-        .catch(() => {
-          if (!cancelled) setMarketResults([])
-        })
-    }, 300)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [query, results.length])
-
-  // Drop market candidates whose symbol already appears in local results.
-  const localTickers = useMemo(
-    () => new Set(results.map(s => s.ticker.toUpperCase())),
-    [results]
-  )
-  const marketCandidates = useMemo(
-    () => marketResults.filter(m => !localTickers.has(m.symbol.toUpperCase())),
-    [marketResults, localTickers]
-  )
+  const marketCandidates = useMarketSearch(query, results.map(s => s.ticker))
 
   const close = useCallback(() => {
     setIsOpen(false)

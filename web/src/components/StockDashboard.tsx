@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { DashboardRow, Verdict, QualityGrade } from '@/types/mosee'
+import { searchStocksAndIndustries } from '@/lib/search'
 import { StockTable } from './StockTable'
 import { StockCard } from './StockCard'
 import { DashboardFilters } from './DashboardFilters'
@@ -64,7 +65,7 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
   }
 
   const filteredStocks = useMemo(() => {
-    return stocks.filter(stock => {
+    return searchStocksAndIndustries(stocks, textSearch).filter(stock => {
       // Quick filters
       if (quickFilter === 'strong-buys' && stock.verdict !== 'STRONG BUY') return false
       if (quickFilter === 'buy-signals' && !['STRONG BUY', 'BUY', 'ACCUMULATE'].includes(stock.verdict)) return false
@@ -78,16 +79,6 @@ export function StockDashboard({ stocks }: StockDashboardProps) {
       if (selectedGrade && stock.quality_grade !== selectedGrade) return false
 
       // Text search
-      if (textSearch) {
-        const q = textSearch.toLowerCase()
-        if (
-          !stock.ticker.toLowerCase().includes(q) &&
-          !(stock.company_name?.toLowerCase().includes(q) ?? false) &&
-          !(stock.industry?.toLowerCase().includes(q) ?? false)
-        ) {
-          return false
-        }
-      }
 
       return true
     })

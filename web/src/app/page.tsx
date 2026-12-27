@@ -1,21 +1,26 @@
-import { getTopPicks, getAnalysisStats, getStockListings } from '@/lib/db'
+import { getTopPicks, getNearPicks, getAnalysisStats, getStockListings } from '@/lib/db'
 import { HeroSearch } from '@/components/HeroSearch'
 import { TopPicksShowcase } from '@/components/TopPicksShowcase'
+import { NearPicks } from '@/components/NearPicks'
 import { MarketPulse } from '@/components/MarketPulse'
 import { StockDashboard } from '@/components/StockDashboard'
 
-export const revalidate = 3600
+// A visit after this many seconds rebuilds the page. The daily refresh workflow opens the
+// list pages when it finishes, so the first visitor does not get the previous day's page.
+export const revalidate = 300
 
 export default async function Home() {
   let summaries: Awaited<ReturnType<typeof getStockListings>> = []
   let topPicks: Awaited<ReturnType<typeof getTopPicks>> = []
+  let nearPicks: Awaited<ReturnType<typeof getNearPicks>> = []
   let stats: Awaited<ReturnType<typeof getAnalysisStats>> = null
   let dbError: string | null = null
 
   try {
-    ;[summaries, topPicks, stats] = await Promise.all([
+    ;[summaries, topPicks, nearPicks, stats] = await Promise.all([
       getStockListings(),
       getTopPicks(10),
+      getNearPicks(),
       getAnalysisStats(),
     ])
   } catch (e) {
@@ -39,6 +44,7 @@ export default async function Home() {
 
       {/* 2. Top Picks Showcase */}
       <TopPicksShowcase topPicks={topPicks} />
+      <NearPicks stocks={nearPicks} hasBuys={topPicks.length > 0} />
 
       {/* 3. Market Pulse */}
       <MarketPulse analyses={summaries} />

@@ -251,6 +251,8 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
           // capitulation screen can see a pre-2020 high. The snapshot sparkline
           // is a recent-trend visual, not a history chart — slice the last 60
           // months so it looks exactly as it did before the window changed.
+          // These prices are in the currency the stock trades in, not dollars.
+          priceCurrency: typeof m.stock_currency === 'string' ? m.stock_currency : null,
           priceHistoryMonthly: Array.isArray(m.price_history_monthly)
             ? (m.price_history_monthly as { date: string; price: number }[]).slice(-60)
             : [],

@@ -578,7 +578,8 @@ def run_analysis(
         tickers_fault = True
 
         ticker_info = {
-            'name': row.get('name'),
+            # A blank cell reads as NaN, which would be saved as the company's name.
+            'name': row['name'] if pd.notna(row.get('name')) else None,
             'country': row.get('country'),
             'industry': row.get('industry'),
             'cap': row.get('cap'),

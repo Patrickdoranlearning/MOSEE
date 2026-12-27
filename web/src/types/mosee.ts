@@ -150,6 +150,10 @@ export type PickRow = Pick<StockSummary,
 export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
 export type TopPick = Omit<DashboardRow, 'country' | 'cap_size'> & Pick<StockSummary, 'strengths'>
 
+// A stock that fails only on price. Both prices are always present: the query requires them.
+export type NearPick = Pick<DashboardRow, 'ticker' | 'company_name' | 'industry' | 'quality_grade' | 'quality_score'>
+  & { current_price: number; buy_below_price: number }
+
 export interface Perspective {
   philosopher: string
   score: number

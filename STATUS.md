@@ -21,6 +21,14 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Search by name, "Closest to a buy", fresh list pages (branch `job/search-and-picks`)
+- **From**: Patrick's screen recording of the live site, 27 Dec 01:56.
+- **Search**: the universe file had no names, so every analysis stored the ticker as the company name. `scripts/add_company_names.py` filled a `name` column (6,216 of 7,049; the rest have no Yahoo quote). `web/src/lib/company-names.ts` fills it on read, so stored rows were not touched. One search (`web/src/lib/search.ts`) serves all five boxes and forgives small typos.
+- **Home**: `getNearPicks` lists good companies that fail on price alone. It must keep excluding unknown or negative earnings, short history and unproven survival: the cheapest-looking stocks are mostly bad data.
+- **Stale pages**: list pages rebuild on a visit after 5 minutes (was 1 hour), and `market-refresh.yml` opens them after each run.
+- **Price chart**: labelled in the trading currency. It showed reais, yen and pence prices as "$".
+- **Open, wrong numbers**: PTTEP.BK statements are in baht but tagged USD, so Home shows it as Top MOSEE 58.165. BOSCHLTD.NS price and share count disagree by about 20 times.
+- **Open, Patrick to decide**: value insurers and other financials (Berkshire, BBSE3); which "better graphs" he wants.
 ### 2026-12-22 — Re-Analyse works on the live site
 - **How**: the website's `/api/analyze/[ticker]` checks the user is signed in, then calls a second Vercel project, `mosee-analysis` (repo root, `api/analyze.py`, packages in `api/requirements.txt`), with a shared key. That project runs the same `scripts/run_on_demand.py` engine and saves to Supabase. It deploys from `main` on push, so it always runs the committed engine.
 - **Settings**: `ANALYSIS_SERVICE_KEY` in both projects, `ANALYSIS_SERVICE_URL` in `mosee`, `POSTGRES_URL` in `mosee-analysis`. **If the database password changes, change it in both projects.**

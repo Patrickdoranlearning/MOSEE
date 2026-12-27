@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: root,
   turbopack: { root },
   outputFileTracingIncludes: {
-    "/stocks": ["../data/ticker_data_enhanced.csv"],
+    "/**": ["../data/ticker_data_enhanced.csv"],
     "/api/knowledge-base": ["../knowledge_base/*/*.{txt,md}"],
   },
   reactCompiler: true,

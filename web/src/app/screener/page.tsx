@@ -2,7 +2,9 @@ import { getScreenerRows, getAnalysisStats } from '@/lib/db'
 import { ScreenerClient } from './ScreenerClient'
 import type { ScreenerRow } from '@/types/mosee'
 
-export const revalidate = 3600
+// A visit after this many seconds rebuilds the page. The daily refresh workflow opens the
+// list pages when it finishes, so the first visitor does not get the previous day's page.
+export const revalidate = 300
 
 export const metadata = {
   title: 'Screener - MOSEE',

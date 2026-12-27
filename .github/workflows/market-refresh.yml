@@ -94,3 +94,14 @@ jobs:
           MOSEE_TRIGGERED_BY: ${{ github.event_name == 'schedule' && 'cron' || github.event.inputs.triggered_by }}
         run: |
           python scripts/run_weekly_analysis.py
+
+      # The website rebuilds a list page only when somebody opens it, and that visitor
+      # still gets the old copy. Open them here so the next person sees today's data.
+      # A dead website must not mark a good refresh as failed.
+      - name: Rebuild the website's list pages
+        if: always()
+        continue-on-error: true
+        run: |
+          for page in "" picks stocks screener; do
+            curl -sS --max-time 60 --retry 2 -o /dev/null -w "/$page %{http_code}\n" "https://mosee.vercel.app/$page"
+          done

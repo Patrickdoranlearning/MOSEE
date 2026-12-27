@@ -2,8 +2,9 @@ import { getPickRows } from '@/lib/db'
 import { PicksFilter } from './PicksFilter'
 import { DeepDiveButton } from './DeepDiveButton'
 
-// Revalidate every hour (data updates weekly, not every 5 minutes)
-export const revalidate = 3600
+// A visit after this many seconds rebuilds the page. The daily refresh workflow opens the
+// list pages when it finishes, so the first visitor does not get the previous day's page.
+export const revalidate = 300
 
 export default async function PicksPage() {
   let picks: Awaited<ReturnType<typeof getPickRows>>['picks'] = []

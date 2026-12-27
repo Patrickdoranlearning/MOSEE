@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { searchStocks } from '@/lib/search'
+import { useMarketSearch } from '@/lib/use-market-search'
 import { DashboardRow, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
 
 interface HeroSearchProps {
@@ -19,14 +21,12 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
 
   const results = useMemo(() => {
     if (!query.trim()) return []
-    const q = query.toLowerCase()
-    return stocks
-      .filter(s =>
-        s.ticker.toLowerCase().includes(q) ||
-        (s.company_name?.toLowerCase().includes(q) ?? false)
-      )
-      .slice(0, 8)
+    return searchStocks(stocks, query).slice(0, 8)
   }, [query, stocks])
+
+  const marketCandidates = useMarketSearch(query, results.map(s => s.ticker))
+  // The raw lookup only works for an exact ticker, so it is the last resort.
+  const showLookup = query.trim() !== '' && results.length === 0 && marketCandidates.length === 0
 
   useEffect(() => {
     setSelectedIndex(0)
@@ -54,7 +54,8 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const totalItems = results.length + (query.trim() ? 1 : 0) // +1 for "search on market" option
+    const totalItems = results.length + marketCandidates.length + (showLookup ? 1 : 0)
+    if (totalItems === 0 && e.key.startsWith('Arrow')) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setSelectedIndex(i => (i + 1) % totalItems)
@@ -65,6 +66,8 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
       e.preventDefault()
       if (selectedIndex < results.length) {
         navigate(results[selectedIndex].ticker)
+      } else if (selectedIndex < results.length + marketCandidates.length) {
+        navigate(marketCandidates[selectedIndex - results.length].symbol)
       } else if (query.trim()) {
         navigate(query.trim().toUpperCase())
       }
@@ -146,8 +149,31 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
                 </button>
               ))}
 
+              {/* Companies MOSEE has not analysed, found by name on Yahoo */}
+              {marketCandidates.length > 0 && (
+                <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400 border-t border-gray-100">
+                  Not analysed by MOSEE
+                </div>
+              )}
+              {marketCandidates.map((m, i) => (
+                <button
+                  key={m.symbol}
+                  className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${
+                    results.length + i === selectedIndex ? 'bg-blue-50' : 'hover:bg-gray-50'
+                  }`}
+                  onClick={() => navigate(m.symbol)}
+                  onMouseEnter={() => setSelectedIndex(results.length + i)}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="font-bold text-gray-900 shrink-0">{m.symbol}</span>
+                    <span className="text-sm text-gray-500 truncate">{m.name}</span>
+                  </div>
+                  {m.exchange && <span className="text-xs text-gray-400 shrink-0 ml-3">{m.exchange}</span>}
+                </button>
+              ))}
+
               {/* Search on market option */}
-              {query.trim() && (
+              {showLookup && (
                 <button
                   className={`w-full flex items-center gap-3 px-4 py-3 text-left border-t border-gray-100 transition-colors ${
                     selectedIndex === results.length ? 'bg-blue-50' : 'hover:bg-gray-50'
@@ -164,7 +190,7 @@ export function HeroSearch({ stocks, stats }: HeroSearchProps) {
                 </button>
               )}
 
-              {results.length === 0 && query.trim() && (
+              {showLookup && (
                 <div className="px-4 py-3 text-sm text-gray-500 border-b border-gray-100">
                   No analyzed stocks match &ldquo;{query}&rdquo;
                 </div>
