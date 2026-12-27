@@ -24,7 +24,7 @@ export default async function FafPage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <h1 className="text-3xl font-bold text-gray-900">FAF</h1>
       <p className="mt-1 text-gray-600">
-        Find a stock, open it and press Ask FAF. It looks for reasons not to buy: the latest results first, then what competitors, customers and staff say.
+        Find a stock, open it and press Ask FAF. It looks for reasons not to buy: the latest results first, then what competitors, customers and staff say. When the report is in, you can talk it over with FAF.
       </p>
 
       {failed ? (

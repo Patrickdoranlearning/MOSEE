@@ -59,6 +59,13 @@
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
 - **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
 
+### 2026-12-27 — Talking to FAF, and FAF in the PDF (branch `job/faf-chat`)
+- **From**: Patrick: "it needs to be more like a chat. or do the report then we can chat to faf about it", then "fafs report should go on the pdf report if it has been made".
+- **Where**: `web/src/lib/faf-chat.ts` (running it), `CHAT_SYSTEM` in `faf-agent.ts` (its instructions), `faf-reply.ts` (reading its answers), `app/stock/[ticker]/FafChat.tsx`, `app/api/faf/[ticker]/chat/`. PDF: `scuttlebutt` in `web/src/lib/report/build.ts`. Table `mosee_faf_chats`.
+- **How**: one chat for each person and report, in its own Claude session. The words are kept by Claude and not in the database. The same stored FAF is used with other instructions (`agent_with_overrides`), so a change to `CHAT_SYSTEM` needs no setup script.
+- **Limits**: `FAF_CHAT_CENTS` (default 100, one chat) and `FAF_MONTHLY_CHATS` (default 20, everyone together). A chat at its limit ends, and the next question starts a new one. 0 switches chats off.
+- **Keep**: chat answers are not quote-checked like the report. Code only checks that FAF saw each page it links to, and the page says so. The chat is private to the person. The PDF has FAF's section for signed-in people only.
+
 ### 2026-12-27 — FAF, the scuttlebutt researcher (branch `job/faf`)
 - **From**: Patrick: "lets have a scuttlebutt button - We will call our AI - FAF", then "lets use sonnet. lets put it live. please make a button for faf and inside a stock as well". Details in `PROGRESS.md`.
 - **Where**: who FAF is, `web/src/lib/faf-agent.ts`; running it, `faf.ts`; checking its quotes, `faf-report.ts`; the button and card on a stock, `app/stock/[ticker]/FafPanel.tsx`; its own page, `app/faf/`; table `mosee_faf_reports`.

@@ -769,3 +769,68 @@ export async function failFafRun(id: string, error: string, costCents: number | 
     WHERE id = ${id} AND status = 'running'
   `
 }
+
+// ─── FAF: chats about a report (mosee_faf_chats) ───────────────────────────
+
+export interface FafChat {
+  id: string
+  session_id: string | null
+}
+
+export async function getFafChat(reportId: string, userId: string): Promise<FafChat | null> {
+  const { rows } = await sql<FafChat>`
+    SELECT id, session_id FROM mosee_faf_chats
+    WHERE report_id = ${reportId} AND user_id = ${userId} AND NOT closed
+  `
+  return rows[0] ?? null
+}
+
+export async function countFafChatsThisMonth(): Promise<number> {
+  const { rows } = await sql`
+    SELECT count(*)::int AS n FROM mosee_faf_chats WHERE started_at >= date_trunc('month', now())
+  `
+  return Number(rows[0].n)
+}
+
+/**
+ * This person's open chat about a report, or a new one. `replace` is the chat to close first.
+ * If that one is closed already, another page did it, and its new chat is the one to use.
+ * A chat with no session after two minutes never started, so it makes way too.
+ */
+export async function claimFafChat(
+  reportId: string, userId: string, capCents: number, monthlyLimit: number, replace: string | null,
+): Promise<FafChat | 'busy' | 'limit'> {
+  return inTransaction(async client => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('mosee_faf_chats'))")
+    const { rows: [open] } = await client.query<FafChat & { dead: boolean }>(`
+      SELECT id, session_id, session_id IS NULL AND started_at < now() - interval '2 minutes' AS dead
+      FROM mosee_faf_chats WHERE report_id = $1 AND user_id = $2 AND NOT closed
+    `, [reportId, userId])
+    if (open && !open.dead) {
+      if (!open.session_id) return 'busy'
+      if (open.id !== replace) return { id: open.id, session_id: open.session_id }
+    }
+    const { rows: [{ used }] } = await client.query<{ used: number }>(
+      "SELECT count(*)::int AS used FROM mosee_faf_chats WHERE started_at >= date_trunc('month', now())")
+    if (used >= monthlyLimit) return 'limit'
+    if (open) await client.query('UPDATE mosee_faf_chats SET closed = true WHERE id = $1', [open.id])
+    const { rows } = await client.query<FafChat>(
+      'INSERT INTO mosee_faf_chats (report_id, user_id, cap_cents) VALUES ($1, $2, $3) RETURNING id, session_id',
+      [reportId, userId, capCents])
+    return rows[0]
+  })
+}
+
+/** For a chat that never started, and so cost nothing. */
+export async function dropFafChat(id: string): Promise<void> {
+  await sql`DELETE FROM mosee_faf_chats WHERE id = ${id} AND session_id IS NULL`
+}
+
+/** For one that may have started, but whose session was never heard of. It still counts. */
+export async function closeFafChat(id: string): Promise<void> {
+  await sql`UPDATE mosee_faf_chats SET closed = true WHERE id = ${id}`
+}
+
+export async function setFafChatSession(id: string, sessionId: string): Promise<void> {
+  await sql`UPDATE mosee_faf_chats SET session_id = ${sessionId} WHERE id = ${id}`
+}

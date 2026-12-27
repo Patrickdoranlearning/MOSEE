@@ -590,6 +590,25 @@ def init_database():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_faf_ticker ON mosee_faf_reports(ticker, requested_at DESC)")
     cur.execute("ALTER TABLE mosee_faf_reports ENABLE ROW LEVEL SECURITY")
 
+    # One person's chat with FAF about one report. The words themselves stay with Claude,
+    # in the session. Website only, like the reports.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_faf_chats (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            report_id UUID NOT NULL REFERENCES mosee_faf_reports(id) ON DELETE CASCADE,
+            user_id UUID NOT NULL REFERENCES mosee_users(id) ON DELETE CASCADE,
+            session_id TEXT,
+            started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            closed BOOLEAN NOT NULL DEFAULT false,
+            cap_cents INTEGER NOT NULL
+        )
+    """)
+    cur.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_faf_one_open_chat
+        ON mosee_faf_chats(report_id, user_id) WHERE NOT closed
+    """)
+    cur.execute("ALTER TABLE mosee_faf_chats ENABLE ROW LEVEL SECURITY")
+
     # ─── Wealth Tree Data Tables ─────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_profiles (

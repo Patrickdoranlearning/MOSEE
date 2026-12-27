@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   actions, costPerEuro, expectedReturn, money, middleForSums, named, peerRow, plain, printable, priceToBuy, qualityView,
-  customersMoneyNote, gateResult, returnTable, score, statementTable, survivalRows, usableNotes, verdictReason,
+  canPrint, customersMoneyNote, gateResult, returnTable, score, statementTable, survivalRows, usableNotes, verdictReason,
 } from '../src/lib/report/facts.ts'
 import { axisMoney, axisTicks, labelRows } from '../src/lib/report/charts.ts'
 import { Page } from '../src/lib/report/page.ts'
@@ -191,7 +191,7 @@ test('axes cover the figures and labels never overlap', () => {
 })
 
 /** Everything written on the page, tables included. */
-function words(kind, peers = []) {
+function words(kind, peers = [], faf = null) {
   const seen = []
   const { put, wrap, table } = Page.prototype
   Page.prototype.put = function (text, ...rest) { seen.push(text); return put.call(this, text, ...rest) }
@@ -200,7 +200,7 @@ function words(kind, peers = []) {
     seen.push(...[...(options.head ?? []), ...(options.body ?? [])].flat().map(cell => String(cell?.content ?? cell)))
     return table.call(this, options)
   }
-  try { buildReport(kind, peers) } finally { Object.assign(Page.prototype, { put, wrap, table }) }
+  try { buildReport(kind, peers, faf) } finally { Object.assign(Page.prototype, { put, wrap, table }) }
   return seen.join('\n')
 }
 
@@ -210,6 +210,35 @@ test('a rating from the old rules prints no buy price, return or checks', () => 
   const old = words(changed({ verdict: OLD_RULES, action_items: ['Consider adding'] }))
   for (const advice of [/Consider adding/, /12\.50/, /22\.1%/, /How the rating was reached/, /becomes about/]) assert.doesNotMatch(old, advice)
   assert.match(old, /Do not act on them/)
+})
+
+test("FAF's report is printed with its sources when there is one", () => {
+  const claim = (text, more) => ({ text, source_kind: 'news', source_name: 'The Paper', url: 'https://example.com/a', date: '1 May 2026', quote: `words about ${text}`, ...more })
+  const report = {
+    signal: 'mixed', headline: 'Fares are falling.', dropped: 1,
+    reasons_against: [claim('Fares fell 14%'), claim('Fuel is dear', { quote_checked: false })],
+    reasons_for: [claim('Customers like it')], mosee_may_miss: [], unknowns: ['Staff reviews'],
+    who_to_ring: [{ who: 'A travel agent', question: 'Who is losing customers?' }],
+  }
+  const askedOn = new Date('2026-12-27T20:00:00Z')
+  const text = words(stock, [], { report, askedOn })
+  for (const part of [/27 December 2026/, /Mixed/, /Fares are falling/, /1 claim was removed/, /Fares fell 14%/, /News: The Paper, 1 May 2026/,
+    /could not check this quote/, /Customers like it/, /Staff reviews/, /A travel agent/, /never changes the rating/]) assert.match(text, part)
+  assert.doesNotMatch(text, /figures may miss/)
+  assert.doesNotMatch(words(stock), /FAF/)
+  const japanese = claim('Sales fell', { source_name: '日本経済新聞', quote: '売上高は前年比14%減少' })
+  const other = words(stock, [], { report: { ...report, reasons_against: [japanese] }, askedOn })
+  assert.match(other, /letters this PDF cannot print/)
+  assert.match(other, /News: example\.com, 1 May 2026/)
+  const fine = claim('x', { quote: 'Is it “safe”? Größe – 5 % … ﬁne, Ελλάδα' })
+  assert.match(words(stock, [], { report: { ...report, reasons_against: [fine] }, askedOn }), /Is it .safe.\?/)
+  assert.deepEqual(['Größe Łódź Ελλάδα Цена 5 – 6 €', 'a\u00a0b\u202fc \ufb01ne \u221214'].map(canPrint), [true, true])
+  assert.deepEqual(['Revenue fell by ⅓', '10⁵', 'Tơ', '売上'].map(canPrint), [false, false, false, false])
+  assert.deepEqual(['fell by ⅓ to 1⅔', '10⁵', 'Tơ'].map(printable), ['fell by 1/3 to 1 2/3', '10^5', 'To'])
+  assert.equal(printable('long‑term​ ﬁgure'), 'long-term figure')
+  const long = { ...report, reasons_against: Array.from({ length: 40 }, (_, i) => claim(`Point ${i} `.repeat(20))) }
+  const pdf = Buffer.from(buildReport(stock, [], { report: long, askedOn })).toString('latin1')
+  assert.equal(pdf.match(/https:\/\/example\.com\/a/g).length, 41)
 })
 
 test('a report is made for every kind of stock', () => {

@@ -16,6 +16,7 @@ export const NAVY: Colour = [26, 58, 92]
 export const GOOD: Colour = [0, 108, 16]
 export const BAD: Colour = [185, 28, 28]
 export const WARN: Colour = [146, 84, 0]
+const LINK: Colour = [29, 78, 216]
 /** Chart series, in fixed order. */
 export const SERIES: Colour[] = [[37, 125, 224], [244, 114, 48], [0, 184, 148]]
 
@@ -118,16 +119,27 @@ export class Page {
     this.y += 1.5
   }
 
-  paragraph(text: string, { size = 9, colour = INK, after = 3 }: { size?: number; colour?: Colour; after?: number } = {}) {
-    this.font(size, colour)
+  paragraph(text: string, { size = 9, colour = INK, after = 3, bold = false }: { size?: number; colour?: Colour; after?: number; bold?: boolean } = {}) {
+    const style = bold ? 'bold' : 'normal'
+    this.font(size, colour, style)
     const step = size * 0.44
     for (const line of this.wrap(text, this.width)) {
       this.need(step)
-      this.font(size, colour)
+      this.font(size, colour, style)
       this.pdf.text(line, this.left, this.y + 2)
       this.y += step
     }
     this.y += after
+  }
+
+  /** One line that opens a web page when it is tapped. */
+  link(text: string, url: string) {
+    this.need(4)
+    this.font(8, LINK)
+    const line = this.fit(text, this.width)
+    this.put(line, this.left, this.y + 2)
+    this.pdf.link(this.left, this.y - 0.8, this.textWidth(line), 3.6, { url })
+    this.y += 3.6
   }
 
   /** Bulleted notes in one column. Returns the height used, so two can sit side by side. */

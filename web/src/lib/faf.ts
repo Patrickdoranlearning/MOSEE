@@ -5,6 +5,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { claimFafRun, dropFafRun, failFafRun, finishFafRun, setFafSession, type FafRun } from './db'
 import { fafRequest, SUBMIT_TOOL, type FafSubject } from './faf-agent'
+import type { StockAnalysis } from '@/types/mosee'
 import { checkQuotes, readReport, type FafReport, type SeenPage } from './faf-report'
 
 type SessionEvent = Anthropic.Beta.Sessions.BetaManagedAgentsSessionEvent
@@ -15,7 +16,7 @@ const MAX_SUBMISSIONS = 3
 export const LOST_CONTACT = 'MOSEE lost contact with FAF as it started, so this report is lost. Asking again uses another one.'
 
 /** A limit that is set but makes no sense counts as 0, which stops FAF: never as the default. */
-function wholeNumber(value: string | undefined, fallback: number): number {
+export function wholeNumber(value: string | undefined, fallback: number): number {
   if (!value) return fallback
   const number = Number(value)
   return Number.isInteger(number) && number >= 0 ? number : 0
@@ -24,14 +25,33 @@ function wholeNumber(value: string | undefined, fallback: number): number {
 const capCents = () => wholeNumber(process.env.FAF_MAX_CENTS, 300)
 export const monthlyLimit = () => wholeNumber(process.env.FAF_MONTHLY_REPORTS, 10)
 
-function settings() {
+/** Null when FAF is not set up, or switched off with a limit of 0. */
+export function settings() {
   const { ANTHROPIC_API_KEY, FAF_AGENT_ID, FAF_ENVIRONMENT_ID } = process.env
-  // A limit of 0 switches FAF off.
   return ANTHROPIC_API_KEY && FAF_AGENT_ID && FAF_ENVIRONMENT_ID && capCents() > 0
     ? { agent: FAF_AGENT_ID, environment_id: FAF_ENVIRONMENT_ID }
     : null
 }
 export const fafReady = () => settings() !== null
+
+const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+
+/** What FAF is told about a stock. */
+export function fafSubject(stock: StockAnalysis): FafSubject {
+  const metrics = (stock.all_metrics ?? {}) as Record<string, unknown>
+  const years = (metrics.earnings_audit as { fiscal_years?: unknown } | undefined)?.fiscal_years
+  return {
+    ticker: stock.ticker,
+    companyName: stock.company_name === stock.ticker ? null : stock.company_name ?? null,
+    industry: stock.industry ?? null,
+    country: stock.country ?? null,
+    accountsYear: Array.isArray(years) ? number(years.at(-1)) : null,
+    priceToEarnings: number(metrics.pe_ratio),
+    netCashPerShareUsd: number(metrics.net_cash_per_share),
+    prepaidTakenOut: (metrics.survival_checks as { customers_money?: { basis?: unknown } } | undefined)?.customers_money?.basis === 'reported',
+    priceUsd: number(stock.current_price),
+  }
+}
 
 export async function startFaf(subject: FafSubject, userId: string): Promise<'started' | 'busy' | 'limit' | 'unsure'> {
   const agent = settings()
@@ -69,7 +89,7 @@ export async function startFaf(subject: FafSubject, userId: string): Promise<'st
 }
 
 /** The text of every page and search result FAF was shown. */
-function seenPages(events: SessionEvent[]): SeenPage[] {
+export function seenPages(events: SessionEvent[]): SeenPage[] {
   const opened = new Map<string, string>()
   const pages: SeenPage[] = []
   for (const event of events) {

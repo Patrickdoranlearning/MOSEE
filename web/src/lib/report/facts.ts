@@ -152,11 +152,18 @@ const spelledOut = (text: string) => plain(text)
   .replace(/\bCV (?=\d)/, 'swing in profits ').replace(/\bSGA\/Revenue\b/, 'overheads to sales').replace(/\/yr\b/g, ' a year')
   .replace(/\bn\/a\b/g, 'not known')
 
-/** The report's font holds Latin, Greek and Cyrillic letters. Any other becomes its plain form, or "?". */
+/** The letters the report's font holds: Latin, Greek and Cyrillic, less the few it lacks. */
+const NOT_HELD = /[^\n\x20-\x7e\xa0-\u017f\u0192\u01fa-\u01ff\u0218-\u021b\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u045f€‘’“”–—•…≥≤]/g
+
+/** Any other letter becomes its plain form, or "?". Figures keep their meaning: ⅓ is 1/3 and 10⁵ is 10^5. */
 export function printable(text: string): string {
-  return text.replace(/−/g, '-').replace(/[^\n\x20-\x7e\xa0-\u024f\u0370-\u03ff\u0400-\u045f€‘’“”–—•…≥≤]/g, char =>
-    char.normalize('NFKD').replace(/[^\x20-\x7e]/g, '') || '?')
+  return text.replace(/[−\u2010\u2011]/g, '-').replace(/\u200b/g, '').replace(/(?<=\d)(?=[\u2150-\u215e])/g, ' ').replace(/[\u2070\u2074-\u2079]+/g, power => `^${power.normalize('NFKD')}`)
+    .replace(NOT_HELD, char => char.normalize('NFKD').replace(/\u2044/g, '/').replace(/[^\x20-\x7e]/g, '') || '?')
 }
+
+/** True when the words come out exactly as they are, spacing and joined letters aside. */
+export const canPrint = (text: string) =>
+  text.replace(/[−\s\u200b\u2010\u2011\ufb00-\ufb06]/g, '').search(NOT_HELD) === -1
 
 /** Notes whose figure is not a real number ("inf%") say nothing, so they are left out. */
 export const usableNotes = (notes: string[] | null | undefined): string[] =>

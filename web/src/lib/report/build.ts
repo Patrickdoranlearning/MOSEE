@@ -5,9 +5,10 @@ import {
   type StockAnalysis, type VerdictGate,
 } from '../../types/mosee.ts'
 import { MINIMUM_RETURN } from '../best-returns.ts'
+import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport } from '../faf-report.ts'
 import {
   actions, costPerEuro, DIVIDEND_CAP, exactEnough, expectedReturn, middleForSums, money, named, num, peerRow, percent, plain, priceToBuy, qualityView, rationaleOf,
-  gateResult, RETURN_YEARS, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
+  gateResult, RETURN_YEARS, canPrint, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
 } from './facts.ts'
 import { axisMoney, methodRanges, monthPrices, priceChart, scoreBars, valueLine, yearChart } from './charts.ts'
 import { BAD, GOOD, GREY, INK, LINE, Page, WARN, WASH, type Colour } from './page.ts'
@@ -34,7 +35,10 @@ const right = { halign: 'right' as const }
 const bold = { fontStyle: 'bold' as const }
 const isPositive = (value: number | null | undefined): value is number => value != null && Number.isFinite(value) && value > 0
 
-export function buildReport(saved: StockAnalysis, peers: StockAnalysis[], now = new Date()): ArrayBuffer {
+/** FAF's newest report on the stock, and when it was asked for. */
+export interface FafFindings { report: FafReport; askedOn: Date }
+
+export function buildReport(saved: StockAnalysis, peers: StockAnalysis[], faf: FafFindings | null = null, now = new Date()): ArrayBuffer {
   // Reading the row already does this. Done again here, so no caller can print advice from the old rules.
   const stock = hideOldRating({ ...saved }) as unknown as StockAnalysis
   const page = new Page()
@@ -49,6 +53,7 @@ export function buildReport(saved: StockAnalysis, peers: StockAnalysis[], now = 
   safety(page, metrics)
   owners(page, metrics)
   competitors(page, stock, peers)
+  if (faf) scuttlebutt(page, faf)
   figures(page, stock, metrics)
   notes(page, stock, now)
 
@@ -445,7 +450,52 @@ function competitors(page: Page, stock: StockAnalysis, peers: StockAnalysis[]) {
   })
 }
 
-// ── 6. The figures ─────────────────────────────────────────────────────────
+// ── 6. Scuttlebutt ─────────────────────────────────────────────────────────
+
+const SIGNAL_COLOUR: Record<FafReport['signal'], Colour> = { warning: BAD, mixed: WARN, clean: GOOD, not_enough_found: GREY }
+
+/** What FAF found, with the page and the words behind each point. */
+function scuttlebutt(page: Page, { report, askedOn }: FafFindings) {
+  const asked = askedOn.toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })
+  page.title('Scuttlebutt: what FAF found', 45)
+  page.paragraph(`FAF is MOSEE's AI researcher. It was asked on ${asked}. MOSEE checks each quote against the page or search result FAF read, but not that FAF understood it. This never changes the rating.`,
+    { size: 8.5, colour: GREY, after: 2 })
+  page.paragraph(SIGNALS[report.signal], { size: 11, colour: SIGNAL_COLOUR[report.signal], bold: true, after: 0.5 })
+  page.paragraph(report.headline, { size: 10, after: report.dropped ? 1 : 4 })
+  if (report.dropped) {
+    page.paragraph(`${report.dropped} ${report.dropped === 1 ? 'claim was' : 'claims were'} removed because the quote was not found. The summary above may still lean on ${report.dropped === 1 ? 'it' : 'them'}.`,
+      { size: 8, colour: GREY, after: 4 })
+  }
+  const claims = (heading: string, list: FafClaim[]) => {
+    if (!list.length) return
+    page.heading(heading)
+    for (const claim of list) {
+      // The point, its source and the start of its quote stay on one page.
+      page.need(16)
+      page.paragraph(claim.text, { after: 0.4 })
+      const source = canPrint(claim.source_name) ? claim.source_name : new URL(claim.url).hostname
+      page.link(`${SOURCE_KINDS[claim.source_kind]}: ${source}, ${claim.date}`, claim.url)
+      page.paragraph(`${canPrint(claim.quote) ? `“${claim.quote}”` : 'The quote is in letters this PDF cannot print. Open the link to read it.'}${claim.quote_checked === false ? ' (MOSEE could not check this quote.)' : ''}`, { size: 8, colour: GREY, after: 2.8 })
+    }
+  }
+  claims('Reasons not to buy', report.reasons_against)
+  claims('Reasons to like it', report.reasons_for)
+  claims("What MOSEE's figures may miss", report.mosee_may_miss)
+  if (report.unknowns.length) {
+    page.heading('What FAF could not find')
+    for (const unknown of report.unknowns) page.paragraph(unknown, { after: 1.2 })
+    page.y += 2
+  }
+  if (report.who_to_ring.length) {
+    page.heading('Who to ring')
+    page.table({
+      body: report.who_to_ring.map(({ who, question }) => [{ content: who, styles: bold }, question]),
+      columnStyles: { 0: { cellWidth: 50 } },
+    })
+  }
+}
+
+// ── 7. The figures ─────────────────────────────────────────────────────────
 
 function figures(page: Page, stock: StockAnalysis, metrics: Metrics) {
   const table = statementTable(metrics)

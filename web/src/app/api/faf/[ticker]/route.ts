@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { countFafRunsThisMonth, getFafRuns, getStockAnalysis } from '@/lib/db'
-import { advanceFaf, fafReady, LOST_CONTACT, monthlyLimit, startFaf, type FafProgress } from '@/lib/faf'
+import { advanceFaf, fafReady, fafSubject, LOST_CONTACT, monthlyLimit, startFaf, type FafProgress } from '@/lib/faf'
 import { parseTicker } from '@/lib/ticker'
 
 export const maxDuration = 60
@@ -67,19 +67,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const stock = await getStockAnalysis(ticker)
     if (!stock) return refuse('MOSEE has no analysis of this stock yet.', 404)
-    const metrics = (stock.all_metrics ?? {}) as Record<string, unknown>
-    const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
-    const years = (metrics.earnings_audit as { fiscal_years?: unknown } | undefined)?.fiscal_years
-    const outcome = await startFaf({
-      ticker: stock.ticker,
-      companyName: stock.company_name === stock.ticker ? null : stock.company_name ?? null,
-      industry: stock.industry ?? null,
-      country: stock.country ?? null,
-      accountsYear: Array.isArray(years) ? number(years.at(-1)) : null,
-      priceToEarnings: number(metrics.pe_ratio),
-      netCashPerShareUsd: number(metrics.net_cash_per_share),
-      priceUsd: number(stock.current_price),
-    }, session.user.id)
+    const outcome = await startFaf(fafSubject(stock), session.user.id)
     if (outcome === 'limit') return refuse('FAF has used all its reports for this month.', 429)
     if (outcome === 'unsure') return refuse(LOST_CONTACT, 502)
     // Already running is what the person asked for, so the page simply starts watching it.

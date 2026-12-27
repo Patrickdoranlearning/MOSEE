@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { FAF_AGENT, fafRequest, SUBMIT_TOOL } from '../src/lib/faf-agent.ts'
+import { chatBrief, FAF_AGENT, fafForChat, fafRequest, SUBMIT_TOOL } from '../src/lib/faf-agent.ts'
+import { replyBlocks, unseenLinks } from '../src/lib/faf-reply.ts'
 import { checkQuotes, readReport } from '../src/lib/faf-report.ts'
 
 const claim = (over = {}) => ({
@@ -123,4 +124,43 @@ test('unknown figures are called unknown, never zero', () => {
   }, '2026-12-27')
   assert.match(text, /Price: unknown a share/)
   assert.doesNotMatch(text, /null|NaN|0\.00/)
+})
+
+test('a chat answer is read into paragraphs, lists, bold and links', () => {
+  const blocks = replyBlocks('**Cash is thin.** See [the **results**](https://a.com/x_(1)?b=2).\nStill here.\n\n- one\n\n- **two [b](https://b.com)**\n\n## Last')
+  assert.deepEqual(blocks, [
+    { list: false, lines: [
+      [{ text: 'Cash is thin.', bold: true }, { text: ' See ' }, { text: 'the results', url: 'https://a.com/x_(1)?b=2' }, { text: '.' }],
+      [{ text: 'Still here.' }],
+    ] },
+    { list: true, lines: [[{ text: 'one' }], [{ text: 'two ', bold: true }, { text: 'b', bold: true, url: 'https://b.com' }]] },
+    { list: false, lines: [[{ text: 'Last' }]] },
+  ])
+  assert.deepEqual(replyBlocks('a\n\nb').length, 2)
+  // Nothing but a web address can become a link, and code stays as text.
+  const plain = '[x](javascript:alert(1)) <img src=x onerror=alert(1)> 2 * 3 ** 4'
+  assert.equal(replyBlocks(plain)[0].lines[0].map(piece => piece.text).join(''), plain)
+  assert.ok(replyBlocks(plain)[0].lines[0].every(piece => !piece.url))
+})
+
+test('a link FAF never saw is found out', () => {
+  const seen = ['https://www.jet2plc.com/results/', 'https://b.com/?id=1']
+  assert.deepEqual(unseenLinks('[a](https://jet2plc.com/results?utm_source=x#p2) [b](https://b.com/?id=1)', seen), [])
+  for (const near of ['http://b.com/?id=1', 'https://jet2plc.com/results//', 'https://b.com:8080/?id=1', 'https://b.com/?ID=1', 'https://jet2plc.com/Results']) assert.deepEqual(unseenLinks(`[a](${near})`, seen), [near])
+  assert.deepEqual(unseenLinks('[a](https://jet2plc.com/invented) [b](https://b.com/?id=2)', seen), ['https://jet2plc.com/invented', 'https://b.com/?id=2'])
+})
+
+test('in a chat FAF can read the web and nothing else, and gets the report', () => {
+  const chat = fafForChat('agent_1')
+  assert.deepEqual(chat.tools.map(tool => tool.type), ['agent_toolset_20260401'])
+  assert.equal(chat.tools[0].default_config.enabled, false)
+  assert.deepEqual(chat.tools[0].configs.map(tool => tool.name), ['web_search', 'web_fetch'])
+  assert.match(chat.system, /Never tell the reader to buy or sell/)
+  const subject = { ticker: 'JET2.L', companyName: 'Jet2 plc', industry: null, country: null, accountsYear: 2026, priceToEarnings: 6.1, netCashPerShareUsd: 12.3, priceUsd: 17.2 }
+  const brief = chatBrief(subject, { verdict: 'WATCHLIST', summary: 'Wait', buyBelowUsd: null, middleValueUsd: 30, held: ['Survival: not known'] },
+    { headline: 'Fares are falling.' }, '2026-12-27', '2026-12-28')
+  for (const part of [/Jet2 plc/, /WATCHLIST \(Wait\)/, /Buys below: none/, /30\.00 a share/, /Survival: not known/, /Fares are falling/, /2026-12-27/]) assert.match(brief, part)
+  assert.ok(!brief.startsWith('Research this company'))
+  assert.match(brief, /still includes any money customers have paid/)
+  assert.match(fafRequest({ ...subject, prepaidTakenOut: true }, '2026-12-28'), /already taken out/)
 })

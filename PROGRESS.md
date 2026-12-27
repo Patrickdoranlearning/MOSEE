@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Talk to FAF, and FAF in the PDF
+
+- **Chat** under FAF's report: ask anything about it. FAF answers from the report, looks up what is not there, links each fact and never says buy or sell. A link to a page FAF never saw is shown as "source not found" and cannot be tapped
+- **PDF**: the report's section has every point, its source as a link, its quote, what FAF could not find and who to ring. Signed-in people only, as on the site
+- **Real chat on Jet2** (throwaway database): two answers in 10 and 6 seconds, for 4 cents together. FAF disagreed with "2 billion in net cash, so surely it is safe?"
+- **Checked**: 145 web tests (with the CSV upload), 17 cases against a pretend Claude and a throwaway Postgres (two people, two tabs, both limits, refused, lost and missing answers, a stopped chat), 14 browser checks at 390px and 1280px, the PDF read page by page
+- **Astra**: 8 faults, then 7 smaller ones on the second look, all fixed (Astra has not seen the last fixes). Among them: FAF was told net cash still held customers' money after `own-cash-1` took it out, the PDF printed "⅓" as "13", a second person signing in on the same screen could still see the first one's chat, a monthly limit of 0 did not stop open chats, and two pages leaving the same finished chat started two new ones
+- **Cost of reports so far**: $1.01 (Innoviva, live), and $0.50 and $1.14 in tests on Jet2. Patrick will ask FAF only before buying. About two thirds of the Innoviva cost was reading long pages
+
 ## 2026-12-27 — Upload a CSV from any broker
 
 - **What**: My Money reads a broker's CSV, holdings or trades, by its column headings. The person sees every stock before it is saved, and can replace or add to what is there.
