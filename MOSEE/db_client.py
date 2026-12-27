@@ -861,7 +861,7 @@ class MOSEEDatabaseClient:
         Start an on-demand run, or return None if this ticker (or max_active others)
         is already running. The check has to live in the database: website requests
         can land on different servers. A run older than stale_minutes died unfinished
-        (the website stops one at 2 minutes) and no longer blocks.
+        (the website stops one at 2 minutes); it is marked failed and no longer blocks.
         """
         conn = self._get_conn()
         with conn.cursor() as cur:
@@ -869,17 +869,25 @@ class MOSEEDatabaseClient:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext('mosee_on_demand'))")
             cur.execute(
                 """
+                UPDATE mosee_analysis_runs
+                SET status = 'failed', error_message = 'Stopped before finishing', finished_at = now()
+                WHERE kind = 'on_demand' AND status = 'running'
+                  AND started_at <= now() - make_interval(mins => %s)
+                """,
+                (stale_minutes,),
+            )
+            cur.execute(
+                """
                 SELECT count(*) AS active,
                        count(*) FILTER (WHERE scope->>'ticker' = %s) AS same_ticker
                 FROM mosee_analysis_runs
                 WHERE kind = 'on_demand' AND status = 'running'
-                  AND started_at > now() - make_interval(mins => %s)
                 """,
-                (ticker, stale_minutes),
+                (ticker,),
             )
             row = cur.fetchone()
             if row['same_ticker'] or row['active'] >= max_active:
-                conn.rollback()
+                conn.commit()
                 return None
             cur.execute(
                 """

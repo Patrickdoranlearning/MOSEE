@@ -20,7 +20,8 @@ async function runRemoteAnalysis(service: { url: string; key: string }, ticker: 
     cache: 'no-store',
   })
   const result = await response.json().catch(() => null)
-  if (!result?.status) {
+  // A 401 here means the two projects' keys differ, not that the user is signed out.
+  if (!result?.status || response.status === 401) {
     console.error(`[analyze/${ticker}] analysis service returned ${response.status}`)
     return NextResponse.json(
       { status: 'error', error: 'The analysis did not finish. Please try again in a few minutes.' },

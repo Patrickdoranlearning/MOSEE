@@ -28,7 +28,7 @@ def run(monkeypatch):
             if isinstance(result, Exception):
                 raise result
             return result
-        monkeypatch.setattr("MOSEE.db_client.MOSEEDatabaseClient", lambda: db)
+        monkeypatch.setattr("MOSEE.db_client.MOSEEDatabaseClient", db if callable(db) else lambda: db)
         monkeypatch.setattr("MOSEE.analysis_runner.run_single_analysis", engine)
         monkeypatch.setattr("MOSEE.data_retrieval.market_data.get_ticker_info", lambda t: {})
         return mod.run_on_demand("KO"), calls
@@ -70,6 +70,16 @@ def test_crash_closes_the_run_as_failed(run):
 def test_unreachable_database_still_runs_engine_but_reports_unsaved(run):
     out, calls = run(FakeDB(claim=RuntimeError("down")))
     assert calls[0]["db_client"] is None and out["status"] == "error"
+
+
+def test_database_back_in_time_for_the_save_is_still_closed(run, monkeypatch):
+    first, second = FakeDB(claim=RuntimeError("down")), FakeDB(saved=False)
+    second.start_analysis_run = lambda **kw: "run-2"
+    clients = iter([first, second])
+    monkeypatch.setattr(mod, "log", lambda m: None)
+    out, _ = run(lambda: next(clients))
+    assert out["status"] == "error" and first.closed and second.closed
+    assert second.completed == [("run-2", 0, "Could not save the analysis")]
 
 
 def test_service_key(monkeypatch):

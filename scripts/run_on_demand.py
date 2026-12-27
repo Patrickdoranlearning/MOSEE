@@ -135,8 +135,9 @@ def _analyse_and_save(ticker: str, db, run_id, scope: dict) -> dict:
     # Save to database
     log("Saving to database...")
     saved = False
+    opened_here = db is None  # the caller closes the connection it opened, not this one
     try:
-        if db is None:
+        if opened_here:
             db = MOSEEDatabaseClient()
         if run_id is None:
             run_id = db.start_analysis_run(kind='on_demand', scope=scope)
@@ -160,6 +161,15 @@ def _analyse_and_save(ticker: str, db, run_id, scope: dict) -> dict:
 
     except Exception as e:
         log(f"Warning: Database save failed: {e}")
+    finally:
+        if opened_here and db is not None:
+            try:
+                if run_id and not saved:
+                    db._get_conn().rollback()
+                    db.complete_analysis_run(run_id, 0, error_message="Could not save the analysis")
+            except Exception as e:
+                log(f"Warning: could not mark run as failed: {e}")
+            db.close()
 
     # The page reads the database, so an unsaved result must not report success.
     if not saved:
