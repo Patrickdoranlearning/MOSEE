@@ -555,6 +555,31 @@ def init_database():
     """)
     cur.execute("ALTER TABLE mosee_user_picks ENABLE ROW LEVEL SECURITY")
 
+    # FAF: the AI scuttlebutt reports. Only the website reads or writes them
+    # (web/src/lib/db.ts), and the engine must never use one in a rating.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS mosee_faf_reports (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            ticker TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'done', 'failed')),
+            session_id TEXT,
+            requested_by UUID REFERENCES mosee_users(id) ON DELETE SET NULL,
+            requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            finished_at TIMESTAMPTZ,
+            report JSONB,
+            error TEXT,
+            cap_cents INTEGER NOT NULL,
+            cost_cents INTEGER
+        )
+    """)
+    # At most one report in progress for each stock.
+    cur.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_faf_one_running
+        ON mosee_faf_reports(ticker) WHERE status = 'running'
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_faf_ticker ON mosee_faf_reports(ticker, requested_at DESC)")
+    cur.execute("ALTER TABLE mosee_faf_reports ENABLE ROW LEVEL SECURITY")
+
     # ─── Wealth Tree Data Tables ─────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS wt_profiles (

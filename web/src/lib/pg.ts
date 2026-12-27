@@ -5,7 +5,7 @@
  * parameter, never SQL text. `sql.query(text, params)` runs a prepared string.
  */
 
-import { Pool, type QueryResult, type QueryResultRow } from 'pg'
+import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg'
 import { SUPABASE_CA } from './supabase-ca'
 
 let pool: Pool | undefined
@@ -48,21 +48,19 @@ async function query<Row extends QueryResultRow = QueryResultRow>(
     // setting left by another one stays behind. The refused write changed nothing, so
     // repeat it in a transaction that states what it needs.
     if ((error as { code?: string })?.code !== READ_ONLY_TRANSACTION) throw error
-    return writeInTransaction<Row>(text, params)
+    return inTransaction(client => client.query<Row>(text, params))
   }
 }
 
 const READ_ONLY_TRANSACTION = '25006'
 
-async function writeInTransaction<Row extends QueryResultRow>(
-  text: string,
-  params: unknown[],
-): Promise<QueryResult<Row>> {
+/** Runs several statements as one: all of them are saved, or none. */
+export async function inTransaction<Result>(work: (client: PoolClient) => Promise<Result>): Promise<Result> {
   const client = await getPool().connect()
   let failure: Error | undefined
   try {
     await client.query('BEGIN READ WRITE')
-    const result = await client.query<Row>(text, params)
+    const result = await work(client)
     await client.query('COMMIT')
     return result
   } catch (error) {

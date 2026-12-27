@@ -17,6 +17,7 @@ import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
 import { ConfidenceBreakdown } from './ConfidenceBreakdown'
 import { RunAnalysisPage } from './RunAnalysisPage'
 import { AnnualReportAnalysis } from './AnnualReportAnalysis'
+import { FafPanel } from './FafPanel'
 import { StockPageTabs } from './StockPageTabs'
 import { CompetitorAnalysis } from './CompetitorAnalysis'
 import { SnapshotSection as SnapshotSectionClient } from './SnapshotSection'
@@ -145,6 +146,8 @@ export default async function StockDetailPage({ params }: PageProps) {
       <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2 mb-6 text-sm text-blue-700">
         MOSEE analyses companies as <strong>5-10 year investments</strong>. Reports reflect long-term fundamentals, not short-term price movements.
       </div>
+
+      <FafPanel ticker={stock.ticker} />
 
       {/* Tabbed Content */}
       <StockPageTabs

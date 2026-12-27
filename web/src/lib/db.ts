@@ -5,8 +5,9 @@
  * written by the Python weekly analysis scripts.
  */
 
-import { sql } from '@/lib/pg'
+import { inTransaction, sql } from '@/lib/pg'
 import { withCompanyDetails } from '@/lib/company-names'
+import type { FafReport } from '@/lib/faf-report'
 import { hideInsurerValue, hideOldRating, OLD_RULES, withMosee } from '@/types/mosee'
 import type { StockAnalysis, StockRow, TopPick, StockRawData, RawFinancialStatement, Verdict, QCAssessment } from '@/types/mosee'
 
@@ -648,4 +649,85 @@ export async function addUserPick(userId: string, ticker: string): Promise<void>
 
 export async function removeUserPick(userId: string, ticker: string): Promise<void> {
   await sql`DELETE FROM mosee_user_picks WHERE user_id = ${userId} AND ticker = ${ticker}`
+}
+
+// ─── FAF: AI scuttlebutt reports (mosee_faf_reports) ───────────────────────
+
+export interface FafRun {
+  id: string
+  ticker: string
+  status: 'running' | 'done' | 'failed'
+  session_id: string | null
+  requested_at: Date
+  finished_at: Date | null
+  report: FafReport | null
+  error: string | null
+}
+
+/** The newest report for a stock, and the newest finished one. */
+export async function getFafRuns(ticker: string): Promise<{ latest: FafRun | null; finished: FafRun | null }> {
+  const { rows } = await sql<FafRun>`
+    (SELECT id, ticker, status, session_id, requested_at, finished_at, report, error
+     FROM mosee_faf_reports WHERE ticker = ${ticker}
+     ORDER BY requested_at DESC LIMIT 1)
+    UNION
+    (SELECT id, ticker, status, session_id, requested_at, finished_at, report, error
+     FROM mosee_faf_reports WHERE ticker = ${ticker} AND status = 'done'
+     ORDER BY requested_at DESC LIMIT 1)
+    ORDER BY requested_at DESC
+  `
+  return { latest: rows[0] ?? null, finished: rows.find(row => row.status === 'done') ?? null }
+}
+
+export async function countFafRunsThisMonth(): Promise<number> {
+  const { rows } = await sql`
+    SELECT count(*)::int AS n FROM mosee_faf_reports WHERE requested_at >= date_trunc('month', now())
+  `
+  return Number(rows[0].n)
+}
+
+/** Reserves a report. Failed ones count towards the month, because they cost money too. */
+export async function claimFafRun(
+  ticker: string, userId: string, capCents: number, monthlyLimit: number,
+): Promise<{ id: string } | 'busy' | 'limit'> {
+  return inTransaction(async client => {
+    // One request at a time, so two people cannot both take the month's last report.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('mosee_faf_reports'))")
+    const { rows: [now] } = await client.query<{ busy: boolean; used: number }>(`
+      SELECT EXISTS (SELECT 1 FROM mosee_faf_reports WHERE ticker = $1 AND status = 'running') AS busy,
+             (SELECT count(*)::int FROM mosee_faf_reports WHERE requested_at >= date_trunc('month', now())) AS used
+    `, [ticker])
+    if (now.busy) return 'busy'
+    if (now.used >= monthlyLimit) return 'limit'
+    const { rows } = await client.query<{ id: string }>(
+      'INSERT INTO mosee_faf_reports (ticker, requested_by, cap_cents) VALUES ($1, $2, $3) RETURNING id',
+      [ticker, userId, capCents])
+    return rows[0]
+  })
+}
+
+/** For a report that never started, and so cost nothing. */
+export async function dropFafRun(id: string): Promise<void> {
+  await sql`DELETE FROM mosee_faf_reports WHERE id = ${id} AND session_id IS NULL`
+}
+
+export async function setFafSession(id: string, sessionId: string): Promise<void> {
+  await sql`UPDATE mosee_faf_reports SET session_id = ${sessionId} WHERE id = ${id}`
+}
+
+// Two open pages can both find the report finished. Only the first one saves it.
+export async function finishFafRun(id: string, report: FafReport, costCents: number | null): Promise<void> {
+  await sql`
+    UPDATE mosee_faf_reports
+    SET status = 'done', finished_at = now(), report = ${JSON.stringify(report)}::jsonb, cost_cents = ${costCents}
+    WHERE id = ${id} AND status = 'running'
+  `
+}
+
+export async function failFafRun(id: string, error: string, costCents: number | null): Promise<void> {
+  await sql`
+    UPDATE mosee_faf_reports
+    SET status = 'failed', finished_at = now(), error = ${error}, cost_cents = ${costCents}
+    WHERE id = ${id} AND status = 'running'
+  `
 }

@@ -34,6 +34,21 @@
 - **Where**: `MAX_BUY_OVER_CAUTIOUS` in `MOSEE/constants.py`; `buy_price_basis` in the saved rating says which limit set the price.
 - **Known**: saved ratings keep their old buy price until the nightly refresh re-rates them.
 
+### 2026-12-27 — Scuttlebutt button, FAF (branch `job/faf`, not released)
+- **From**: Patrick: "lets have a scuttlebutt button - We will call our AI - FAF". Details in `PROGRESS.md`.
+- **Where**: who FAF is, `web/src/lib/faf-agent.ts`; running it, `faf.ts`; checking its quotes, `faf-report.ts`; the card, `app/stock/[ticker]/FafPanel.tsx`; table `mosee_faf_reports`.
+- **To release, in this order**: (1) Claude Console key with credit in `web/.env.local`; (2) `node scripts/setup-faf.mjs` from `web/`, which prints two ids; (3) `ANTHROPIC_API_KEY`, `FAF_AGENT_ID` and `FAF_ENVIRONMENT_ID` in Vercel; (4) create `mosee_faf_reports` live with the website's own login; (5) push. Without the three settings the card stays hidden.
+- **Limits**: `FAF_MAX_CENTS` (default 300, one report) and `FAF_MONTHLY_REPORTS` (default 10, everyone together; failed ones count).
+- **Keep**: FAF never feeds a rating. It has web search and web fetch only, because it reads pages written by strangers. After editing `faf-agent.ts`, run the setup script again.
+- **Not tested**: a real Claude run. Real cost and report quality are unknown until the first one.
+
+### 2026-12-27 — Customers' prepaid money counted as the company's cash (study only, nothing changed)
+- **Problem**: net cash is cash less debt, so a tour operator's customer deposits look like its own savings. Used in the debt check, the Lynch score and "Net Cash/Share" on the page.
+- **Study** (4,664 non-financial stocks, saved figures, today's rules, prepaid money taken out of cash): no rating changes either way. **A**, only Yahoo's "Current Deferred Revenue" line: 61 of 1,325 stocks stop passing the debt check, and Jet2 is missed because Yahoo has no such line for it. **B**, that line, or else current liabilities less debt, payables, accruals and provisions: 238 stop passing, Jet2 among them.
+- **B is only a ceiling**: where the real line is known, B is within 10% of it for half the stocks and at least twice it for a quarter. For Jet2 it gives 2,161.6m against a reported 2,142.3m (GBP).
+- **Why it matters later**: good, cheap stocks held back only by short accounts (Jet2, Gree 000651.SZ, 0752.HK) would pass the debt check on money that may be customers'. Settle this before adding longer foreign accounts.
+- **Next**: Patrick to choose, then `jimmy methodology`. The registry entry "Net cash passes the debt check" is affected.
+
 ### 2026-12-27 — 50c buy price (branch `job/fifty-cent-buy`)
 - **From**: Patrick: "yes, build the 50c buy price and earnings check". Details and counts in `PROGRESS.md`.
 - **Where**: `BUY_PRICE_FRACTION`, `DEEP_DISCOUNT_FRACTION` and `MIN_BUY_QUALITY` in `MOSEE/constants.py`, used by `_determine_verdict` and `generate_mosee_intelligence`. The site tells old and new ratings apart with `usesHalfValue` (`web/src/types/mosee.ts`).
