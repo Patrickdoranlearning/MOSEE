@@ -2,12 +2,11 @@
 
 ## RESUME POINT
 
-- **Phone app** *(2026-12-27)*: built and tested on branch `job/mobile-app` (lane `~/mosee-lanes/mobile-app`), **not pushed and not live**. See the handoff below.
-- **Current state** *(2026-12-27)*: `b1816a6` on `main`, pushed. Re-Analyse works on the live site through a second Vercel project, `mosee-analysis`. The first full refresh has been through the universe: 6,210 of 7,049 stocks have a rating from 22 December or later.
+- **Current state** *(2026-12-27)*: `df41dc8` on `main`, pushed and live. MOSEE installs as a phone app (PWA), and the live site was checked at phone size on the Chrome and Safari engines. 6,229 stocks have a saved rating.
 - **What's next**: work out why **no stock is rated BUY, STRONG BUY or ACCUMULATE** in the full refresh (SELL 2,630, WATCHLIST 1,450, INSUFFICIENT DATA 1,235, REDUCE 764, HOLD 131). Decide how much is price, missing data, or gates that are too strict. Any rule change goes through `jimmy methodology`.
-- **Blockers / known state**: 839 stocks have no fresh rating (the 26 December run tried 786 and saved 278; failures not investigated). `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh. The leaked freecurrencyapi key (D1) is not confirmed as rotated. Another session has uncommitted work in the `search-and-picks` lane.
-- **Standing rules**: Never push without an explicit ask. Schema changes land in Python and TypeScript together. Methodology changes need quant-reviewer and a before/after comparison. One analysis engine: never fork `run_single_analysis`. Do not delete the `job/steady-growth` lane (Patrick has not ruled on it).
-- **Intentional leftovers**: stocks with no saved analysis cannot be run from the live site (`/api/preview` needs Python). Database connections have no connect timeout, so a hung database uses the full 2 minutes. Older items: confidence-scale unification, `numeric.py`, error-envelope sweep, dead code, web lint debt.
+- **Blockers / known state**: the app has not been tried on a real phone. Sign-in has no limit on password attempts. `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh and "Update now" on Picks cannot work live. 839 stocks had no fresh rating after the 26 December run (786 tried, 278 saved; failures not investigated). The leaked freecurrencyapi key (D1) is not confirmed as rotated. The "Currency issues" session has uncommitted engine work in the main folder.
+- **Standing rules**: Never push without an explicit ask. Scripts read the live database on port 5432, never the website's 6543 pool with a session-wide setting. Schema changes land in Python and TypeScript together. Methodology changes need quant-reviewer and a before/after comparison. One analysis engine: never fork `run_single_analysis`. Do not delete the `job/steady-growth` lane (Patrick has not ruled on it).
+- **Intentional leftovers**: stocks with no saved analysis cannot be run from the live site (`/api/preview` needs Python). Signed-in routes still return raw error text. The public update status still closes dead runs when read. Older items: confidence-scale unification, `numeric.py`, error-envelope sweep, dead code, web lint debt (20 errors).
 
 ---
 
@@ -22,7 +21,7 @@
 
 ## Session Handoffs
 
-### 2026-12-27 — MOSEE as a phone app, and production fixes (branch `job/mobile-app`)
+### 2026-12-27 — MOSEE as a phone app, and production fixes (`8d5f075`, `df41dc8`, live)
 - **What it is**: an installable web app (PWA). On a phone: browser menu or Share button, then "Add to Home Screen". No app store. Plan and measurements: `plans/completed/MINI-mobile-app.md`.
 - **One stock list**: `getStockList()` in `db.ts` replaced four list queries. Pages render 50 rows; `/api/stocks` sends the rest once, by column, and `use-stock-list.ts` shares it between pages and search. Filters and sorting stay locked until the full list is in, because results from part of it mislead. Figures are never rounded on the way.
 - **Phone layout**: below 1280px the menu is a tab bar (`SiteNav.tsx`); below 768px tables become rows (`StockRowCard.tsx`).

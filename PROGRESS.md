@@ -6,8 +6,9 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
-## 2026-12-27 — MOSEE as a phone app, and production fixes (branch `job/mobile-app`, not live yet)
+## 2026-12-27 — MOSEE as a phone app, and production fixes (live)
 
+- `8d5f075`, `df41dc8`, pushed 2026-12-27, Vercel production READY. validator: pass with notes; its one real point (raw error text on three more public routes) fixed before the push. Registry +1
 - Installs on iPhone and Android from the browser: icons, tab bar, phone stock lists, back button, "No connection" page
 - One shared stock list instead of all 6,229 stocks inside every page. Screener page 5.9 MB to about 0.2 MB. First visit on a simulated iPhone 2.4-3.1 MB to 0.3-0.8 MB
 - Every figure compared with the old lists on the live database: 0 differences, same order

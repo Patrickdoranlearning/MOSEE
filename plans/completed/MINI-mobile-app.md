@@ -1,6 +1,6 @@
 # MINI: MOSEE as a phone app, and production fixes
 
-**Status**: Built and tested 2026-12-27 on branch `job/mobile-app`; not live yet
+**Status**: Live 2026-12-27 (`8d5f075`, `df41dc8`)
 **Goal**: MOSEE installs on a phone from the browser, fits the screen, loads fast on mobile data, and does not fail silently in production.
 
 ## Decision: installable web app (PWA)
