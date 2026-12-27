@@ -81,6 +81,15 @@ def test_prepaid_money_reaches_the_checks_and_net_cash(inputs):
     assert reported['survival_checks']['customers_money'] == dict(amount=8, basis='reported', doubtful=[])
     assert reported['net_cash_per_share'] == pytest.approx(.7)
     assert reported['survival_checks']['net_debt'] == before['survival_checks']['net_debt'] == -15
+    saved = [m['financial_statements']['balance_sheet']['customers_money'] for m in (before, ceiling, reported)]
+    assert [[row['value'] for row in rows] for rows in saved] == [[], [12] * 4, [8] * 4]
+
+
+def test_a_banks_deferred_lines_are_not_saved_as_customers_money(inputs, monkeypatch):
+    from MOSEE import analysis_runner
+    inputs['balance_sheet_statements'].loc['Current Deferred Revenue'] = 8.
+    monkeypatch.setattr(analysis_runner, '_is_unmodeled_financial', lambda *_: True)
+    assert analyze()['all_metrics']['financial_statements']['balance_sheet']['customers_money'] == []
 
 
 def test_same_year_debt_components_and_investments(inputs):

@@ -6,6 +6,15 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — The card's debt sign leaves out customers' money (NOT live)
+
+- **What**: the debt sign on the "weaker than it was" card counted money customers paid in advance as the company's own cash. Now an "OK" that depends on that money reads "Not known", and the card gives the years to repay without it. As in the rating's own check, it never makes the sign "worse".
+- **Like with like**: each year's own balance sheet is used, on one basis (Yahoo's figure, or the most it could be). One lighter year without the money is enough to keep the "OK", because "worse" takes two heavy years.
+- **Saved**: `financial_statements.balance_sheet.customers_money`, one figure a year. No database column, no rating change.
+- **Measured** on the saved balance sheets of 6,228 stocks: 96 debt signs go from OK to not known, none to worse. One headline changes (EGCO.BK, no signs to cannot tell). The card shows the second figure on 2,328 stocks. Jet2 stays OK: 0.2 years to repay without customers' money.
+- **Limit**: without a reported figure the ceiling can hold other things, such as rebates owed, so "may be customers' money" is a maybe.
+- **Checked**: 996 Python and 116 web tests, build.
+
 ## 2026-12-27 — Talk to FAF, and FAF in the PDF
 
 - **Chat** under FAF's report: ask anything about it. FAF answers from the report, looks up what is not there, links each fact and never says buy or sell. A link to a page FAF never saw is shown as "source not found" and cannot be tapped

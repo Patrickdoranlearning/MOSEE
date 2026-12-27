@@ -112,14 +112,40 @@ def _level(name: str, series: Dict[int, float], last_year, points: float, share:
     return _sign(name, OK, detail, len(run) - RECENT_YEARS)
 
 
-def _debt(debt, cash, ebitda, last_year) -> Dict[str, Any]:
+def _years_to_repay(owed: Dict[int, float], ebitda: Dict[int, float]) -> Dict[int, float]:
+    return {year: 0.0 if net <= 0 else net / ebitda[year] if ebitda[year] > 0 else math.inf
+            for year, net in owed.items() if net <= 0 or year in ebitda}
+
+
+def _show(load: float) -> str:
+    return "no operating profit to cover it" if math.isinf(load) else f"{load:.1f}"
+
+
+def _debt(debt, cash, ebitda, last_year, prepaid) -> Dict[str, Any]:
+    """Money customers paid in advance is not the company's own cash. As in `survival_checks`,
+    a pass that depends on it is "unknown", and it never makes a sign "worse"."""
+    sign = _debt_sign(debt, cash, ebitda, last_year)
+    own = {y: cash[y] - min(prepaid[y], max(cash[y], 0.0)) for y in set(cash) & set(prepaid)}
+    if sign["status"] != OK or last_year not in own:
+        return sign
+    full, load = (_years_to_repay({y: debt[y] - held[y] for y in set(debt) & set(held)}, ebitda)
+                  for held in (cash, own))
+    recent = {y: load[y] for y in (last_year - 1, last_year) if y in load}
+    without = " and ".join(f"{_show(load[y])} in {y}" for y in recent if _show(load[y]) != _show(full[y]))
+    # "Worse" takes DEBT_LEVEL in both years, so one lighter year settles it, even without a history.
+    settled = not math.isinf(recent.get(last_year, math.inf)) and min(recent.values()) < DEBT_LEVEL
+    if not settled and _debt_sign(debt, own, ebitda, last_year)["status"] != OK:
+        sign["status"] = UNKNOWN
+        sign["detail"] += ". The cash may be customers' money, paid in advance" + (without and f". Without it: {without}")
+    elif without:
+        sign["detail"] += f". Without money customers may have paid in advance: {without}"
+    return sign
+
+
+def _debt_sign(debt, cash, ebitda, last_year) -> Dict[str, Any]:
     name = "Debt"
-    load, owed = {}, {y: debt[y] - cash[y] for y in set(debt) & set(cash)}
-    for year, net in owed.items():
-        if net <= 0:
-            load[year] = 0.0
-        elif year in ebitda:
-            load[year] = net / ebitda[year] if ebitda[year] > 0 else math.inf
+    owed = {y: debt[y] - cash[y] for y in set(debt) & set(cash)}
+    load = _years_to_repay(owed, ebitda)
     if owed and last_year is not None and max(owed) > last_year:
         return _sign(name, UNKNOWN, f"The balance sheet is for {max(owed)}, the profit figures stop at {last_year}")
     run = _run(load, last_year)
@@ -128,10 +154,8 @@ def _debt(debt, cash, ebitda, last_year) -> Dict[str, Any]:
     earlier, recent = run[:-RECENT_YEARS], [load[y] for y in run[-RECENT_YEARS:]]
     usual, usually_owed = median(load[y] for y in earlier), median(owed[y] for y in earlier)
 
-    def show(value):
-        return "no operating profit to cover it" if math.isinf(value) else f"{value:.1f}"
-    detail = (f"Years of operating profit (before depreciation) to repay net debt: {show(recent[0])} then "
-              f"{show(recent[1])} in {run[-2]} and {run[-1]}, usually {show(usual)}")
+    detail = (f"Years of operating profit (before depreciation) to repay net debt: {_show(recent[0])} then "
+              f"{_show(recent[1])} in {run[-2]} and {run[-1]}, usually {_show(usual)}")
     grew = usually_owed <= 0 or all(
         _at_least(owed[y] / usually_owed - 1, DEBT_GROWTH) for y in run[-RECENT_YEARS:])
     if grew and all(_at_least(r, DEBT_LEVEL) and _at_least(r - usual, DEBT_RISE) for r in recent):
@@ -183,7 +207,7 @@ def check_deterioration(metrics: Dict[str, Any]) -> Dict[str, Any]:
         f"{p['name']}: {p['detail']}" for p in parts if p["status"] == status) or "Not enough yearly figures",
         min((p["earlier"] for p in parts if p["status"] == status), default=0))
     signs = [_sales(sales, last, metrics.get("reporting_currency")), profit,
-             _debt(debt, _years(bs.get("cash_and_investments")), ebitda, last)]
+             _debt(debt, _years(bs.get("cash_and_investments")), ebitda, last, _years(bs.get("customers_money")))]
     worse = sum(s["status"] == WORSE for s in signs)
     # New borrowing also lowers the return on capital. Unless profit fell too, that is one cause.
     if signs[2]["status"] == WORSE and [p["status"] == WORSE for p in parts] == [False, True, False] \

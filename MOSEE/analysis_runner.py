@@ -1040,6 +1040,8 @@ def run_single_analysis(
                 'latest_year': int(str(balance_sheet.columns[-1])[:4]),
                 'cash_on_hand': balance_sheet_dic['cash_onhand'],
                 'cash_and_investments': series_to_yearly(balance_sheet_dic['cash_and_investments']),
+                # Paid in advance: Yahoo's figure, or else the most it could be. For the debt sign.
+                'customers_money': [] if unmodeled else series_to_yearly(balance_sheet_dic['customers_money_by_year']),
                 # QC 1.7: per-year cash. The historic enterprise-value band needs cash
                 # as a SERIES — EV is a sum, and reusing today's cash for every past
                 # year is silently wrong precisely when cash is moving (the capitulation

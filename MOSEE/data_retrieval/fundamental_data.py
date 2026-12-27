@@ -475,6 +475,16 @@ def customers_money(balance_sheet) -> Tuple[Optional[float], Optional[float]]:
     return None, max(0., liabilities - owed - sum(max(0., amount) for amount in known))
 
 
+def customers_money_by_year(balance_sheet) -> pd.Series:
+    """`customers_money` for each year, on the same basis as the latest one.
+
+    A year with only the other basis is left out: a reported figure and a ceiling do not compare.
+    """
+    found = [customers_money(balance_sheet.iloc[:, [i]]) for i in range(balance_sheet.shape[1])]
+    basis = 0 if found and found[-1][0] is not None else 1
+    return pd.Series([pair[basis] for pair in found], index=balance_sheet.columns, dtype=float)
+
+
 def balance_sheet_data_dic(balance_sheet_statements):
     """
     This function will extract certain assets and liabilities of interest from the balance sheet statement
@@ -588,6 +598,7 @@ def balance_sheet_data_dic(balance_sheet_statements):
     balance_sheet['cash_and_investments'] = liquid
     balance_sheet['cash_onhand'] = cash_onhand
     balance_sheet['customers_money'] = customers_money(balance_sheet_statements)
+    balance_sheet['customers_money_by_year'] = customers_money_by_year(balance_sheet_statements)
     # current_assets / current_liabilities / total_debt / stockholders_equity
     # are stored as None when absent so the metric scalars propagate "unknown".
     balance_sheet['current_assets'] = current_assets

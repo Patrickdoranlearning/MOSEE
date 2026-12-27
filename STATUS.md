@@ -21,6 +21,11 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — The card's debt sign leaves out customers' money (branch `job/card-own-cash`, NOT live)
+- **From**: Patrick: "yes, fix the prepaid cash gap in the card".
+- **Where**: `_debt` in `MOSEE/scoring/deterioration.py`, `customers_money_by_year` in `fundamental_data.py`. Stocks need a refresh first: older saved ratings hold no yearly figure and keep the old sign.
+- **Next, Patrick's call**: whether to put it live.
+
 ### 2026-12-27 — CSV upload on My Money (branch `job/csv-upload`, `d1200a3`)
 - **From**: Patrick: "we should be able to upload csv's", then "yes, put it live".
 - **Where**: reading the file, `web/src/lib/broker-file.ts` (browser); finding the stock, `find-listing.ts`; replace or add, `mergePosition` in `holdings.ts`; saving, `importShares` in `wealth-tree-db.ts`; screens, `ImportShares.tsx` and `ImportReview.tsx`.
@@ -229,7 +234,6 @@
 - Checks: **133 tests green** (55 -> 133), compileall OK, tsc OK, next build OK, eslint unchanged at its pre-existing 30 errors/11 warnings.
 - **Phase 4 (AI narrative layer) NOT built** — gated on `PLAN-qualitative-moat.md` + model spend, and the EDGAR path is 10-K-only so it would unlock `qc_total` for INTC and no European name. Left out deliberately.
 - **Nothing committed.** Registry entries not yet added (Pillar 2 needs Patrick's approval). Open decisions for Patrick: OQ1 (the 90/100 split — implemented as recommended), the 3-of-3 structural-decline rule that currently rejects INTC, and whether to accept the outcomes UNIQUE-constraint swap (safe + idempotent, table currently empty).
-
 
 *(Wrap-up Pillar 4 appends detailed session summaries here, newest on top. The RESUME POINT block above is rewritten each session — it is the 5-bullet TL;DR the next session reads first.)*
 

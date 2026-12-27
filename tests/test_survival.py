@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from MOSEE.analysis_runner import _earnings_basis
-from MOSEE.data_retrieval.fundamental_data import customers_money, income_statement_data_dic
+from MOSEE.data_retrieval.fundamental_data import customers_money, customers_money_by_year, income_statement_data_dic
 from MOSEE.mosee_intelligence import generate_mosee_intelligence, compute_implied_annual_return
 from MOSEE.scoring.quality_capitulation import survival_checks
 
@@ -298,6 +298,19 @@ def test_customers_money_from_a_balance_sheet():
     assert customers_money(sheet(**{'Current Liabilities': 100., 'Payables': 30., 'Current Accrued Expenses': 20.})) == (None, 50)
     assert customers_money(sheet(**{'Current Liabilities': 100., 'Payables And Accrued Expenses': 50., 'Payables': 30.,
                                     'Current Accrued Expenses': 20.})) == (None, 50)
+
+
+def test_customers_money_by_year_keeps_to_one_basis():
+    def years(**rows):
+        return customers_money_by_year(pd.DataFrame(rows, index=pd.to_datetime(['2024-03-31', '2025-03-31', '2026-03-31'])).T)
+    lines = {'Current Liabilities': [100., 100., 100.], 'Payables': [30., 40., 50.]}
+    nan = float('nan')
+    assert years(**lines).tolist() == [70, 60, 50]
+    assert years(**lines, **{'Current Deferred Revenue': [5., 6., 7.]}).tolist() == [5, 6, 7]
+    # A reported figure and a ceiling do not compare, so the odd year out is not known.
+    assert years(**lines, **{'Current Deferred Revenue': [nan, 6., 7.]}).fillna(-1).tolist() == [-1, 6, 7]
+    assert years(**lines, **{'Current Deferred Revenue': [5., 6., nan]}).fillna(-1).tolist() == [-1, -1, 50]
+    assert years(**{'Total Assets': [1., 2., 3.]}).isna().all()
 
 
 @pytest.mark.parametrize('rows', [

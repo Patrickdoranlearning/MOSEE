@@ -11,11 +11,12 @@ def rows(values, last=LAST):
 
 
 def company(sales=(100,) * 7, gross=(.4,) * 7, margin=(.2,) * 7, ebit=(20,) * 7, equity=(100,) * 7,
-            debt=(20,) * 7, cash=(10,) * 7, depreciation=(5,) * 7, last=LAST, **extra):
+            debt=(20,) * 7, cash=(10,) * 7, depreciation=(5,) * 7, prepaid=(), last=LAST, **extra):
     return dict(industry='Software', reporting_currency='USD', financial_statements=dict(
         income_statement=dict(latest_year=last, revenue=rows(sales), gross_margin=rows(gross),
                               operating_margin=rows(margin), ebit=rows(ebit)),
-        balance_sheet=dict(stockholders_equity=rows(equity), total_debt=rows(debt), cash_and_investments=rows(cash)),
+        balance_sheet=dict(stockholders_equity=rows(equity), total_debt=rows(debt), cash_and_investments=rows(cash),
+                           customers_money=rows(prepaid)),
         cash_flow=dict(depreciation=rows(depreciation))), **extra)
 
 
@@ -282,3 +283,50 @@ def test_a_lower_return_without_new_debt_is_still_a_sign():
     result = check_deterioration(company(equity=(100,) * 5 + (220, 220)))
     assert signs(result) == {'Sales': 'ok', 'Profitability': 'worse', 'Debt': 'ok'}
     assert result['worse'] == 1 and result['status'] == 'one sign'
+
+
+# Debt 100 with 100 of cash: no net debt as reported. Operating profit before depreciation is 25 a year.
+RICH = dict(debt=(100,) * 7, cash=(100,) * 7)
+
+
+@pytest.mark.parametrize('case,expected', [
+    (dict(prepaid=(0,) * 5 + (75, 75)), 'unknown'),            # 3.0 years without it, 0.0 before
+    (dict(prepaid=(75,) * 7), 'ok'),                           # always held as much: nothing got heavier
+    (dict(prepaid=(0,) * 5 + (49, 75)), 'ok'),                 # 1.96 years in one of the two: not worse
+    (dict(prepaid=(0,) * 5 + (50, 75)), 'unknown'),            # exactly 2.0
+    (dict(prepaid=(75, 75)), 'unknown'),                       # heavy, and no history to compare with
+    (dict(prepaid=(75,)), 'unknown'),
+    (dict(prepaid=(49, 75)), 'ok'),                            # one lighter year settles it without a history
+    (dict(prepaid=(49,)), 'ok'),                               # light in the latest year settles it
+    (dict(prepaid=(75, None)), 'ok'),                          # nothing known for the latest year: as before
+    (dict(prepaid=(0,) * 5 + (10, 10), ebit=(20,) * 5 + (20, -9)), 'unknown'),  # and no profit to cover it
+    (dict(prepaid=(0,) * 5 + (900, 900), debt=(0,) * 7), 'ok'),  # never more than the cash there is
+])
+def test_an_ok_that_rests_on_customers_money_is_not_known(case, expected):
+    assert signs(check_deterioration(company(**{**RICH, **case})))['Debt'] == expected
+
+
+def test_customers_money_shows_both_figures():
+    result = check_deterioration(company(**RICH, prepaid=(0,) * 5 + (60, 75)))
+    text = detail(result, 'Debt')
+    assert '0.0 then 0.0 in 2024 and 2025' in text and "may be customers' money" in text
+    assert text.endswith('Without it: 2.4 in 2024 and 3.0 in 2025')
+    fine = detail(check_deterioration(company(**RICH, prepaid=(0,) * 6 + (25,))), 'Debt')
+    assert fine.endswith('Without money customers may have paid in advance: 1.0 in 2025') and 'The cash' not in fine
+    assert 'customers' not in detail(check_deterioration(company(**RICH, prepaid=(0,) * 7)), 'Debt')
+    assert 'customers' not in detail(check_deterioration(company(prepaid=(5,) * 7, debt=(0,) * 7)), 'Debt')
+
+
+def test_customers_money_never_makes_debt_worse_or_better():
+    heavier = dict(debt=(20,) * 5 + (90, 100))
+    for prepaid in ((), (0,) * 5 + (10, 10), (10,) * 7):
+        assert signs(check_deterioration(company(**heavier, prepaid=prepaid)))['Debt'] == 'worse'
+    unknown = company(ebit=(20,) * 5 + (-9, -9))
+    unknown['financial_statements']['balance_sheet']['customers_money'] = rows((5,) * 7)
+    assert signs(check_deterioration(unknown))['Debt'] == 'unknown'
+
+
+def test_no_signs_is_lost_when_debt_was_the_second_test():
+    case = dict(**RICH, sales=(100,) * 3)
+    assert check_deterioration(company(**case))['status'] == 'no signs'
+    assert check_deterioration(company(**case, prepaid=(0,) * 5 + (75, 75)))['status'] == 'cannot tell'
