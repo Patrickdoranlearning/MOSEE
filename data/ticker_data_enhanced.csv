@@ -7048,3 +7048,1346 @@ GECC,extra_small,United States,Asset Management,USD,USD,Great Elm Capital Corp.
 IDR,extra_small,United States,Gold,USD,USD,"Idaho Strategic Resources, Inc."
 SML.NZ,extra_small,New Zealand,Packaged Foods,NZD,NZD,Synlait Milk Limited
 TSBX,extra_small,United States,Biotechnology,USD,USD,
+LATO-B.ST,large,Sweden,Conglomerates,SEK,SEK,Investment AB Latour (publ)
+SAVE.ST,medium,Sweden,Capital Markets,SEK,SEK,Nordnet AB (publ)
+SECT-B.ST,medium,Sweden,Medical Devices,SEK,SEK,Sectra AB (publ)
+AZA.ST,medium,Sweden,Banks - Regional,SEK,SEK,Avanza Bank Holding AB (publ)
+MYCR.ST,medium,Sweden,Specialty Industrial Machinery,SEK,SEK,Mycronic AB (publ)
+NOBA.ST,medium,Sweden,Banks - Diversified,SEK,SEK,NOBA Bank Group AB (publ)
+CAMX.ST,medium,Sweden,Biotechnology,SEK,SEK,Camurus AB (publ)
+LAGR-B.ST,medium,Sweden,Conglomerates,SEK,SEK,Lagercrantz Group AB (publ)
+MCOV-B.ST,medium,Sweden,Medical Care Facilities,EUR,SEK,Medicover AB (publ)
+ASMDEE-B.ST,medium,Sweden,Leisure,EUR,SEK,Asmodee Group AB (publ)
+PNDX-B.ST,medium,Sweden,Real Estate Services,SEK,SEK,Pandox AB (publ)
+CLAS-B.ST,medium,Sweden,Specialty Retail,SEK,SEK,Clas Ohlson AB (publ)
+BIOA-B.ST,medium,Sweden,Biotechnology,SEK,SEK,BioArctic AB (publ)
+BRAV.ST,medium,Sweden,Engineering & Construction,SEK,SEK,Bravida Holding AB (publ)
+ROKO-B.ST,medium,Sweden,Asset Management,SEK,SEK,Röko AB (publ)
+ASKER.ST,medium,Sweden,Medical Distribution,SEK,SEK,Asker Healthcare Group AB (publ)
+CATE.ST,medium,Sweden,Real Estate - Diversified,SEK,SEK,Catena AB (publ)
+WALL-B.ST,medium,Sweden,Real Estate Services,SEK,SEK,Wallenstam AB (publ)
+HMS.ST,medium,Sweden,Communication Equipment,SEK,SEK,HMS Networks AB (publ)
+WIHL.ST,medium,Sweden,Real Estate Services,SEK,SEK,Wihlborgs Fastigheter AB (publ)
+YUBICO.ST,medium,Sweden,Software - Infrastructure,SEK,SEK,Yubico AB (publ)
+ALLEI.ST,medium,Sweden,Steel,SEK,SEK,Alleima AB (publ)
+BURE.ST,medium,Sweden,Asset Management,SEK,SEK,Bure Equity AB (publ)
+BUFAB.ST,medium,Sweden,Industrial Distribution,SEK,SEK,Bufab AB (publ)
+HUFV-A.ST,medium,Sweden,Real Estate Services,SEK,SEK,Hufvudstaden AB (publ)
+THULE.ST,medium,Sweden,Leisure,SEK,SEK,Thule Group AB (publ)
+SHOT.ST,medium,Sweden,Lodging,SEK,SEK,Scandic Hotels Group AB (publ)
+OEM-B.ST,medium,Sweden,Industrial Distribution,SEK,SEK,OEM International AB (publ)
+VIMIAN.ST,medium,Sweden,Diagnostics & Research,EUR,SEK,Vimian Group AB (publ)
+ALIF-B.ST,medium,Sweden,Medical Instruments & Supplies,SEK,SEK,AddLife AB (publ)
+FABG.ST,medium,Sweden,Real Estate Services,SEK,SEK,Fabege AB (publ)
+AQ.ST,medium,Sweden,Electrical Equipment & Parts,SEK,SEK,AQ Group AB (publ)
+INTEA-B.ST,medium,Sweden,Real Estate Services,SEK,SEK,Intea Fastigheter AB (publ)
+BEIA-B.ST,medium,Sweden,Specialty Industrial Machinery,SEK,SEK,Beijer Alma AB (publ)
+ATT.ST,small,Sweden,Medical Care Facilities,SEK,SEK,Attendo AB (publ)
+STOR-B.ST,small,Sweden,Conglomerates,SEK,SEK,Storskogen Group AB (publ)
+BONEX.ST,small,Sweden,Medical Instruments & Supplies,SEK,SEK,Bonesupport Holding AB (publ)
+PUBLI.ST,small,Sweden,Real Estate Services,SEK,SEK,PPI Public Property Invest AB (publ)
+AMBEA.ST,small,Sweden,Medical Care Facilities,SEK,SEK,Ambea AB (publ)
+VITR.ST,small,Sweden,Medical Devices,SEK,SEK,Vitrolife AB (publ)
+GRNG.ST,small,Sweden,Aluminum,SEK,SEK,Gränges AB (publ)
+HOFI.ST,small,Sweden,Credit Services,SEK,SEK,Hoist Finance AB (publ)
+SILEX.ST,small,Sweden,Semiconductor Equipment & Materials,SEK,SEK,Silex Microsystems AB (publ)
+ATRLJ-B.ST,small,Sweden,Real Estate - Development,SEK,SEK,Atrium Ljungberg AB (publ)
+SYSR.ST,small,Sweden,Building Products & Equipment,SEK,SEK,Systemair AB (publ)
+EPRO-B.ST,small,Sweden,Specialty Industrial Machinery,SEK,SEK,Electrolux Professional AB (publ)
+ALTRA.ST,small,Sweden,Real Estate Services,SEK,SEK,Altra Fastigheter AB (publ)
+NP3.ST,small,Sweden,Real Estate Services,SEK,SEK,NP3 Fastigheter AB (publ)
+HACK.ST,small,Sweden,Electronic Gaming & Multimedia,EUR,SEK,Hacksaw AB (publ)
+RATO-B.ST,small,Sweden,Engineering & Construction,SEK,SEK,Ratos AB (publ)
+SKIS-B.ST,small,Sweden,Resorts & Casinos,SEK,SEK,SkiStar AB (publ)
+AFRY.ST,small,Sweden,Engineering & Construction,SEK,SEK,AFRY AB (publ)
+NOLA-B.ST,small,Sweden,Medical Devices,SEK,SEK,Nolato AB (publ)
+BILI-A.ST,small,Sweden,Auto & Truck Dealerships,SEK,SEK,Bilia AB (publ)
+AVARDA.ST,small,Sweden,Banks - Diversified,SEK,SEK,Avarda Bank AB (publ)
+NCAB.ST,small,Sweden,Electronic Components,SEK,SEK,NCAB Group AB (publ)
+MILDEF.ST,small,Sweden,Aerospace & Defense,SEK,SEK,MilDef Group AB (publ)
+ALIG.ST,small,Sweden,Specialty Industrial Machinery,SEK,SEK,Alimak Group AB (publ)
+ACAD.ST,small,Sweden,Education & Training Services,SEK,SEK,AcadeMedia AB (publ)
+NEWA-B.ST,small,Sweden,Specialty Retail,SEK,SEK,New Wave Group AB (publ)
+NORION.ST,small,Sweden,Banks - Regional,SEK,SEK,Norion Bank AB (publ)
+RUSTA.ST,small,Sweden,Discount Stores,SEK,SEK,Rusta AB (publ)
+MIPS.ST,small,Sweden,Leisure,SEK,SEK,Mips AB (publ)
+CRED-A.ST,small,Sweden,Asset Management,SEK,SEK,Creades AB
+INSTAL.ST,small,Sweden,Engineering & Construction,SEK,SEK,Instalco AB (publ)
+BIOG-B.ST,small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,BioGaia AB (publ)
+VSURE.ST,large,United Kingdom,Security & Protection Services,EUR,EUR,Verisure plc
+APOTEA.ST,small,Sweden,Pharmaceutical Retailers,SEK,SEK,Apotea AB (publ)
+VIT-B.ST,small,Sweden,Software - Application,SEK,SEK,Vitec Software Group AB (publ)
+SCST.ST,small,Sweden,Packaged Foods,SEK,SEK,Scandi Standard AB (publ)
+CIBUS.ST,small,Sweden,Real Estate - Diversified,EUR,SEK,Cibus Real Estate AB (publ)
+SVEAF-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Sveafastigheter AB (publ)
+SLP-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Swedish Logistic Property AB (publ)
+BOOZT.ST,small,Denmark,Apparel Retail,SEK,SEK,Boozt AB (publ)
+HANZA.ST,small,Sweden,Electronic Components,SEK,SEK,Hanza AB (publ)
+ARJO-B.ST,small,Sweden,Medical Distribution,SEK,SEK,Arjo AB (publ)
+INWI.ST,small,Sweden,Building Products & Equipment,SEK,SEK,Inwido AB (publ)
+SDIP-B.ST,small,Sweden,Conglomerates,SEK,SEK,Sdiptech AB (publ)
+STORY-B.ST,small,Sweden,Publishing,SEK,SEK,Storytel AB (publ)
+LIAB.ST,small,Sweden,Building Products & Equipment,SEK,SEK,Lindab International AB (publ)
+JM.ST,small,Sweden,Residential Construction,SEK,SEK,JM AB (publ)
+DIOS.ST,small,Sweden,Real Estate - Diversified,SEK,SEK,Diös Fastigheter AB (publ)
+TROAX.ST,small,Sweden,Metal Fabrication,EUR,SEK,Troax Group AB (publ)
+LOGI-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Logistea AB (publ)
+VBG-B.ST,small,Sweden,Auto Parts,SEK,SEK,VBG Group AB (publ)
+SYNSAM.ST,small,Sweden,Medical Instruments & Supplies,SEK,SEK,Synsam AB (publ)
+MCAP.ST,small,Sweden,Medical Devices,SEK,SEK,MedCap AB (publ)
+KAR.ST,small,Sweden,Specialty Business Services,SEK,SEK,Karnov Group AB (publ)
+DOM.ST,small,Sweden,Leisure,SEK,SEK,Dometic Group AB (publ)
+DYVOX.ST,small,Sweden,Medical Instruments & Supplies,SEK,SEK,Dynavox Group AB (publ)
+PLAZ-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Platzer Fastigheter Holding AB (publ)
+ANOD-B.ST,small,Sweden,Information Technology Services,SEK,SEK,Addnode Group AB (publ)
+ENGCON-B.ST,small,Sweden,Farm & Heavy Construction Machinery,SEK,SEK,engcon AB (publ)
+FPAR-A.ST,small,Sweden,Real Estate - Diversified,SEK,SEK,FastPartner AB (publ)
+BERG-B.ST,small,Sweden,Conglomerates,SEK,SEK,Bergman & Beving AB (publ)
+SVOL-B.ST,small,Sweden,Asset Management,SEK,SEK,Svolder AB (publ)
+SKFVER-B.ST,small,Sweden,Auto Parts,,SEK,SKF Vertevo AB ser. B
+ORES.ST,small,Sweden,Asset Management,SEK,SEK,Investment AB Öresund (publ)
+RVRC.ST,small,Sweden,Apparel Retail,SEK,SEK,RVRC Group AB
+INTRUM.ST,small,Sweden,Credit Services,SEK,SEK,Intrum AB (publ)
+EMIL-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Fastighetsbolaget Emilshus AB (publ)
+VISC.ST,small,Sweden,Other Industrial Metals & Mining,SEK,SEK,Gruvaktiebolaget Viscaria (publ)
+BTS-B.ST,small,Sweden,Consulting Services,SEK,SEK,BTS Group AB (publ)
+XVIVO.ST,small,Sweden,Medical Devices,SEK,SEK,Xvivo Perfusion AB (publ)
+ALLIGO-B.ST,small,Sweden,Industrial Distribution,SEK,SEK,Alligo AB (publ)
+STEF-B.ST,small,Sweden,Real Estate - Diversified,SEK,SEK,Stendörren Fastigheter AB (publ)
+MORROW.ST,small,Sweden,Banks - Regional,SEK,SEK,Morrow Bank AB (publ)
+NYAB.ST,small,Sweden,Engineering & Construction,EUR,SEK,Nyab AB (publ)
+ACAST.ST,small,Sweden,Entertainment,SEK,SEK,Acast AB (publ)
+CEVI.ST,small,Sweden,Medical Devices,SEK,SEK,CellaVision AB (publ)
+COOR.ST,small,Sweden,Specialty Business Services,SEK,SEK,Coor Service Management Holding AB (publ)
+SALIX.ST,small,Sweden,Industrial Distribution,SEK,SEK,Salix Group AB (publ)
+RAY-B.ST,small,Sweden,Health Information Services,SEK,SEK,RaySearch Laboratories AB (publ)
+NMAN.ST,small,Sweden,Specialty Industrial Machinery,SEK,SEK,Nederman Holding AB (publ)
+EGTX.ST,small,Sweden,Biotechnology,SEK,SEK,Egetis Therapeutics AB (publ)
+GOTL-B.ST,small,Sweden,Marine Shipping,SEK,SEK,Rederiaktiebolaget Gotland (publ)
+PRISMA.ST,small,Sweden,Real Estate - Development,SEK,SEK,Prisma Properties AB (publ)
+FLAT-B.ST,small,Sweden,Asset Management,SEK,SEK,Flat Capital AB (publ)
+EPEN.ST,small,Sweden,Communication Equipment,SEK,SEK,Ependion AB
+HAYPP.ST,small,Sweden,Tobacco,SEK,SEK,Haypp Group AB (publ)
+FMM-B.ST,small,Sweden,Building Products & Equipment,SEK,SEK,FM Mattsson AB (publ)
+ZZ-B.ST,small,Sweden,Packaged Foods,SEK,SEK,Zinzino AB (publ)
+HASKO-B.ST,small,Sweden,Industrial Distribution,SEK,SEK,Hasko Invest AB (publ)
+EAST.ST,small,Sweden,Real Estate Services,EUR,SEK,Eastnine AB (publ)
+KARNEL-B.ST,small,Sweden,Conglomerates,SEK,SEK,Karnell Group AB (publ)
+COFFEE-B.ST,small,Sweden,Electronic Gaming & Multimedia,SEK,SEK,Coffee Stain Group AB (publ)
+SIVE.ST,small,Sweden,Semiconductors,SEK,SEK,Sivers Semiconductors AB (publ)
+LINC.ST,small,Sweden,Asset Management,SEK,SEK,Linc AB
+NOTE.ST,small,Sweden,Electronic Components,SEK,SEK,NOTE AB (publ)
+BHG.ST,small,Sweden,Internet Retail,SEK,SEK,BHG Group AB (publ)
+KAMBI.ST,small,Malta,Gambling,EUR,SEK,Kambi Group plc
+SBB-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Samhällsbyggnadsbolaget i Norden AB (publ)
+ITAB.ST,small,Sweden,Business Equipment & Supplies,SEK,SEK,ITAB Group AB (publ)
+HEBA-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Heba Fastighets AB (publ)
+OVZON.ST,small,Sweden,Telecom Services,SEK,SEK,Ovzon AB (publ)
+JOMA.ST,small,Sweden,Real Estate - Diversified,SEK,SEK,John Mattson Fastighetsföretagen AB (publ)
+HEM.ST,small,Sweden,Internet Content & Information,SEK,SEK,Hemnet Group AB (publ)
+PACT.ST,small,Sweden,Information Technology Services,SEK,SEK,Proact IT Group AB (publ)
+ENITY.ST,small,Sweden,Mortgage Finance,SEK,SEK,Enity Holding AB (publ)
+SUS.ST,small,Sweden,Health Information Services,SEK,SEK,Surgical Science Sweden AB (publ)
+NIVI-B.ST,small,Sweden,Real Estate Services,SEK,SEK,Nivika Fastigheter AB (publ)
+SFAST.ST,small,Sweden,Real Estate Services,SEK,SEK,Stenhus Fastigheter i Norden AB (publ)
+NREST.ST,small,Sweden,Restaurants,SEK,SEK,Nordrest Holding AB (publ)
+BMAX.ST,small,Sweden,Home Improvement Retail,SEK,SEK,Byggmax Group AB (publ)
+TRAC-B.ST,small,Sweden,Asset Management,SEK,SEK,AB Traction
+KNOW.ST,small,Sweden,Information Technology Services,SEK,SEK,Knowit AB (publ)
+IDUN-B.ST,small,Sweden,Asset Management,SEK,SEK,Idun Industrier AB (publ)
+NTECH.ST,small,Sweden,Software - Infrastructure,SEK,SEK,Stockholm Nordtech Group AB
+TRIAN-B.ST,small,Sweden,Real Estate - Diversified,SEK,SEK,Fastighets AB Trianon (publ)
+REJL-B.ST,small,Sweden,Consulting Services,SEK,SEK,Rejlers AB (publ)
+LIME.ST,small,Sweden,Software - Application,SEK,SEK,Lime Technologies AB (publ)
+LMGAB.ST,small,Sweden,Engineering & Construction,SEK,SEK,Linjemontage i Grästorp AB
+BESQAB.ST,small,Sweden,Real Estate - Development,SEK,SEK,Besqab AB (publ)
+VICO.ST,small,Sweden,Biotechnology,SEK,SEK,Vicore Pharma Holding AB (publ)
+TEQ.ST,small,Sweden,Conglomerates,SEK,SEK,Teqnion AB (publ)
+SVED-B.ST,extra_small,Sweden,Building Products & Equipment,SEK,SEK,Svedbergs Group AB (publ)
+SECARE.ST,extra_small,Sweden,Packaged Foods,SEK,SEK,Swedencare AB (publ)
+DUNI.ST,extra_small,Sweden,Textile Manufacturing,SEK,SEK,Duni AB (publ)
+CLAV.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Clavister Holding AB (publ.)
+MEKO.ST,extra_small,Sweden,Auto Parts,SEK,SEK,Meko AB (publ)
+ABSO.ST,extra_small,Sweden,Pollution & Treatment Controls,SEK,SEK,Absolent Air Care Group AB (publ)
+HNSA.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Hansa Biopharma AB (publ)
+SMCRT.ST,extra_small,Sweden,Software - Application,SEK,SEK,SmartCraft Group AB (publ)
+HUMBLE.ST,extra_small,Sweden,Packaged Foods,SEK,SEK,Humble Group AB (publ)
+XANO-B.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,XANO Industri AB (publ)
+CORE-B.ST,extra_small,Sweden,Real Estate - Diversified,SEK,SEK,Corem Property Group AB (publ)
+SLEEP.ST,extra_small,Sweden,Software - Application,SEK,SEK,Sleep Cycle AB (publ)
+ELTEL.ST,extra_small,Sweden,Telecom Services,EUR,SEK,Eltel AB (publ)
+BRIN-B.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Brinova Fastigheter AB (publ)
+VERT-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Vertiseit AB (publ)
+WSG.ST,extra_small,Sweden,Leisure,SEK,SEK,WS WeSports Group AB (publ)
+NEOBO.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Neobo Fastigheter AB (publ)
+BONAV-B.ST,extra_small,Sweden,Residential Construction,SEK,SEK,Bonava AB (publ)
+KFAST-B.ST,extra_small,Sweden,Residential Construction,SEK,SEK,K-Fast Holding AB (publ)
+VOLO.ST,extra_small,Sweden,Conglomerates,SEK,SEK,Volati AB (publ)
+ELAN-B.ST,extra_small,Sweden,Integrated Freight & Logistics,SEK,SEK,Elanders AB (publ)
+MSAB-B.ST,extra_small,Sweden,Software - Application,SEK,SEK,Micro Systemation AB (publ)
+SFAB.ST,extra_small,Sweden,Insurance - Specialty,SEK,SEK,Solid Försäkringsaktiebolag (publ)
+KABE-B.ST,extra_small,Sweden,Recreational Vehicles,SEK,SEK,KABE Group AB (publ.)
+GOMX.ST,extra_small,Denmark,Aerospace & Defense,SEK,SEK,GomSpace Group AB (publ)
+STIL.ST,extra_small,Sweden,Medical Instruments & Supplies,SEK,SEK,Stille AB (publ)
+AGROUP.ST,extra_small,Sweden,Real Estate - Development,SEK,SEK,Arlandastad Group AB (publ)
+VNV.ST,extra_small,Sweden,Asset Management,USD,SEK,VNV Global AB (publ)
+DUST.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Dustin Group AB (publ)
+KBC.ST,extra_small,Sweden,Specialty Chemicals,SEK,SEK,KB Components AB (publ)
+CTT.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,CTT Systems AB (publ)
+VSSAB-B.ST,extra_small,Sweden,Marine Shipping,SEK,SEK,Viking Supply Ships AB (publ)
+BULTEN.ST,extra_small,Sweden,Auto Parts,SEK,SEK,Bulten AB (publ)
+BYGGP.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,ByggPartner Gruppen AB (publ)
+NANEXA.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,Nanexa AB (publ)
+FNM.ST,extra_small,Sweden,Industrial Distribution,SEK,SEK,Ferronordic AB (publ)
+LYKO-A.ST,extra_small,Sweden,Household & Personal Products,SEK,SEK,Lyko Group AB (publ)
+FAG.ST,extra_small,Sweden,Electrical Equipment & Parts,SEK,SEK,Fagerhult Group AB (publ.)
+NOBI.ST,extra_small,Sweden,"Furnishings, Fixtures & Appliances",SEK,SEK,Nobia AB (publ)
+INISS-B.ST,extra_small,Sweden,Electronic Components,SEK,SEK,Inission AB (publ)
+CARA.ST,extra_small,Sweden,Health Information Services,SEK,SEK,Carasent AB (publ)
+KJELL.ST,extra_small,Sweden,Consumer Electronics,SEK,SEK,Kjell Group AB (publ)
+RUG.ST,extra_small,Sweden,Home Improvement Retail,SEK,SEK,RugVista Group AB (publ)
+ELLOS.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Ellos Holding AB (publ)
+GENO.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Genovis AB (publ.)
+SIVI.ST,extra_small,Sweden,Utilities - Regulated Electric,SEK,SEK,Siljansvik AB (publ)
+EXS.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Exsitec Holding AB (publ)
+SVIK.ST,extra_small,Sweden,Waste Management,SEK,SEK,Studsvik AB (publ)
+VEFAB.ST,extra_small,Sweden,Asset Management,USD,SEK,VEF AB (publ)
+PAX.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Paxman AB (publ)
+SEYE.ST,extra_small,Sweden,Software - Application,SEK,SEK,Smart Eye AB (publ)
+MSON-B.ST,extra_small,Sweden,Packaged Foods,SEK,SEK,Midsona AB (publ)
+GPG.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Genova Property Group AB (publ)
+KEOC.ST,extra_small,Sweden,Software - Application,USD,SEK,Keo Capital AB (publ)
+EPIS-B.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Episurf Medical AB (publ)
+CYNCA.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Cynca Nordic AB (publ)
+BICO.ST,extra_small,Sweden,Medical Devices,SEK,SEK,BICO Group AB (publ)
+SANION.ST,extra_small,Denmark,Biotechnology,SEK,SEK,Saniona AB (publ)
+MVIR.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Medivir AB (publ)
+CCC.ST,extra_small,Sweden,Specialty Industrial Machinery,EUR,SEK,Cavotec Group AB (publ)
+FG.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Fasadgruppen Group AB (publ)
+BERNER-B.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,Berner Industrier AB (publ)
+AJA-B.ST,extra_small,Sweden,Publishing,SEK,SEK,Byggmästare Anders J Ahlström Holding AB (publ)
+ANNE-B.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Annehem Fastigheter AB (publ)
+PCELL.ST,extra_small,Sweden,Electrical Equipment & Parts,SEK,SEK,PowerCell Sweden AB (publ)
+ENEA.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Enea AB (publ)
+LEA.ST,extra_small,Sweden,Banks - Regional,SEK,SEK,Lea Bank AB (publ)
+CAT-B.ST,extra_small,Sweden,Asset Management,SEK,SEK,Catella AB (publ)
+FNOVA-B.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Fortinova Fastigheter AB (Publ)
+FLERIE.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Flerie AB (publ)
+EOLU-B.ST,extra_small,Sweden,Utilities - Renewable,SEK,SEK,Eolus Aktiebolag (publ)
+BOKUS.ST,extra_small,Sweden,Specialty Retail,SEK,SEK,Bokusgruppen AB (publ)
+AXVIK.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,Axvik Group AB (publ)
+CTEK.ST,extra_small,Sweden,Electrical Equipment & Parts,SEK,SEK,CTEK AB (publ)
+ALM.ST,extra_small,Sweden,Real Estate - Diversified,SEK,SEK,ALM Equity AB (publ)
+NELLY.ST,extra_small,Sweden,Apparel Retail,SEK,SEK,Nelly Group AB (publ)
+DORMY.ST,extra_small,Sweden,Specialty Retail,SEK,SEK,Dormy Corporation AB (publ)
+DVYSR.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Devyser Diagnostics AB (publ)
+ADVE.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Advenica AB (publ)
+CHEF.ST,extra_small,Sweden,Food Distribution,SEK,SEK,Cheffelo AB (publ)
+ACCON.ST,extra_small,Sweden,Electronic Components,SEK,SEK,Acconeer AB (publ)
+PREV-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Prevas AB (publ)
+SOF-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Softronic AB (publ)
+DURC-B.ST,extra_small,Sweden,Textile Manufacturing,SEK,SEK,Duroc AB (publ)
+PRIC-B.ST,extra_small,Sweden,Business Equipment & Supplies,SEK,SEK,Pricer AB (publ)
+UNIBAP.ST,extra_small,Sweden,Electronic Components,SEK,SEK,Unibap Space Solutions AB (publ)
+G2M.ST,extra_small,Malta,Gambling,EUR,SEK,Gentoo Media Inc.
+IBT-B.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Infant Bacterial Therapeutics AB (publ)
+FIRE.ST,extra_small,Sweden,Building Products & Equipment,SEK,SEK,Firefly AB (publ)
+SEDANA.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Sedana Medical AB (publ)
+SINT.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,SinterCast AB (publ)
+ALZCUR.ST,extra_small,Sweden,Biotechnology,SEK,SEK,AlzeCure Pharma AB (publ)
+EWRK.ST,extra_small,Sweden,Staffing & Employment Services,SEK,SEK,Ework Group AB (publ)
+SALT-B.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,SaltX Technology Holding AB (publ)
+NETI-B.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,Net Insight AB (publ)
+BEAMMW-B.ST,extra_small,Sweden,Semiconductors,SEK,SEK,BeammWave AB (publ)
+DEDI.ST,extra_small,Sweden,Staffing & Employment Services,SEK,SEK,Dedicare AB (publ)
+ITECH.ST,extra_small,Sweden,Specialty Chemicals,SEK,SEK,I-Tech AB (publ)
+TINGS-B.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Tingsvalvet Fastighets AB (publ)
+RAIL.ST,extra_small,Sweden,Railroads,SEK,SEK,Railcare Group AB (publ)
+PROF-B.ST,extra_small,Sweden,Metal Fabrication,SEK,SEK,ProfilGruppen AB (publ)
+STUDBO.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Studentbostäder i Norden AB (publ)
+TERNOR.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Terranor Group AB (publ)
+EMBELL.ST,extra_small,Sweden,"Furnishings, Fixtures & Appliances",SEK,SEK,Embellence Group AB (publ)
+QLIRO.ST,extra_small,Sweden,Credit Services,SEK,SEK,Qliro AB (publ)
+ELON.ST,extra_small,Sweden,Specialty Retail,SEK,SEK,Elon AB (publ)
+CRAD-B.ST,extra_small,Sweden,Medical Devices,SEK,SEK,C-Rad AB (publ)
+GREEN.ST,extra_small,Sweden,Specialty Business Services,SEK,SEK,Green Landscaping Group AB (publ)
+CEDER.ST,extra_small,Sweden,Education & Training Services,SEK,SEK,Cedergrenska AB (publ)
+ARPL.ST,extra_small,Sweden,Specialty Chemicals,SEK,SEK,Arla Plast AB (publ)
+EQL.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,EQL Pharma AB (publ)
+PIERCE.ST,extra_small,Sweden,Auto Parts,SEK,SEK,Pierce Group AB (publ)
+AAC.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,AAC Clyde Space AB (publ)
+KAPIAB.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Kallebäck Property Invest AB (publ)
+ALCA.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,Alcadon Group AB (publ)
+CARE.ST,extra_small,Sweden,Security & Protection Services,SEK,SEK,Careium AB (Publ)
+NTEK-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,Novotek AB (publ)
+DICOT.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,Dicot Pharma AB (publ)
+FREJA.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Freja eID Group AB (publ)
+SKOLON.ST,extra_small,Sweden,Software - Application,SEK,SEK,Skolon AB (publ)
+GARO.ST,extra_small,Sweden,Electrical Equipment & Parts,SEK,SEK,Garo Aktiebolag (publ)
+CASE.ST,extra_small,Sweden,Asset Management,SEK,SEK,Case Group AB (publ)
+SYNACT.ST,extra_small,Sweden,Biotechnology,SEK,SEK,SynAct Pharma AB (publ)
+W5.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,W5 Solutions AB (publ)
+ONCO.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Oncopeptides AB (publ)
+ADTR.ST,extra_small,Sweden,Advertising Agencies,SEK,SEK,Adtraction Group AB (publ)
+SEZI.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Senzime AB (publ)
+CAG.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,CAG Group AB (publ)
+NANOFS.ST,extra_small,Finland,Biotechnology,EUR,SEK,Nanoform Finland Oyj
+SVEVIK.ST,extra_small,Sweden,Conglomerates,SEK,SEK,Svevik Industri AB
+MIDS.ST,extra_small,Sweden,Solar,SEK,SEK,Midsummer AB (publ)
+G5EN.ST,extra_small,Sweden,Electronic Gaming & Multimedia,USD,SEK,G5 Entertainment AB (publ)
+ONEF.ST,extra_small,Sweden,Software - Application,SEK,SEK,Oneflow AB (publ)
+BIM.ST,extra_small,Sweden,Software - Application,SEK,SEK,BIMobject AB (publ)
+ARFA.ST,extra_small,Sweden,Auto & Truck Dealerships,SEK,SEK,Arctic Falls AB (publ)
+PJ.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Prisjakt AB (publ)
+NINFRA.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Netelinfra Holding AB (publ)
+OBAB.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Online Brands Nordic AB (publ)
+OPTER.ST,extra_small,Sweden,Software - Application,SEK,SEK,Opter AB (publ)
+CINPHA.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,Cinclus Pharma Holding AB (publ)
+BACTI-B.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Bactiguard Holding AB (publ)
+ENVAR.ST,extra_small,Sweden,Electronic Gaming & Multimedia,SEK,SEK,Envar Holding AB (publ)
+TITA-B.ST,extra_small,Sweden,Real Estate - Development,SEK,SEK,Titania Holding AB (publ)
+ATIC.ST,extra_small,Sweden,Leisure,SEK,SEK,Actic Group AB (publ)
+CALVIK.ST,extra_small,Sweden,Staffing & Employment Services,SEK,SEK,Calviks AB (publ)
+HAKI-B.ST,extra_small,Sweden,Metal Fabrication,SEK,SEK,HAKI Safety AB (publ)
+SKMO.ST,extra_small,Sweden,Packaged Foods,SEK,SEK,Skåne-möllan AB (publ)
+MANG.ST,extra_small,Sweden,Capital Markets,SEK,SEK,Mangold Fondkommission AB
+FLEXQ.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,FlexQube AB (publ)
+CNCJO-B.ST,extra_small,Sweden,Building Products & Equipment,SEK,SEK,Concejo AB (publ)
+ENZY.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,Enzymatica AB (publ)
+BOAT.ST,extra_small,Sweden,Recreational Vehicles,SEK,SEK,Nimbus Group AB (Publ)
+NORDVI.ST,extra_small,Sweden,Real Estate - Development,SEK,SEK,Nordvi Sverige AB (publ)
+MEDS.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Meds Apotek AB (publ)
+BEGR.ST,extra_small,Sweden,Steel,SEK,SEK,BE Group AB (publ)
+LUMEN.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,LumenRadio AB (publ)
+GENI.ST,extra_small,Sweden,Software - Application,SEK,SEK,Generic Sweden AB (publ)
+SIBEK.ST,extra_small,Sweden,Consulting Services,SEK,SEK,Sibek AB (publ)
+SNX.ST,extra_small,Sweden,Packaged Foods,SEK,SEK,Premium Snacks Nordic AB (publ)
+ORT-B.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Ortoma AB (publ)
+SEAF.ST,extra_small,Sweden,Asset Management,SEK,SEK,Seafire AB (publ)
+CX.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,CombinedX AB (publ)
+BRAIN.ST,extra_small,Sweden,Medical Devices,SEK,SEK,BrainCool AB (publ)
+DSNO.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Desenio Group AB (publ)
+BONAS.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Bonäsudden Holding AB (publ)
+ENRO.ST,extra_small,Sweden,Internet Content & Information,SEK,SEK,Eniro Group AB (publ)
+FRACTL.ST,extra_small,Sweden,Computer Hardware,SEK,SEK,Fractal Gaming Group AB (publ)
+DONE.ST,extra_small,Sweden,Software - Application,SEK,SEK,Done.ai Group AB (publ)
+MNTC.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Mentice AB (publ)
+TAGM-B.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,TagMaster AB (publ)
+MOB.ST,extra_small,Sweden,Drug Manufacturers - Specialty & Generic,SEK,SEK,Moberg Pharma AB (publ)
+SOLNA.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,Solnaberg Property AB (publ)
+NORB-B.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Nordisk Bergteknik AB (publ)
+CDON.ST,extra_small,Sweden,Internet Retail,SEK,SEK,CDON AB (publ)
+QBEN.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Qben Infra AB (publ)
+SAFETY-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,MySafety Group AB (publ)
+OSSD.ST,extra_small,Sweden,Medical Devices,SEK,SEK,OssDsign AB (publ)
+NYOR.ST,extra_small,Sweden,Advertising Agencies,SEK,SEK,Nyorda AB (publ)
+UPSALE.ST,extra_small,Sweden,Software - Application,SEK,SEK,Upsales Technology AB (publ)
+WPTG-B.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,White Pearl Technology Group AB (publ)
+SGG.ST,extra_small,Sweden,Scientific & Technical Instruments,SEK,SEK,Sensys Gatso Group AB (publ)
+FLUO.ST,extra_small,Denmark,Biotechnology,DKK,SEK,FluoGuide A/S
+GIG-SDB.ST,extra_small,Malta,Electronic Gaming & Multimedia,EUR,SEK,GiG Software p.l.c.
+BOHO.ST,extra_small,Sweden,Lodging,SEK,SEK,Boho Group AB (publ)
+VUXEN.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Vuxen Group AB (publ)
+CANTA.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Cantargia AB (publ)
+QSYS.ST,extra_small,Sweden,Scientific & Technical Instruments,SEK,SEK,Qualisys Holding AB (publ)
+TRAIN-B.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Train Alliance AB (publ)
+INTEG-B.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Integrum AB (publ)
+BOTX.ST,extra_small,Sweden,Gold,SEK,SEK,Botnia Gold AB (publ)
+BMC.ST,extra_small,Sweden,Asset Management,SEK,SEK,Brock Milton Capital AB
+PION-B.ST,extra_small,Sweden,Staffing & Employment Services,SEK,SEK,PION Group AB (publ)
+ACRI-B.ST,extra_small,Sweden,Real Estate - Diversified,SEK,SEK,Acrinova AB (publ)
+FERRO.ST,extra_small,Sweden,Electrical Equipment & Parts,SEK,SEK,Ferroamp AB (publ)
+CLBIO.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Corline Biomedical AB (publ)
+XSPRAY.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Xspray Pharma AB (publ)
+WAYS.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,Waystream Holding AB (publ)
+ARCT.ST,extra_small,Sweden,Other Industrial Metals & Mining,SEK,SEK,Arctic Minerals AB (publ)
+WTW-A.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Wall to Wall Group AB (publ)
+NAVIGO-STAM.ST,extra_small,Sweden,Asset Management,SEK,SEK,Navigo Invest AB (publ)
+AGES-B.ST,extra_small,Sweden,Metal Fabrication,SEK,SEK,AGES Industri AB (publ)
+SBOK-B.ST,extra_small,Sweden,Specialty Business Services,SEK,SEK,ScandBook Holding AB (publ)
+IMMU.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Mendus AB (publ)
+K2A-B.ST,extra_small,Sweden,Real Estate Services,SEK,SEK,K2A Knaust & Andersson Fastigheter AB (publ)
+BALCO.ST,extra_small,Sweden,Residential Construction,SEK,SEK,Balco Group AB (publ)
+CANDLE-B.ST,extra_small,Sweden,Household & Personal Products,SEK,SEK,Candles Scandinavia AB (publ)
+AGTIRA-B.ST,extra_small,Sweden,Farm Products,SEK,SEK,Agtira AB
+IMPC.ST,extra_small,Sweden,Specialty Industrial Machinery,SEK,SEK,Impact Coatings AB (publ)
+OGUN-B.ST,extra_small,Sweden,Staffing & Employment Services,SEK,SEK,Ogunsen AB (publ)
+WBGR-B.ST,extra_small,Sweden,Engineering & Construction,SEK,SEK,Wästbygg Gruppen AB (publ)
+OBSE.ST,extra_small,Sweden,Information Technology Services,,SEK,Observit AB (publ)
+TRANS.ST,extra_small,Sweden,Telecom Services,SEK,SEK,Transtema Group AB (publ)
+GAPW-B.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,Gapwaves AB (publ)
+SPRINT.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Sprint Bioscience AB (publ)
+ISOFOL.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Isofol Medical AB (publ)
+MAVEN.ST,extra_small,Sweden,Communication Equipment,SEK,SEK,Maven Wireless Sweden AB (Publ)
+ALPCOT-B.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,Alpcot Holding AB (publ)
+ATIN.ST,extra_small,Sweden,Asset Management,SEK,SEK,Athanase Innovation AB
+4C.ST,extra_small,Sweden,Software - Infrastructure,SEK,SEK,4C Group AB (publ)
+PRFO.ST,extra_small,Sweden,Leisure,SEK,SEK,Profoto Holding AB (publ)
+MAGI.ST,extra_small,Sweden,Electronic Gaming & Multimedia,SEK,SEK,MAG Interactive AB (publ)
+NEXAM.ST,extra_small,Sweden,Specialty Chemicals,SEK,SEK,Nexam Chemical Holding AB (publ)
+MEAB-B.ST,extra_small,Sweden,Electronics & Computer Distribution,SEK,SEK,Malmbergs Elektriska AB (publ)
+IVACC.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Intervacc AB (publ)
+B3.ST,extra_small,Sweden,Information Technology Services,SEK,SEK,B3 Consulting Group AB (publ)
+XBRANE.ST,extra_small,Sweden,Biotechnology,SEK,SEK,Xbrane Biopharma AB (publ)
+VETT.ST,extra_small,Sweden,Internet Retail,SEK,SEK,Vetted Assets AB (publ)
+OXE.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,OXE Marine AB (publ)
+BBROOM.ST,extra_small,Sweden,Internet Retail,SEK,SEK,New Bubbleroom Sweden AB (publ)
+LAMM-B.ST,extra_small,Sweden,"Furnishings, Fixtures & Appliances",SEK,SEK,Lammhults Design Group AB (publ)
+KEBNI-B.ST,extra_small,Sweden,Aerospace & Defense,SEK,SEK,KebNi AB (publ)
+UTG.ST,extra_small,Sweden,Travel Services,SEK,SEK,Unlimited Travel Group UTG AB (publ)
+QLINEA.ST,extra_small,Sweden,Medical Devices,SEK,SEK,Q-linea AB (publ)
+CLIME-B.ST,extra_small,Sweden,Utilities - Renewable,SEK,SEK,Climeon AB (publ)
+SB1NO.OL,medium,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Sør-Norge ASA
+VEND.OL,medium,Norway,Internet Content & Information,NOK,NOK,Vend Marketplaces ASA
+SBNOR.OL,medium,Norway,Banks - Regional,NOK,NOK,Sparebanken Norge
+MING.OL,medium,Norway,Banks - Regional,NOK,NOK,SpareBank 1 SMN
+ODL.OL,medium,United Kingdom,Oil & Gas Drilling,USD,NOK,Odfjell Drilling Ltd.
+KIT.OL,medium,Norway,Electronic Components,EUR,NOK,Kitron ASA
+NONG.OL,small,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Nord-Norge
+SOMA.OL,small,Norway,Oil & Gas Equipment & Services,USD,NOK,Solstad Maritime ASA
+BWE.OL,small,Bermuda,Oil & Gas E&P,USD,NOK,BW Energy Limited
+NORBT.OL,small,Norway,Scientific & Technical Instruments,NOK,NOK,Norbit ASA
+NORCO.OL,small,Norway,Engineering & Construction,NOK,NOK,Norconsult ASA
+SNTIA.OL,small,Norway,Engineering & Construction,NOK,NOK,Sentia ASA
+ELO.OL,small,Norway,Packaging & Containers,EUR,NOK,Elopak ASA
+ODF.OL,small,Norway,Marine Shipping,USD,NOK,Odfjell SE
+COSH.OL,small,Luxembourg,Oil & Gas Drilling,USD,NOK,Constellation Oil Services Holding S.A.
+ENDUR.OL,small,Norway,Engineering & Construction,NOK,NOK,Endúr ASA
+B2I.OL,small,Norway,Credit Services,NOK,NOK,B2 Impact ASA
+BWO.OL,small,Bermuda,Oil & Gas Equipment & Services,USD,NOK,BW Offshore Limited
+PLSV.OL,small,Bermuda,Oil & Gas Drilling,USD,NOK,Paratus Energy Services Ltd.
+KCC.OL,small,Norway,Marine Shipping,USD,NOK,Klaveness Combination Carriers ASA
+RING.OL,small,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Ringerike Hadeland
+ZAP.OL,small,Norway,Electrical Equipment & Parts,NOK,NOK,Zaptec ASA
+SMOP.OL,small,Norway,Communication Equipment,USD,NOK,Smartoptics Group ASA
+LINK.OL,small,Norway,Telecom Services,NOK,NOK,LINK Mobility Group Holding ASA
+MEDI.OL,small,Norway,Medical Devices,NOK,NOK,Medistim ASA
+SOFF.OL,small,Norway,Oil & Gas Equipment & Services,USD,NOK,Solstad Offshore ASA
+KID.OL,small,Norway,Specialty Retail,NOK,NOK,Kid ASA
+CLOUD.OL,small,Norway,Utilities - Renewable,NOK,NOK,Cloudberry Clean Energy ASA
+SOAG.OL,small,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Østfold Akershus
+MORG.OL,small,Norway,Banks - Regional,NOK,NOK,Sparebanken Møre
+MORLD.OL,small,Norway,Oil & Gas Equipment & Services,NOK,NOK,Moreld ASA
+GKP.OL,small,Bermuda,Oil & Gas E&P,USD,NOK,Gulf Keystone Petroleum Limited
+OKEA.OL,small,Norway,Oil & Gas E&P,USD,NOK,OKEA ASA
+ENH.OL,small,Cyprus,Oil & Gas Equipment & Services,USD,NOK,SED Energy Holdings Plc
+MAS.OL,small,Norway,Farm Products,NOK,NOK,Måsøval AS
+OUTLT.OL,small,Norway,Specialty Retail,NOK,NOK,OUTLET GROUP HOLDING ASA
+HELG.OL,small,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Helgeland
+NAPA.OL,small,Denmark,Communication Equipment,DKK,NOK,Napatech A/S
+BOHUS.OL,small,Norway,Specialty Retail,NOK,NOK,Bohus ASA
+SEA1.OL,small,Norway,Oil & Gas Equipment & Services,USD,NOK,Sea1 Offshore Inc.
+PEN.OL,small,Norway,Oil & Gas E&P,USD,NOK,Panoro Energy ASA
+HUNT.OL,small,Norway,Oil & Gas Midstream,USD,NOK,Hunter Group ASA
+BEWI.OL,small,Norway,Packaging & Containers,EUR,NOK,BEWI ASA
+CAMBI.OL,small,Norway,Pollution & Treatment Controls,NOK,NOK,Cambi ASA
+PARB.OL,small,Norway,Banks - Regional,NOK,NOK,Pareto Bank ASA
+MULTI.OL,small,Norway,Engineering & Construction,NOK,NOK,Multiconsult ASA
+ACR.OL,small,Norway,Credit Services,EUR,NOK,Axactor ASA
+ABG.OL,small,Norway,Capital Markets,NOK,NOK,ABG Sundal Collier Holding ASA
+NSKOG.OL,small,Norway,Paper & Paper Products,NOK,NOK,Norske Skog ASA
+ROGS.OL,small,Norway,Banks - Regional,NOK,NOK,Rogaland Sparebank
+ANDF.OL,small,Norway,Farm Products,NOK,NOK,Andfjord Salmon Group AS
+NGS.OL,small,Norway,Specialty Industrial Machinery,EUR,NOK,Nord Gas Solutions ASA
+POL.OL,small,Norway,Publishing,NOK,NOK,Polaris Media ASA
+PLT.OL,small,Norway,Electronic Components,NOK,NOK,poLight ASA
+AKAST.OL,extra_small,Norway,Oil & Gas Equipment & Services,NOK,NOK,Akastor ASA
+IWS.OL,extra_small,Norway,Specialty Industrial Machinery,EUR,NOK,Integrated Wind Solutions ASA
+GENO.OL,extra_small,Norway,Scientific & Technical Instruments,NOK,NOK,General Oceans ASA
+NOL.OL,extra_small,Bermuda,Oil & Gas Drilling,USD,NOK,Northern Ocean Ltd.
+CRNA.OL,extra_small,Norway,Biotechnology,NOK,NOK,Circio Holding ASA
+OTL.OL,extra_small,United Kingdom,Oil & Gas Drilling,NOK,NOK,Odfjell Technology Ltd.
+OMC.OL,extra_small,Bermuda,Oil & Gas Midstream,,NOK,OMC Tankers Ltd.
+NKR.OL,extra_small,Norway,Specialty Industrial Machinery,NOK,NOK,Nekkar ASA
+ENVIP.OL,extra_small,Netherlands,Pollution & Treatment Controls,EUR,NOK,Envipco Holding N.V.
+NOAP.OL,extra_small,Norway,Farm Products,EUR,NOK,Nordic Aqua Partners A/S
+SKUE.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Skue Sparebank
+INSTA.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Instabank ASA
+BINT.OL,extra_small,Norway,Asset Management,NOK,NOK,Bevest ASA
+DFENS.OL,extra_small,Norway,Aerospace & Defense,NOK,NOK,Fjord Defence Group ASA
+KOA.OL,extra_small,Norway,Auto Parts,EUR,NOK,Kongsberg Automotive ASA
+NORAM.OL,extra_small,Norway,Oil & Gas Equipment & Services,USD,NOK,NorAm Drilling AS
+BMA.OL,extra_small,Norway,Building Products & Equipment,NOK,NOK,Byggma ASA
+NORDH.OL,extra_small,Norway,Health Information Services,EUR,NOK,Nordhealth AS
+JAREN.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Jæren Sparebank
+REACH.OL,extra_small,Norway,Oil & Gas Equipment & Services,NOK,NOK,Reach Subsea ASA
+NRC.OL,extra_small,Norway,Engineering & Construction,NOK,NOK,NRC Group ASA
+APR.OL,extra_small,Norway,Computer Hardware,NOK,NOK,Appear ASA
+ARCH.OL,extra_small,Norway,Oil & Gas Drilling,USD,NOK,Archer Limited
+SNOR.OL,extra_small,Norway,Banks - Regional,NOK,NOK,SpareBank 1 Nordmøre
+PRS.OL,extra_small,Norway,Oil & Gas Equipment & Services,USD,NOK,Prosafe SE
+PNOR.OL,extra_small,Norway,Oil & Gas E&P,USD,NOK,PetroNor E&P ASA
+AGLX.OL,extra_small,Norway,Waste Management,EUR,NOK,Agilyx ASA
+MDATA.OL,extra_small,Norway,Real Estate - Development,NOK,NOK,Magnora Data Center ASA
+NCOD.OL,extra_small,Norway,Farm Products,NOK,NOK,Norcod AS
+NOHAL.OL,extra_small,Norway,Farm Products,NOK,NOK,Nordic Halibut AS
+NTI.OL,extra_small,Norway,Aerospace & Defense,USD,NOK,Norsk Titanium AS
+MGN.OL,extra_small,Norway,Utilities - Renewable,NOK,NOK,Magnora ASA
+SPOG.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Sparebanken Øst
+TRMED.OL,extra_small,Norway,Biotechnology,NOK,NOK,Thor Medical ASA
+SALME.OL,extra_small,Norway,Farm Products,NOK,NOK,Salmon Evolution ASA
+EIOF.OL,extra_small,Norway,Oil & Gas Equipment & Services,NOK,NOK,Eidesvik Offshore ASA
+XPLRA.OL,extra_small,Norway,Internet Retail,NOK,NOK,Xplora Technologies AS
+AZT.OL,extra_small,Norway,Biotechnology,NOK,NOK,ArcticZymes Technologies ASA
+AURG.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Aurskog Sparebank
+DDRIL.OL,extra_small,Norway,Oil & Gas Drilling,USD,NOK,Dolphin Drilling AS
+PHO.OL,extra_small,Norway,Drug Manufacturers - Specialty & Generic,NOK,NOK,Photocure ASA
+ROMER.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Romerike Sparebank
+OTEC.OL,extra_small,Norway,Advertising Agencies,USD,NOK,Otello Corporation ASA
+KOMPL.OL,extra_small,Norway,Internet Retail,NOK,NOK,Komplett ASA
+IDEX.OL,extra_small,Norway,Software - Application,NOK,NOK,IDEX Biometrics ASA
+AQUA.OL,extra_small,United Kingdom,Specialty Business Services,USD,NOK,Aqualis ASA
+VVL.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Voss Veksel- og Landmandsbank ASA
+AFISH.OL,extra_small,Iceland,Farm Products,EUR,NOK,Arctic Fish Holding AS
+GYL.OL,extra_small,Norway,Publishing,NOK,NOK,Gyldendal ASA
+LUMI.OL,extra_small,Norway,Education & Training Services,NOK,NOK,Lumi Education Group AS
+OMDA.OL,extra_small,Norway,Health Information Services,NOK,NOK,Omda AS
+STECH.OL,extra_small,Norway,Waste Management,,NOK,Soiltech ASA
+WEST.OL,extra_small,Norway,Marine Shipping,USD,NOK,Western Bulk Chartering AS
+HGSB.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Haugesund Sparebank
+VISTN.OL,extra_small,Norway,Drug Manufacturers - Specialty & Generic,NOK,NOK,Vistin Pharma ASA
+BIEN.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Bien Sparebank ASA
+ALNG.OL,extra_small,Norway,Oil & Gas Midstream,USD,NOK,ALNG ASA
+REFL.OL,extra_small,Netherlands,Specialty Retail,GBP,NOK,ReFuels N.V.
+LYTIX.OL,extra_small,Norway,Biotechnology,NOK,NOK,Lytix Biopharma ASA
+HKY.OL,extra_small,Norway,Travel Services,NOK,NOK,Havila Kystruten AS
+GENT.OL,extra_small,Norway,Medical Devices,NOK,NOK,Gentian Diagnostics ASA
+GRONG.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Grong Sparebank
+DELIA.OL,extra_small,Norway,Packaged Foods,NOK,NOK,Dellia Group ASA
+KING.OL,extra_small,Netherlands,Farm Products,EUR,NOK,The Kingfish Company N.V.
+SCANA.OL,extra_small,Norway,Specialty Industrial Machinery,NOK,NOK,Scana ASA
+VOW.OL,extra_small,Norway,Pollution & Treatment Controls,NOK,NOK,Vow ASA
+SB68.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Sparebank 68° Nord
+PLGC.OL,extra_small,Cyprus,Credit Services,USD,NOK,Pelagic Credit Plc
+HEDER.OL,extra_small,Norway,Banks - Regional,NOK,NOK,HEDER BANK ASA
+TINDE.OL,extra_small,Norway,Financial Conglomerates,NOK,NOK,Tinde Sparebank
+STST.OL,extra_small,Norway,Marine Shipping,,NOK,Stainless Tankers ASA
+ONCIN.OL,extra_small,Norway,Biotechnology,NOK,NOK,Oncoinvent ASA
+PLCAN.OL,extra_small,Cyprus,Farm Products,,NOK,Pelican Aqua Holding Plc
+BOR.OL,extra_small,Norway,Building Materials,NOK,NOK,Borgestad ASA
+INIFY.OL,extra_small,Sweden,Diagnostics & Research,,NOK,Inify Laboratories AB (publ)
+GOD.OL,extra_small,Norway,Engineering & Construction,NOK,NOK,Goodtech ASA
+MELG.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Melhus Sparebank
+OTOVO.OL,extra_small,Norway,Solar,NOK,NOK,Otovo ASA
+STRO.OL,extra_small,Norway,Business Equipment & Supplies,NOK,NOK,StrongPoint ASA
+GIGA.OL,extra_small,Norway,Farm Products,NOK,NOK,Gigante Salmon AS
+TRSB.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Trøndelag Sparebank
+KRAB.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Kraft Bank ASA
+ININ.OL,extra_small,Norway,Engineering & Construction,NOK,NOK,Inin Group AS
+ZLNA.OL,extra_small,Norway,Biotechnology,NOK,NOK,Zelluna ASA
+ITERA.OL,extra_small,Norway,Information Technology Services,NOK,NOK,Itera ASA
+GEOS.OL,extra_small,Norway,Marine Shipping,NOK,NOK,Golden Energy Offshore Services ASA
+HBC.OL,extra_small,Norway,Packaged Foods,NOK,NOK,Hofseth BioCare ASA
+BALT.OL,extra_small,Norway,Real Estate Services,NOK,NOK,Baltic Sea Properties AS
+ARR.OL,extra_small,Norway,Information Technology Services,NOK,NOK,Arribatec Group ASA
+NTG.OL,extra_small,Norway,Scientific & Technical Instruments,NOK,NOK,Nordic Technology Group AS
+AKOBO.OL,extra_small,Sweden,Gold,SEK,NOK,Akobo Minerals AB (publ)
+HAVI.OL,extra_small,Norway,Marine Shipping,NOK,NOK,Havila Shipping ASA
+PSE.OL,extra_small,Cyprus,Oil & Gas Equipment & Services,USD,NOK,Petrolia SE
+HAV.OL,extra_small,Norway,Marine Shipping,NOK,NOK,HAV Group ASA
+ENSU.OL,extra_small,Norway,Electronic Components,USD,NOK,Ensurge Micropower ASA
+HDLY.OL,extra_small,Norway,Communication Equipment,NOK,NOK,Huddly AS
+GOLDR.OL,extra_small,Malta,Gold,USD,NOK,Gold Road International p.l.c.
+CAPSL.OL,extra_small,Norway,Pollution & Treatment Controls,NOK,NOK,Capsol Technologies ASA
+WSTEP.OL,extra_small,Norway,Information Technology Services,NOK,NOK,Webstep ASA
+CONTX.OL,extra_small,Sweden,Health Information Services,SEK,NOK,ContextVision AB (publ)
+LOKO.OL,extra_small,Norway,Software - Infrastructure,NOK,NOK,Lokotech Group AS
+SKAND.OL,extra_small,Norway,Utilities - Renewable,NOK,NOK,Skandia GreenPower AS
+SOFTX.OL,extra_small,Norway,Biotechnology,NOK,NOK,SoftOx Solutions AS
+NORTH.OL,extra_small,Norway,Asset Management,NOK,NOK,North Energy ASA
+TECH.OL,extra_small,Norway,Communication Equipment,NOK,NOK,Techstep ASA
+NAVA.OL,extra_small,Norway,Medical Distribution,NOK,NOK,Navamedic ASA
+AASB.OL,extra_small,Norway,Banks - Regional,NOK,NOK,Aasen Sparebank
+BCS.OL,extra_small,Norway,Specialty Chemicals,NOK,NOK,Bergen Carbon Solutions AS
+MVW.OL,extra_small,Norway,Pollution & Treatment Controls,NOK,NOK,M Vest Water AS
+ELABS.OL,extra_small,Norway,Software - Infrastructure,NOK,NOK,Elliptic Laboratories ASA
+DVD.OL,extra_small,Norway,Financial Conglomerates,USD,NOK,3030 DVD AS
+HIAB.HE,medium,Finland,Farm & Heavy Construction Machinery,EUR,EUR,Hiab Oyj
+MANTA.HE,medium,Finland,Financial Conglomerates,EUR,EUR,Mandatum Oyj
+SENSO.HE,medium,Finland,Software - Infrastructure,EUR,EUR,Sensofusion Oyj
+IQMX.HE,medium,Finland,Computer Hardware,EUR,EUR,IQM Quantum Computers Oyj
+KALMAR.HE,medium,Finland,Farm & Heavy Construction Machinery,EUR,EUR,Kalmar Oyj
+LUMO.HE,medium,Finland,Real Estate Services,EUR,EUR,Lumo Kodit Oyj
+PUUILO.HE,small,Finland,Department Stores,EUR,EUR,Puuilo Oyj
+BITTI.HE,small,Finland,Communication Equipment,EUR,EUR,Bittium Oyj
+ALMA.HE,small,Finland,Publishing,EUR,EUR,Alma Media Oyj
+GRK.HE,small,Finland,Infrastructure Operations,EUR,EUR,GRK Infra Oyj
+SCANFL.HE,small,Finland,Specialty Industrial Machinery,EUR,EUR,Scanfil Oyj
+ALBBV.HE,small,Finland,Banks - Regional,EUR,EUR,Ålandsbanken Abp
+HARVIA.HE,small,Finland,Leisure,EUR,EUR,Harvia Oyj
+FRAMERY.HE,small,Finland,"Furnishings, Fixtures & Appliances",EUR,EUR,Framery Group Oyj
+OMASP.HE,small,Finland,Banks - Regional,EUR,EUR,Oma Säästöpankki Oyj
+EVLI.HE,small,Finland,Asset Management,EUR,EUR,Evli Oyj
+MUSTI.HE,small,Finland,Personal Services,EUR,EUR,Musti Group Oyj
+ATRAV.HE,small,Finland,Packaged Foods,EUR,EUR,Atria Oyj
+POSTI.HE,small,Finland,Integrated Freight & Logistics,EUR,EUR,Posti Group Oyj
+LINDEX.HE,small,Finland,Apparel Retail,EUR,EUR,Lindex Group Oyj
+RAIVV.HE,small,Finland,Packaged Foods,EUR,EUR,Raisio plc
+VIK1V.HE,small,Finland,Marine Shipping,EUR,EUR,Viking Line Abp
+STEADY.HE,small,Finland,Specialty Industrial Machinery,EUR,EUR,Steady Energy Oy
+EQV1V.HE,small,Finland,Asset Management,EUR,EUR,eQ Oyj
+FSECURE.HE,small,Finland,Software - Infrastructure,EUR,EUR,F-Secure Oyj
+KREATE.HE,small,Finland,Engineering & Construction,EUR,EUR,Kreate Group Oyj
+ICP1V.HE,small,Finland,Electronic Components,EUR,EUR,Incap Oyj
+CAPMAN.HE,extra_small,Finland,Asset Management,EUR,EUR,CapMan Oyj
+KEMPOWR.HE,extra_small,Finland,Electrical Equipment & Parts,EUR,EUR,Kempower Oyj
+PAMPALO.HE,extra_small,Finland,Gold,EUR,EUR,Endomines Finland Oyj
+WISA.HE,extra_small,Finland,Lumber & Wood Production,EUR,EUR,WISA Group Oyj
+LASTIK.HE,extra_small,Finland,Waste Management,EUR,EUR,Lassila & Tikanoja Plc
+UNITED.HE,extra_small,Finland,Asset Management,EUR,EUR,United Bankers Oyj
+GOFORE.HE,extra_small,Finland,Information Technology Services,EUR,EUR,Gofore Oyj
+ASPO.HE,extra_small,Finland,Conglomerates,EUR,EUR,Aspo Oyj
+PIHLIS.HE,extra_small,Finland,Medical Care Facilities,EUR,EUR,Pihlajalinna Oyj
+TAALA.HE,extra_small,Finland,Asset Management,EUR,EUR,Taaleri Oyj
+KOSKI.HE,extra_small,Finland,Lumber & Wood Production,EUR,EUR,Koskisen Oyj
+RELAIS.HE,extra_small,Finland,Auto Parts,EUR,EUR,Relais Group Oyj
+HKFOODS.HE,extra_small,Finland,Packaged Foods,EUR,EUR,HKFoods Oyj
+SFOODS.HE,extra_small,Finland,Specialty Chemicals,EUR,EUR,Solar Foods Oyj
+REAKTOR.HE,extra_small,Finland,Software - Application,EUR,EUR,Reaktor Group Plc
+VARJO.HE,extra_small,Finland,Computer Hardware,,EUR,Varjo Technologies Oyj
+NOHO.HE,extra_small,Finland,Restaurants,EUR,EUR,NoHo Partners Oyj
+ETTE.HE,extra_small,Finland,Engineering & Construction,EUR,EUR,Etteplan Oyj
+SSH1V.HE,extra_small,Finland,Software - Infrastructure,EUR,EUR,SSH Communications Security Oyj
+VERK.HE,extra_small,Finland,Internet Retail,EUR,EUR,Verkkokauppa.com Oyj
+CANATU.HE,extra_small,Finland,Specialty Chemicals,EUR,EUR,Canatu Oyj
+DIGIA.HE,extra_small,Finland,Information Technology Services,EUR,EUR,Digia Oyj
+ADMCM.HE,extra_small,Finland,Software - Application,EUR,EUR,Admicom Oyj
+SRV1V.HE,extra_small,Finland,Engineering & Construction,EUR,EUR,SRV Yhtiöt Oyj
+ORIOLA.HE,extra_small,Finland,Pharmaceutical Retailers,EUR,EUR,Oriola Oyj
+ALEX.HE,extra_small,Finland,Asset Management,EUR,EUR,Alexandria Group Oyj
+EXEL.HE,extra_small,Finland,Specialty Chemicals,EUR,EUR,Exel Composites Oyj
+TEM1V.HE,extra_small,Finland,Software - Application,EUR,EUR,Tecnotree Oyj
+CITYVA.HE,extra_small,Finland,Real Estate Services,EUR,EUR,Cityvarasto Oyj
+DETEC.HE,extra_small,Finland,Scientific & Technical Instruments,EUR,EUR,Detection Technology Oyj
+MODU.HE,extra_small,Finland,Medical Devices,EUR,EUR,Modulight Oyj
+ILKKA.HE,extra_small,Finland,Publishing,EUR,EUR,Ilkka Oyj
+HEALTH.HE,extra_small,Finland,Health Information Services,EUR,EUR,Nightingale Health Oyj
+CTH1V.HE,extra_small,Finland,Metal Fabrication,EUR,EUR,Componenta Corporation
+KSL.HE,extra_small,Finland,Publishing,EUR,EUR,Keskisuomalainen Oyj
+LOIHDE.HE,extra_small,Finland,Software - Infrastructure,EUR,EUR,Loihde Oyj
+LUOTEA.HE,extra_small,Finland,Specialty Business Services,EUR,EUR,Luotea Oyj
+LEMON.HE,extra_small,Finland,Software - Application,EUR,EUR,Lemonsoft Oyj
+SOSI1.HE,extra_small,Sweden,Silver,SEK,EUR,Sotkamo Silver AB (publ)
+KPYOSK.HE,extra_small,Finland,Asset Management,EUR,EUR,KPY osk
+ORTHEX.HE,extra_small,Finland,"Furnishings, Fixtures & Appliances",EUR,EUR,Orthex Oyj
+RAUTE.HE,extra_small,Finland,Specialty Industrial Machinery,EUR,EUR,Raute Oyj
+VIAFIN.HE,extra_small,Finland,Specialty Industrial Machinery,EUR,EUR,Viafin Service Oyj
+BOREO.HE,extra_small,Finland,Industrial Distribution,EUR,EUR,Boreo Oyj
+CONSTI.HE,extra_small,Finland,Engineering & Construction,EUR,EUR,Consti Oyj
+NXTMH.HE,extra_small,Finland,Medical Devices,EUR,EUR,Nexstim Plc
+APETIT.HE,extra_small,Finland,Packaged Foods,EUR,EUR,Apetit Oyj
+ASUNTO.HE,extra_small,Finland,Real Estate Services,EUR,EUR,Asuntosalkku Oyj
+FARON.HE,extra_small,Finland,Biotechnology,EUR,EUR,Faron Pharmaceuticals Oy
+AFAGR.HE,extra_small,Finland,Other Industrial Metals & Mining,EUR,EUR,Afarak Group SE
+TLT1V.HE,extra_small,Finland,Communication Equipment,EUR,EUR,Teleste Oyj
+SITOWS.HE,extra_small,Finland,Engineering & Construction,EUR,EUR,Sitowise Group Oyj
+MERUS.HE,extra_small,Finland,Specialty Industrial Machinery,EUR,EUR,Merus Power Oyj
+SUY1V.HE,extra_small,Finland,Household & Personal Products,EUR,EUR,Suominen Oyj
+SAGCV.HE,extra_small,Finland,Textile Manufacturing,EUR,EUR,Saga Furs Oyj
+SBI.HE,extra_small,Finland,Lodging,EUR,EUR,Sunborn International Oyj
+SPRING.HE,extra_small,Finland,Asset Management,EUR,EUR,Springvest Oyj
+TEKOVA.HE,extra_small,Finland,Engineering & Construction,,EUR,Tekova Oy
+ACG1V.HE,extra_small,Finland,Electronic Components,EUR,EUR,Aspocomp Group Oyj
+TITAN.HE,extra_small,Finland,Asset Management,EUR,EUR,Titanium Oyj
+TOIVO.HE,extra_small,Finland,Real Estate - Diversified,EUR,EUR,Toivo Group Oyj
+TNOM.HE,extra_small,Finland,Specialty Business Services,EUR,EUR,Talenom Oyj
+ESENSE.HE,extra_small,Finland,Specialty Business Services,EUR,EUR,Enersense International Oyj
+GLA1V.HE,extra_small,Finland,Specialty Industrial Machinery,EUR,EUR,Glaston Oyj Abp
+KHG.HE,extra_small,Finland,Industrial Distribution,EUR,EUR,KH Group Oyj
+HRTIS.HE,extra_small,Finland,Biotechnology,EUR,EUR,Herantis Pharma Oyj
+NLG1V.HE,extra_small,Finland,Railroads,EUR,EUR,Nurminen Logistics Oyj
+OPTOMED.HE,extra_small,Finland,Health Information Services,EUR,EUR,Optomed Oyj
+ADMIN.HE,extra_small,Finland,Consulting Services,EUR,EUR,Administer Oyj
+AALLON.HE,extra_small,Finland,Specialty Business Services,EUR,EUR,Aallon Group Oyj
+FODELIA.HE,extra_small,Finland,Packaged Foods,EUR,EUR,Fodelia Oyj
+WUF1V.HE,extra_small,Finland,Business Equipment & Supplies,EUR,EUR,Wulff-Yhtiöt Oyj
+INDERES.HE,extra_small,Finland,Financial Data & Stock Exchanges,,EUR,Inderes Oyj
+FOAMIT.HE,extra_small,Finland,Waste Management,EUR,EUR,Foamit Oyj
+TAMTRON.HE,extra_small,Finland,Electrical Equipment & Parts,EUR,EUR,Tamtron Group Oyj
+DWF.HE,extra_small,Finland,Information Technology Services,EUR,EUR,Digital Workforce Services Oyj
+TULAV.HE,extra_small,Finland,Building Products & Equipment,EUR,EUR,Tulikivi Corporation
+AIFORIA.HE,extra_small,Finland,Health Information Services,EUR,EUR,Aiforia Technologies Oyj
+BIOBV.HE,extra_small,Finland,Medical Devices,EUR,EUR,Biohit Oyj
+ROBIT.HE,extra_small,Finland,Farm & Heavy Construction Machinery,EUR,EUR,Robit Oyj
+BRETEC.HE,extra_small,Finland,Medical Devices,,EUR,Bioretec Oy
+BEER.HE,extra_small,Finland,Beverages - Brewers,EUR,EUR,Nokian Panimo Oyj
+LAMOR.HE,extra_small,Finland,Specialty Business Services,EUR,EUR,Lamor Corporation Oyj
+WITTED.HE,extra_small,Finland,Software - Application,EUR,EUR,Witted Megacorp Oyj
+REKA.HE,extra_small,Finland,Electrical Equipment & Parts,EUR,EUR,Reka Industrial Oyj
+SPINN.HE,extra_small,Finland,Textile Manufacturing,EUR,EUR,Spinnova Oyj
+SIILI.HE,extra_small,Finland,Information Technology Services,EUR,EUR,Siili Solutions Oyj
+OVARO.HE,extra_small,Finland,Real Estate Services,EUR,EUR,Ovaro Kiinteistösijoitus Oyj
+ALSYDB.CO,medium,Denmark,Banks - Regional,DKK,DKK,AL Sydbank A/S
+BIOMAR.CO,small,Denmark,Farm Products,DKK,DKK,BioMar Group A/S
+EMBLA.CO,small,Iceland,Medical Devices,USD,DKK,Embla Medical hf.
+SJF.CO,small,Denmark,Banks - Regional,DKK,DKK,SJF Bank A/S
+GUBRA.CO,small,Denmark,Biotechnology,DKK,DKK,Gubra A/S
+SPG.CO,small,Denmark,Specialty Chemicals,DKK,DKK,SP Group A/S
+LASP.CO,small,Denmark,Banks - Regional,DKK,DKK,Lån & Spar Bank A/S
+IG.CO,small,Denmark,Engineering & Construction,DKK,DKK,InstallatørGruppen A/S
+TIV.CO,small,Denmark,Leisure,DKK,DKK,Tivoli A/S
+SKJE.CO,small,Denmark,Banks - Regional,DKK,DKK,Skjern Bank A/S
+DAB.CO,small,Denmark,Banks - Regional,DKK,DKK,Danske Andelskassers Bank A/S
+MATAS.CO,small,Denmark,Specialty Retail,DKK,DKK,Matas A/S
+MTHH.CO,small,Denmark,Engineering & Construction,DKK,DKK,MT Højgaard Holding A/S
+FOBANK.CO,small,Denmark,Banks - Regional,DKK,DKK,Føroya Banki
+DJUR.CO,small,Denmark,Banks - Regional,DKK,DKK,Djurslands Bank A/S
+GRLA.CO,small,Greenland,Banks - Regional,DKK,DKK,GrønlandsBANKEN A/S
+CBRAIN.CO,extra_small,Denmark,Software - Application,DKK,DKK,cBrain A/S
+KRE.CO,extra_small,Denmark,Banks - Regional,DKK,DKK,Kreditbanken A/S
+FYNBK.CO,extra_small,Denmark,Banks - Regional,DKK,DKK,Fynske Bank A/S
+HH.CO,extra_small,Denmark,Building Materials,DKK,DKK,H+H International A/S
+FLUG-B.CO,extra_small,Denmark,Specialty Chemicals,DKK,DKK,Flügger group A/S
+COLUM.CO,extra_small,Denmark,Information Technology Services,DKK,DKK,Columbus A/S
+LOLB.CO,extra_small,Denmark,Banks - Regional,DKK,DKK,Lollands Bank A/S
+NNIT.CO,extra_small,Denmark,Information Technology Services,DKK,DKK,NNIT A/S
+PRIMOF.CO,extra_small,Denmark,Real Estate - Development,DKK,DKK,Prime Office A/S
+NORTHM.CO,extra_small,Denmark,Publishing,DKK,DKK,North Media A/S
+MNBA.CO,extra_small,Denmark,Banks - Regional,DKK,DKK,Møns Bank A/S
+FFARMS.CO,extra_small,Denmark,Farm Products,DKK,DKK,FirstFarms A/S
+PARKST-A.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Park Street A/S
+LUXOR-B.CO,extra_small,Denmark,Mortgage Finance,DKK,DKK,Investeringsselskabet Luxor A/S
+FED.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Fast Ejendom Danmark A/S
+TCM.CO,extra_small,Denmark,"Furnishings, Fixtures & Appliances",DKK,DKK,TCM Group A/S
+CPHCAP-ST.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Copenhagen Capital A/S
+AGF-B.CO,extra_small,Denmark,Entertainment,DKK,DKK,AGF A/S
+HUSCO.CO,extra_small,Denmark,Residential Construction,DKK,DKK,HusCompagniet A/S
+EGNETY.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,EgnsINVEST Ejendomme Tyskland A/S
+HARB-B.CO,extra_small,Denmark,Beverages - Brewers,DKK,DKK,Harboes Bryggeri A/S
+GABR.CO,extra_small,Denmark,Textile Manufacturing,DKK,DKK,Gabriel Holding A/S
+BIOPOR.CO,extra_small,Denmark,Diagnostics & Research,DKK,DKK,BioPorto A/S
+GREENM.CO,extra_small,Denmark,Rental & Leasing Services,DKK,DKK,GreenMobility A/S
+DONKEY.CO,extra_small,Denmark,Rental & Leasing Services,DKK,DKK,DonkeyRepublic Holding A/S
+TGAMES.CO,extra_small,Denmark,Electronic Gaming & Multimedia,DKK,DKK,TROPHY GAMES Development A/S
+HVID.CO,extra_small,Denmark,Banks - Regional,DKK,DKK,Hvidbjerg Bank A/S
+PFINV.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Papirfabrikken Invest A/S
+BIF.CO,extra_small,Denmark,Entertainment,DKK,DKK,Brøndbyernes IF Fodbold A/S
+SWISS.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Swiss Properties Invest A/S
+IMPERO.CO,extra_small,Denmark,Software - Application,DKK,DKK,Impero A/S
+GERHSP.CO,extra_small,Denmark,Real Estate Services,EUR,DKK,German High Street Properties A/S
+CEMAT.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Cemat A/S
+STRINV.CO,extra_small,Denmark,Asset Management,DKK,DKK,Strategic Investments A/S
+RBLN-B.CO,extra_small,Denmark,Electrical Equipment & Parts,DKK,DKK,Roblon A/S
+AGAT.CO,extra_small,Denmark,Real Estate Services,DKK,DKK,Agat Ejendomme A/S
+HOVE.CO,extra_small,Denmark,Specialty Chemicals,DKK,DKK,Hove A/S
+DATA.CO,extra_small,Denmark,Information Technology Services,DKK,DKK,Dataproces Group A/S
+SIG.CO,extra_small,Denmark,Lumber & Wood Production,DKK,DKK,Scandinavian Investment Group A/S
+GJ.CO,extra_small,Denmark,Specialty Industrial Machinery,DKK,DKK,Glunz & Jensen Holding A/S
+PTSB.IR,small,Ireland,Banks - Regional,EUR,EUR,Permanent TSB Group Holdings plc
+C5H.IR,small,Ireland,Residential Construction,EUR,EUR,Cairn Homes plc
+GVR.IR,small,Ireland,Residential Construction,EUR,EUR,Glenveagh Properties PLC
+UPR.IR,small,Ireland,Medical Distribution,EUR,EUR,Uniphar plc
+IRES.IR,small,Ireland,REIT - Residential,EUR,EUR,Irish Residential Properties REIT Plc
+EG7.IR,small,Ireland,Insurance - Property & Casualty,EUR,EUR,FBD Holdings plc
+OIZ.IR,small,Ireland,Agricultural Inputs,EUR,EUR,Origin Enterprises plc
+KMR.IR,small,Ireland,Other Industrial Metals & Mining,USD,EUR,Kenmare Resources plc
+MIO.IR,extra_small,Ireland,Tools & Accessories,EUR,EUR,Mincon Group plc
+SDLF.L,large,United Kingdom,Insurance - Life,GBP,GBP,Standard Life plc
+SMIN.L,medium,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Smiths Group plc
+ICG.L,medium,United Kingdom,Asset Management,GBP,GBP,ICG plc
+ZEG.L,medium,United Kingdom,Telecom Services,EUR,GBP,Zegona Communications plc
+AUTO.L,medium,United Kingdom,Internet Content & Information,GBP,GBP,Autotrader Group plc
+ITH.L,medium,United Kingdom,Oil & Gas E&P,USD,GBP,Ithaca Energy plc
+BTRW.L,medium,United Kingdom,Residential Construction,GBP,GBP,Barratt Redrow plc
+ROSE.L,medium,Jersey,Asset Management,USD,GBP,Rosebank Industries plc
+BPT.L,medium,United Kingdom,Asset Management,GBP,GBP,Bridgepoint Group plc
+TBCG.L,medium,United Kingdom,Banks - Regional,GEL,GBP,TBC Bank Group PLC
+DRX.L,medium,United Kingdom,Utilities - Renewable,GBP,GBP,Drax Group plc
+MTO.L,medium,United Kingdom,Specialty Business Services,GBP,GBP,Mitie Group plc
+BKG.L,medium,United Kingdom,Residential Construction,GBP,GBP,The Berkeley Group Holdings plc
+HILS.L,medium,United Kingdom,Engineering & Construction,USD,GBP,Hill & Smith PLC
+GNC.L,medium,Ireland,Packaged Foods,GBP,GBP,Greencore Group plc
+TCAP.L,medium,Jersey,Capital Markets,GBP,GBP,TP ICAP Group PLC
+ONT.L,medium,United Kingdom,Biotechnology,GBP,GBP,Oxford Nanopore Technologies plc
+HOC.L,medium,United Kingdom,Other Precious Metals & Mining,USD,GBP,Hochschild Mining plc
+MGNS.L,medium,United Kingdom,Engineering & Construction,GBP,GBP,Morgan Sindall Group plc
+HMSO.L,medium,United Kingdom,REIT - Retail,GBP,GBP,Hammerson Plc
+KLR.L,medium,United Kingdom,Engineering & Construction,GBP,GBP,Keller Group plc
+RAT.L,medium,United Kingdom,Asset Management,GBP,GBP,Rathbones Group Plc
+CMCX.L,medium,United Kingdom,Capital Markets,GBP,GBP,CMC Markets Plc
+PFD.L,medium,United Kingdom,Packaged Foods,GBP,GBP,Premier Foods plc
+MAB.L,medium,United Kingdom,Restaurants,GBP,GBP,Mitchells & Butlers plc
+OSB.L,medium,United Kingdom,Mortgage Finance,GBP,GBP,OSB Group Plc
+CHG.L,medium,United Kingdom,Aerospace & Defense,GBP,GBP,Chemring Group PLC
+WOSG.L,medium,United Kingdom,Luxury Goods,GBP,GBP,Watches of Switzerland Group PLC
+SRE.L,small,Guernsey,Real Estate Services,EUR,GBP,Sirius Real Estate Limited
+CKN.L,small,United Kingdom,Marine Shipping,GBP,GBP,Clarkson PLC
+SHAW.L,small,United Kingdom,Banks - Regional,GBP,GBP,Shawbrook Group PLC
+OXIG.L,small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,Oxford Instruments plc
+KIE.L,small,United Kingdom,Engineering & Construction,GBP,GBP,Kier Group plc
+SAGA.L,small,United Kingdom,Travel Services,GBP,GBP,Saga plc
+SRC.L,small,United Kingdom,Building Materials,GBP,GBP,SigmaRoc plc
+PAG.L,small,United Kingdom,Mortgage Finance,GBP,GBP,Paragon Banking Group PLC
+CURY.L,small,United Kingdom,Specialty Retail,GBP,GBP,Currys plc
+FAN.L,small,United Kingdom,Building Products & Equipment,GBP,GBP,Volution Group plc
+SUPR.L,small,United Kingdom,REIT - Retail,GBP,GBP,Supermarket Income REIT plc
+ENOG.L,small,United Kingdom,Oil & Gas E&P,USD,GBP,Energean plc
+MONY.L,small,United Kingdom,Internet Content & Information,GBP,GBP,MONY Group plc
+FGP.L,small,United Kingdom,Railroads,GBP,GBP,FirstGroup plc
+RPI.L,small,United Kingdom,Electronic Components,USD,GBP,Raspberry Pi Holdings plc
+GDWN.L,small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Goodwin PLC
+ZIG.L,small,United Kingdom,Rental & Leasing Services,GBP,GBP,Zigup Plc
+MTRO.L,small,United Kingdom,Banks - Regional,GBP,GBP,Metro Bank Holdings PLC
+ELM.L,small,United Kingdom,Specialty Chemicals,USD,GBP,Elementis plc
+BREE.L,small,United Kingdom,Building Materials,GBP,GBP,Breedon Group plc
+MPE.L,small,United Kingdom,Farm Products,USD,GBP,M.P. Evans Group PLC
+VLX.L,small,United Kingdom,Electrical Equipment & Parts,USD,GBP,Volex plc
+SER.L,small,United Kingdom,Oil & Gas E&P,USD,GBP,Serica Energy plc
+CVSG.L,small,United Kingdom,Medical Care Facilities,GBP,GBP,CVS Group plc
+JDW.L,small,United Kingdom,Restaurants,GBP,GBP,J D Wetherspoon plc
+PRN.L,small,United Kingdom,Packaged Foods,,GBP,Princes Group plc
+EWG.L,small,United Kingdom,Software - Infrastructure,EUR,GBP,Eurowag Group plc
+CSN.L,small,United Kingdom,Insurance - Life,GBP,GBP,Chesnara plc
+MGAM.L,small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Morgan Advanced Materials plc
+DSCV.L,small,United Kingdom,Electronic Components,GBP,GBP,discoverIE Group plc
+RNWH.L,small,United Kingdom,Engineering & Construction,GBP,GBP,Renew Holdings plc
+APN.L,small,United Kingdom,Packaged Foods,GBP,GBP,Applied Nutrition Plc
+RKH.L,small,United Kingdom,Oil & Gas E&P,USD,GBP,Rockhopper Exploration plc
+IPO.L,small,United Kingdom,Asset Management,GBP,GBP,IP Group Plc
+GFRD.L,small,United Kingdom,Engineering & Construction,GBP,GBP,Galliford Try Holdings plc
+XPS.L,small,United Kingdom,Personal Services,GBP,GBP,XPS Pensions Group plc
+COST.L,small,United Kingdom,Engineering & Construction,GBP,GBP,Costain Group PLC
+FCH.L,small,United Kingdom,Credit Services,GBP,GBP,Funding Circle Holdings plc
+POLR.L,small,United Kingdom,Asset Management,GBP,GBP,Polar Capital Holdings Plc
+HFG.L,small,United Kingdom,Packaged Foods,GBP,GBP,Hilton Food Group plc
+GEN.L,small,United Kingdom,Building Products & Equipment,GBP,GBP,Genuit Group plc
+BAG.L,small,United Kingdom,Beverages - Non-Alcoholic,GBP,GBP,A.G. BARR p.l.c.
+AMS.L,small,United Kingdom,Medical Instruments & Supplies,GBP,GBP,Advanced Medical Solutions Group plc
+MOON.L,small,United Kingdom,Specialty Retail,GBP,GBP,Moonpig Group PLC
+TEP.L,small,United Kingdom,Utilities - Diversified,GBP,GBP,Telecom Plus Plc
+OXB.L,small,United Kingdom,Biotechnology,GBP,GBP,Oxford Biomedica plc
+YNGA.L,small,United Kingdom,Restaurants,GBP,GBP,"Young & Co.'s Brewery, P.L.C."
+AEP.L,small,United Kingdom,Farm Products,USD,GBP,AEP Plantations Plc
+HTG.L,small,United Kingdom,Oil & Gas Equipment & Services,USD,GBP,Hunting PLC
+POLN.L,small,United Kingdom,Asset Management,GBP,GBP,Pollen Street Group Limited
+ATG.L,small,United Kingdom,Internet Content & Information,USD,GBP,Auction Technology Group plc
+HFD.L,small,United Kingdom,Specialty Retail,GBP,GBP,Halfords Group plc
+CHRT.L,small,United Kingdom,Aerospace & Defense,GBP,GBP,Cohort plc
+JHD.L,small,United Kingdom,Building Products & Equipment,GBP,GBP,James Halstead plc
+BMY.L,small,United Kingdom,Publishing,GBP,GBP,Bloomsbury Publishing Plc
+TUN.L,small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Tungsten West PLC
+TBTG.L,small,United Kingdom,Household & Personal Products,GBP,GBP,The Beauty Tech Group plc
+ALFA.L,small,United Kingdom,Software - Application,GBP,GBP,Alfa Financial Software Holdings PLC
+GFM.L,small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Griffin Mining Limited
+WKP.L,small,United Kingdom,REIT - Office,GBP,GBP,Workspace Group Plc
+ENQ.L,small,United Kingdom,Oil & Gas E&P,USD,GBP,EnQuest PLC
+FTC.L,small,United Kingdom,Communication Equipment,GBP,GBP,Filtronic plc
+FSG.L,small,United Kingdom,Asset Management,GBP,GBP,Foresight Group Holdings Limited
+FSTA.L,small,United Kingdom,Restaurants,GBP,GBP,"Fuller, Smith & Turner P.L.C."
+EVPL.L,small,United Kingdom,Electronic Gaming & Multimedia,GBP,GBP,everplay group plc
+WIX.L,small,United Kingdom,Home Improvement Retail,GBP,GBP,Wickes Group plc
+JSG.L,small,United Kingdom,Specialty Business Services,GBP,GBP,Johnson Service Group PLC
+MHA.L,small,United Kingdom,Specialty Business Services,GBP,GBP,Mha Plc
+MTL.L,small,United Kingdom,Gold,USD,GBP,Metals Exploration plc
+IQE.L,small,United Kingdom,Semiconductor Equipment & Materials,GBP,GBP,IQE plc
+TTG.L,small,United Kingdom,Electronic Components,GBP,GBP,TT Electronics plc
+SBRE.L,small,United Kingdom,Insurance Brokers,GBP,GBP,Sabre Insurance Group plc
+LSC.L,small,United Kingdom,Security & Protection Services,GBP,GBP,London Security plc
+MEGP.L,small,United Kingdom,Business Equipment & Supplies,GBP,GBP,ME Group International plc
+PZC.L,small,United Kingdom,Household & Personal Products,GBP,GBP,PZ Cussons plc
+BOWL.L,small,United Kingdom,Leisure,GBP,GBP,Hollywood Bowl Group plc
+MNO.L,small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Meridian Mining Plc
+DEBS.L,small,United Kingdom,Apparel Retail,GBP,GBP,boohoo group plc
+PRV.L,small,United Kingdom,Pollution & Treatment Controls,GBP,GBP,Porvair plc
+RST.L,small,United Kingdom,Specialty Business Services,GBP,GBP,Restore plc
+DOCS.L,small,United Kingdom,Footwear & Accessories,GBP,GBP,Dr. Martens plc
+TAM.L,small,United Kingdom,Asset Management,GBP,GBP,Tatton Asset Management plc
+CRW.L,small,United Kingdom,Health Information Services,USD,GBP,Craneware plc
+NICL.L,small,United Kingdom,Beverages - Non-Alcoholic,GBP,GBP,Nichols plc
+RNK.L,small,United Kingdom,Gambling,GBP,GBP,The Rank Group Plc
+CCR.L,small,Ireland,Beverages - Brewers,EUR,GBP,C&C Group plc
+STEM.L,small,United Kingdom,Staffing & Employment Services,GBP,GBP,SThree plc
+NRR.L,small,United Kingdom,REIT - Retail,GBP,GBP,NewRiver REIT plc
+MER.L,small,United Kingdom,Personal Services,GBP,GBP,Mears Group plc
+MTVW.L,small,United Kingdom,Real Estate Services,GBP,GBP,Mountview Estates P.L.C.
+ECOR.L,small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Ecora Royalties PLC
+BOKU.L,small,United Kingdom,Software - Infrastructure,USD,GBP,"Boku, Inc."
+MARS.L,small,United Kingdom,Restaurants,GBP,GBP,Marston's PLC
+ESNT.L,small,United Kingdom,Specialty Chemicals,GBP,GBP,Essentra plc
+GYM.L,small,United Kingdom,Leisure,GBP,GBP,The Gym Group plc
+WVIA.L,small,United Kingdom,Electronic Gaming & Multimedia,GBP,GBP,Winvia Entertainment Plc
+YU.L,small,United Kingdom,Utilities - Diversified,GBP,GBP,Yü Group PLC
+YOU.L,small,United Kingdom,Consulting Services,GBP,GBP,YouGov plc
+FRAN.L,small,United Kingdom,Specialty Business Services,GBP,GBP,Franchise Brands plc
+ELIX.L,small,United Kingdom,Consulting Services,GBP,GBP,Elixirr International plc
+PBEE.L,small,United Kingdom,Capital Markets,GBP,GBP,PensionBee Group plc
+VIC.L,small,United Kingdom,Home Improvement Retail,GBP,GBP,Victorian Plumbing Group plc
+VTU.L,small,United Kingdom,Auto & Truck Dealerships,GBP,GBP,Vertu Motors plc
+FORT.L,small,United Kingdom,Building Materials,GBP,GBP,Forterra plc
+NFG.L,small,United Kingdom,Advertising Agencies,GBP,GBP,Next 15 Group plc
+CAML.L,small,United Kingdom,Copper,USD,GBP,Central Asia Metals plc
+FRP.L,small,United Kingdom,Capital Markets,GBP,GBP,FRP Advisory Group plc
+IBST.L,small,United Kingdom,Building Materials,GBP,GBP,Ibstock plc
+AVG.L,small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Avingtrans plc
+TFW.L,small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,FW Thorpe Plc
+OPT.L,small,United Kingdom,Health Information Services,GBP,GBP,Optima Health plc
+CNC.L,small,United Kingdom,Computer Hardware,GBP,GBP,Concurrent Technologies Plc
+HSP.L,small,United Kingdom,Conglomerates,GBP,GBP,Hargreaves Services Plc
+TPFG.L,small,United Kingdom,Real Estate Services,GBP,GBP,The Property Franchise Group PLC
+EEE.L,small,United Kingdom,Other Precious Metals & Mining,GBP,GBP,Empire Metals Limited
+CLIG.L,small,United Kingdom,Asset Management,USD,GBP,City of London Investment Group Plc
+LUCE.L,small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,Luceco plc
+CARD.L,small,United Kingdom,Specialty Retail,GBP,GBP,Card Factory plc
+SFOR.L,small,United Kingdom,Advertising Agencies,GBP,GBP,S4 Capital plc
+LSL.L,small,United Kingdom,Real Estate Services,GBP,GBP,LSL Property Services plc
+NXR.L,small,United Kingdom,Building Products & Equipment,GBP,GBP,Norcros plc
+WIL.L,small,United Kingdom,Education & Training Services,GBP,GBP,Wilmington plc
+MSI.L,small,United Kingdom,Conglomerates,GBP,GBP,MS INTERNATIONAL plc
+DFS.L,small,United Kingdom,Specialty Retail,GBP,GBP,DFS Furniture plc
+KEYS.L,small,United Kingdom,Specialty Business Services,GBP,GBP,Keystone Law Group plc
+NIOX.L,small,United Kingdom,Medical Devices,GBP,GBP,NIOX Group Plc
+LTHM.L,small,United Kingdom,Lumber & Wood Production,GBP,GBP,James Latham plc
+NET.L,small,United Kingdom,Software - Application,GBP,GBP,Netcall plc
+BPM.L,small,United Kingdom,Asset Management,GBP,GBP,B.P. Marsh & Partners PLC
+HLCL.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,Helical plc
+MCB.L,extra_small,United Kingdom,Household & Personal Products,GBP,GBP,McBride plc
+CABP.L,extra_small,United Kingdom,Banks - Diversified,GBP,GBP,CAB Payments Holdings plc
+BIG.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Big Technologies PLC
+ZTF.L,extra_small,United Kingdom,Specialty Chemicals,GBP,GBP,Zotefoams plc
+CER.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Cerillion Plc
+OTB.L,extra_small,United Kingdom,Travel Services,GBP,GBP,On the Beach Group plc
+SAG.L,extra_small,United Kingdom,Consulting Services,GBP,GBP,Science Group plc
+KIST.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Kistos Holdings Plc
+SUS.L,extra_small,United Kingdom,Credit Services,GBP,GBP,S&U plc
+JDG.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,Judges Scientific plc
+MAB1.L,extra_small,United Kingdom,Mortgage Finance,GBP,GBP,Mortgage Advice Bureau (Holdings) plc
+ASY.L,extra_small,United Kingdom,Rental & Leasing Services,GBP,GBP,Andrews Sykes Group plc
+CAPD.L,extra_small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Capital Limited
+BRK.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Brooks Macdonald Group plc
+EVOK.L,extra_small,Gibraltar,Gambling,GBP,GBP,Evoke plc
+VP.L,extra_small,United Kingdom,Rental & Leasing Services,GBP,GBP,Vp plc
+TIN.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Cornish Metals plc
+RFX.L,extra_small,United Kingdom,Luxury Goods,GBP,GBP,Ramsdens Holdings PLC
+SNWS.L,extra_small,United Kingdom,Publishing,GBP,GBP,Smiths News plc
+ABDP.L,extra_small,United Kingdom,Auto Parts,GBP,GBP,AB Dynamics plc
+ADVT.L,extra_small,United Kingdom,Software - Application,GBP,GBP,AdvancedAdvT Limited
+FSJ.L,extra_small,United Kingdom,Marine Shipping,GBP,GBP,James Fisher and Sons plc
+ALTN.L,extra_small,United Kingdom,Gold,USD,GBP,AltynGold plc
+FNTL.L,extra_small,United Kingdom,Consulting Services,GBP,GBP,Fintel Plc
+KP2.L,extra_small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Kore Potash plc
+AET.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Afentra plc
+BTG.L,extra_small,United Kingdom,Consulting Services,GBP,GBP,BTG Consulting plc
+SRT.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,SRT Marine Systems plc
+FNX.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,Fonix Plc
+TSTL.L,extra_small,United Kingdom,Medical Instruments & Supplies,GBP,GBP,Tristel plc
+CCP.L,extra_small,United Kingdom,Entertainment,GBP,GBP,Celtic plc
+DOTD.L,extra_small,United Kingdom,Software - Application,GBP,GBP,dotdigital Group Plc
+FDEV.L,extra_small,United Kingdom,Electronic Gaming & Multimedia,GBP,GBP,Frontier Developments plc
+MIDW.L,extra_small,United Kingdom,Electronics & Computer Distribution,GBP,GBP,Midwich Group plc
+SRAD.L,extra_small,United Kingdom,Building Products & Equipment,GBP,GBP,Stelrad Group PLC
+GENL.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Genel Energy plc
+HUW.L,extra_small,United Kingdom,Insurance - Diversified,GBP,GBP,Helios Underwriting plc
+CLI.L,extra_small,United Kingdom,REIT - Office,GBP,GBP,CLS Holdings plc
+BOOT.L,extra_small,United Kingdom,Real Estate - Diversified,GBP,GBP,Henry Boot PLC
+SFR.L,extra_small,United Kingdom,Engineering & Construction,GBP,GBP,Severfield plc
+TLW.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Tullow Oil plc
+LIKE.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Likewise Group Plc
+SAA.L,extra_small,United Kingdom,Advertising Agencies,GBP,GBP,M&C Saatchi plc
+DXRX.L,extra_small,United Kingdom,Health Information Services,GBP,GBP,Diaceutics PLC
+PRE.L,extra_small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Pensana Plc
+SUP.L,extra_small,United Kingdom,Conglomerates,GBP,GBP,Supreme Plc
+ECEL.L,extra_small,United Kingdom,Building Products & Equipment,GBP,GBP,Eurocell plc
+EYE.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Eagle Eye Solutions Group PLC
+TUNE.L,extra_small,United Kingdom,Leisure,GBP,GBP,Focusrite plc
+ARBB.L,extra_small,United Kingdom,Banks - Regional,GBP,GBP,Arbuthnot Banking Group PLC
+GLE.L,extra_small,United Kingdom,Residential Construction,GBP,GBP,MJ Gleeson plc
+JEL.L,extra_small,Jersey,Utilities - Regulated Electric,GBP,GBP,Jersey Electricity plc
+FDM.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,FDM Group (Holdings) plc
+ENSI.L,extra_small,United Kingdom,Semiconductors,GBP,GBP,EnSilica plc
+SML.L,extra_small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Strategic Minerals Plc
+MUL.L,extra_small,United Kingdom,Footwear & Accessories,GBP,GBP,Mulberry Group plc
+RGL.L,extra_small,Guernsey,REIT - Office,GBP,GBP,Regional REIT Limited
+SOLI.L,extra_small,United Kingdom,Electronic Components,GBP,GBP,Solid State plc
+W7L.L,extra_small,United Kingdom,Household & Personal Products,GBP,GBP,Warpaint London PLC
+CAM.L,extra_small,United Kingdom,Farm Products,GBP,GBP,Camellia Plc
+PGH.L,extra_small,United Kingdom,Insurance - Property & Casualty,GBP,GBP,Personal Group Holdings Plc
+AXS.L,extra_small,United Kingdom,Lumber & Wood Production,EUR,GBP,Accsys Technologies PLC
+MACF.L,extra_small,United Kingdom,Packaging & Containers,GBP,GBP,Macfarlane Group PLC
+XAR.L,extra_small,United Kingdom,Computer Hardware,GBP,GBP,Xaar plc
+MERC.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Mercia Asset Management PLC
+GMET.L,extra_small,United Kingdom,Other Precious Metals & Mining,USD,GBP,Guardian Metal Resources PLC
+BKS.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,Beeks Financial Cloud Group plc
+HDD.L,extra_small,United Kingdom,Specialty Chemicals,GBP,GBP,Hardide plc
+IGP.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,Intercede Group plc
+IPX.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Impax Asset Management Group Plc
+SPR.L,extra_small,United Kingdom,Residential Construction,GBP,GBP,Springfield Properties Plc
+CGS.L,extra_small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Castings P.L.C.
+DFCH.L,extra_small,United Kingdom,Credit Services,GBP,GBP,Distribution Finance Capital Holdings plc
+ACSO.L,extra_small,United Kingdom,Software - Application,USD,GBP,accesso Technology Group plc
+RBW.L,extra_small,Guernsey,Other Industrial Metals & Mining,USD,GBP,Rainbow Rare Earths Limited
+SCLP.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Scancell Holdings plc
+FOXT.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,Foxtons Group plc
+PHAR.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Pharos Energy plc
+TPX.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,TPXimpact Holdings plc
+SAV.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Savannah Resources Plc
+MOTR.L,extra_small,United Kingdom,Auto & Truck Dealerships,GBP,GBP,Motorpoint Group Plc
+SRB.L,extra_small,United Kingdom,Gold,USD,GBP,Serabi Gold plc
+ROAD.L,extra_small,United Kingdom,Real Estate - Development,GBP,GBP,Roadside Real Estate plc
+PEEL.L,extra_small,Guernsey,Capital Markets,GBP,GBP,Peel Hunt Limited
+RGG.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,RentGuarantor Holdings PLC
+AURR.L,extra_small,United Kingdom,Auto Parts,GBP,GBP,Aurrigo International plc
+PSDL.L,extra_small,United Kingdom,Real Estate Services,EUR,GBP,Phoenix Spree Deutschland Limited
+BVXP.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Bioventix PLC
+AMCO.L,extra_small,United Kingdom,Conglomerates,GBP,GBP,Amcomri Group plc
+PANR.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Pantheon Resources Plc
+HSW.L,extra_small,Ireland,Travel Services,EUR,GBP,Hostelworld Group plc
+TRCS.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Tracsis plc
+RCN.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,Redcentric plc
+RM.L,extra_small,United Kingdom,Software - Application,GBP,GBP,RM plc
+EKF.L,extra_small,United Kingdom,Medical Devices,GBP,GBP,EKF Diagnostics Holdings plc
+ALU.L,extra_small,United Kingdom,Utilities - Regulated Water,GBP,GBP,The Alumasc Group plc
+CNS.L,extra_small,United Kingdom,Software - Infrastructure,USD,GBP,Corero Network Security plc
+BRCK.L,extra_small,United Kingdom,Industrial Distribution,GBP,GBP,BRCK Group plc
+GTLY.L,extra_small,United Kingdom,Consulting Services,GBP,GBP,Gateley (Holdings) Plc
+4BB.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,4basebio PLC
+QTX.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,Quartix Technologies plc
+VANQ.L,extra_small,United Kingdom,Banks - Regional,GBP,GBP,Vanquis Banking Group plc
+APTD.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Aptitude Software Group plc
+LDG.L,extra_small,United Kingdom,Integrated Freight & Logistics,GBP,GBP,Logistics Development Group plc
+HPOW.L,extra_small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,H-Power plc
+IOF.L,extra_small,United Kingdom,Specialty Chemicals,USD,GBP,Iofina plc
+SPEC.L,extra_small,United Kingdom,Medical Instruments & Supplies,GBP,GBP,INSPECS Group plc
+TIG.L,extra_small,United Kingdom,Internet Content & Information,USD,GBP,Team Internet Group plc
+TRI.L,extra_small,United Kingdom,Tools & Accessories,GBP,GBP,Trifast plc
+CDGP.L,extra_small,United Kingdom,Beverages - Wineries & Distilleries,GBP,GBP,Chapel Down Group Plc
+RWA.L,extra_small,United Kingdom,Staffing & Employment Services,GBP,GBP,Robert Walters plc
+1SN.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,First Tin Plc
+IGR.L,extra_small,United Kingdom,Specialty Retail,GBP,GBP,IG Design Group plc
+TENG.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,Ten Technologies Group plc
+BOR.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Borders & Southern Petroleum plc
+REC.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Record plc
+WYN.L,extra_small,United Kingdom,Agricultural Inputs,GBP,GBP,Wynnstay Group Plc
+NWF.L,extra_small,United Kingdom,Oil & Gas Refining & Marketing,GBP,GBP,NWF Group plc
+CRST.L,extra_small,United Kingdom,Residential Construction,GBP,GBP,Crest Nicholson Holdings plc
+MPAC.L,extra_small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,Mpac Group plc
+SWC.L,extra_small,United Kingdom,Software - Application,GBP,GBP,The Smarter Web Company Plc
+IES.L,extra_small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,Invinity Energy Systems plc
+JNEO.L,extra_small,United Kingdom,Security & Protection Services,GBP,GBP,Journeo plc
+BOOM.L,extra_small,Jersey,Internet Content & Information,USD,GBP,Audioboom Group plc
+BBSN.L,extra_small,United Kingdom,Internet Content & Information,GBP,GBP,Brave Bison Group plc
+PEBB.L,extra_small,United Kingdom,Advertising Agencies,GBP,GBP,The Pebble Group plc
+HSD.L,extra_small,Isle of Man,Insurance - Life,GBP,GBP,Hansard Global plc
+VID.L,extra_small,United Kingdom,Consumer Electronics,GBP,GBP,Videndum Plc
+CRPR.L,extra_small,United Kingdom,Paper & Paper Products,GBP,GBP,James Cropper PLC
+FVA.L,extra_small,United Kingdom,Packaged Foods,GBP,GBP,Fevara plc
+KETL.L,extra_small,Isle of Man,Electronic Components,GBP,GBP,Strix Group Plc
+SDI.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,SDI Group plc
+AEX.L,extra_small,Ireland,Oil & Gas E&P,USD,GBP,Aminex PLC
+GMR.L,extra_small,United Kingdom,Electronic Gaming & Multimedia,GBP,GBP,Gaming Realms plc
+TEK4.L,extra_small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,TEK4 Group Plc
+BMS.L,extra_small,United Kingdom,Marine Shipping,GBP,GBP,Braemar Plc
+MTEC.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,Made Tech Group Plc
+WRKS.L,extra_small,United Kingdom,Specialty Retail,GBP,GBP,TheWorks plc
+KOO.L,extra_small,United Kingdom,Health Information Services,GBP,GBP,Kooth plc
+ANP.L,extra_small,United Kingdom,Packaged Foods,GBP,GBP,Anpario plc
+CML.L,extra_small,United Kingdom,Semiconductors,GBP,GBP,CML Microsystems plc
+CBOX.L,extra_small,United Kingdom,Grocery Stores,GBP,GBP,Cake Box Holdings Plc
+BGO.L,extra_small,United Kingdom,Software - Infrastructure,USD,GBP,Bango PLC
+PCIP.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,PCI-PAL PLC
+CFX.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Colefax Group PLC
+TRU.L,extra_small,United Kingdom,Credit Services,GBP,GBP,TruFin plc
+EUA.L,extra_small,United Kingdom,Other Precious Metals & Mining,GBP,GBP,Eurasia Mining Plc
+HEX.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Helix Exploration PLC
+ZPHR.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Zephyr Energy plc
+TRD.L,extra_small,United Kingdom,Information Technology Services,GBP,GBP,Triad Group plc
+LBG.L,extra_small,United Kingdom,Publishing,GBP,GBP,LBG Media plc
+AOM.L,extra_small,United Kingdom,Software - Application,GBP,GBP,ActiveOps Plc
+SFT.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Software Circle plc
+CHAR.L,extra_small,Guernsey,Oil & Gas E&P,USD,GBP,Chariot Limited
+CCT.L,extra_small,United Kingdom,Leisure,GBP,GBP,The Character Group plc
+SAAS.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Microlise Group plc
+AGY.L,extra_small,United Kingdom,Drug Manufacturers - Specialty & Generic,GBP,GBP,Allergy Therapeutics plc
+EAH.L,extra_small,United Kingdom,Drug Manufacturers - Specialty & Generic,GBP,GBP,ECO Animal Health Group plc
+SEA.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,Seascape Energy Asia plc
+MBH.L,extra_small,United Kingdom,Building Materials,GBP,GBP,Michelmersh Brick Holdings plc
+CPI.L,extra_small,United Kingdom,Specialty Business Services,GBP,GBP,Capita plc
+EST.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,East Star Resources Plc
+GEM.L,extra_small,United Kingdom,Other Precious Metals & Mining,USD,GBP,Gemfields Group Limited
+RLE.L,extra_small,United Kingdom,REIT - Diversified,GBP,GBP,Real Estate Investors Plc
+UPL.L,extra_small,Jersey,Oil & Gas E&P,GBP,GBP,Upland Resources Limited
+VAST.L,extra_small,United Kingdom,Other Industrial Metals & Mining,CAD,GBP,Vast Resources PLC
+GATC.L,extra_small,United Kingdom,Staffing & Employment Services,GBP,GBP,Gattaca plc
+PMI.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Premier Miton Group plc
+TPT.L,extra_small,United Kingdom,Home Improvement Retail,GBP,GBP,Topps Tiles Plc
+SDG.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Sanderson Design Group plc
+TOWN.L,extra_small,United Kingdom,REIT - Diversified,GBP,GBP,Town Centre Securities Plc
+1947.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,1947 Oil & Gas plc
+CRTM.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Critical Metals Plc
+PNS.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,Panther Securities PLC
+KOD.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Kodal Minerals Plc
+MRK.L,extra_small,United Kingdom,Specialty Retail,GBP,GBP,Marks Electrical Group PLC
+PAT.L,extra_small,United Kingdom,Gold,USD,GBP,Panthera Resources PLC
+CREO.L,extra_small,United Kingdom,Medical Devices,GBP,GBP,Creo Medical Group PLC
+KMK.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,Kromek Group plc
+ICFG.L,extra_small,Guernsey,Credit Services,USD,GBP,ICFG Limited
+BILN.L,extra_small,United Kingdom,Engineering & Construction,GBP,GBP,Billington Holdings Plc
+OHGR.L,extra_small,United Kingdom,Medical Care Facilities,,GBP,One Health Group Plc
+CLX.L,extra_small,United Kingdom,Communication Equipment,GBP,GBP,Calnex Solutions plc
+STAF.L,extra_small,United Kingdom,Staffing & Employment Services,GBP,GBP,Staffline Group PLC
+MOL.L,extra_small,United Kingdom,Pharmaceutical Retailers,GBP,GBP,Molecule Group plc
+STVG.L,extra_small,United Kingdom,Broadcasting,GBP,GBP,STV Group plc
+SMJ.L,extra_small,United Kingdom,Engineering & Construction,GBP,GBP,J. Smart & Co. (Contractors) PLC
+VLE.L,extra_small,United Kingdom,Packaged Foods,GBP,GBP,Volvere plc
+CRCL.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,Corcel Plc
+WATR.L,extra_small,United Kingdom,Specialty Business Services,USD,GBP,Water Intelligence plc
+WINE.L,extra_small,United Kingdom,Beverages - Wineries & Distilleries,GBP,GBP,Naked Wines plc
+CTG.L,extra_small,United Kingdom,Specialty Business Services,GBP,GBP,Christie Group plc
+ATC.L,extra_small,United Kingdom,Entertainment,GBP,GBP,ATC Music Group plc
+DOTL.L,extra_small,Guernsey,Software - Application,GBP,GBP,Dotlines Global Limited
+PEB.L,extra_small,United Kingdom,Communication Equipment,GBP,GBP,Pebble Beach Systems Group plc
+VLG.L,extra_small,United Kingdom,Household & Personal Products,GBP,GBP,Venture Life Group plc
+PROC.L,extra_small,United Kingdom,Specialty Retail,GBP,GBP,ProCook Group plc
+ULTP.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Ultimate Products Plc
+ENW.L,extra_small,United Kingdom,Oil & Gas E&P,USD,GBP,Enwell Energy plc
+CAR.L,extra_small,United Kingdom,Auto Parts,GBP,GBP,Carclo plc
+LINV.L,extra_small,United Kingdom,Mortgage Finance,GBP,GBP,LendInvest plc
+HEMO.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Hemogenyx Pharmaceuticals Plc
+AAU.L,extra_small,United Kingdom,Gold,GBP,GBP,Ariana Resources plc
+SDY.L,extra_small,United Kingdom,Rental & Leasing Services,GBP,GBP,Speedy Hire Plc
+DCI.L,extra_small,Guernsey,Real Estate - Development,EUR,GBP,DCI Advisors Limited
+SYS1.L,extra_small,United Kingdom,Advertising Agencies,GBP,GBP,System1 Group PLC
+SKL.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Skillcast Group plc
+IXI.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,IXICO plc
+REVB.L,extra_small,United Kingdom,Household & Personal Products,GBP,GBP,Revolution Beauty Group plc
+COBR.L,extra_small,United Kingdom,Other Precious Metals & Mining,GBP,GBP,Cobra Resources plc
+RENX.L,extra_small,United Kingdom,Health Information Services,USD,GBP,Renalytix Plc
+FLO.L,extra_small,United Kingdom,Industrial Distribution,GBP,GBP,Flowtech Fluidpower plc
+ABDX.L,extra_small,United Kingdom,Diagnostics & Research,GBP,GBP,Abingdon Health Plc
+OMG.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Oxford Metrics plc
+WJG.L,extra_small,United Kingdom,Residential Construction,GBP,GBP,Watkin Jones Plc
+GELN.L,extra_small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,Gelion plc
+POLB.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Poolbeg Pharma PLC
+80M.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,80 Mile Plc
+KR1.L,extra_small,Isle of Man,Asset Management,GBP,GBP,KR1 Plc
+AREC.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Arecor Therapeutics plc
+SHOE.L,extra_small,United Kingdom,Apparel Retail,GBP,GBP,Shoe Zone plc
+AMGO.L,extra_small,United Kingdom,Gold,USD,GBP,Amigo Resources PLC
+MEX.L,extra_small,United Kingdom,Restaurants,GBP,GBP,Tortilla Mexican Grill plc
+IKA.L,extra_small,United Kingdom,Electrical Equipment & Parts,GBP,GBP,Ilika plc
+HVO.L,extra_small,United Kingdom,Diagnostics & Research,GBP,GBP,hVIVO plc
+CHH.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Churchill China plc
+GCM.L,extra_small,United Kingdom,Thermal Coal,GBP,GBP,GCM Resources Plc
+ANG.L,extra_small,United Kingdom,Specialty Retail,GBP,GBP,Angling Direct PLC
+STAR.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,Star Energy Group Plc
+CASP.L,extra_small,United Kingdom,Oil & Gas Integrated,USD,GBP,Caspian Sunrise plc
+SNX.L,extra_small,United Kingdom,Security & Protection Services,GBP,GBP,Synectics plc
+TMG.L,extra_small,United Kingdom,Advertising Agencies,GBP,GBP,The Mission Group plc
+VCP.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Victoria PLC
+GDP.L,extra_small,United Kingdom,Gold,GBP,GBP,Goldplat PLC
+CHA.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Chaleit Holdings PLC
+SYS.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,SysGroup plc
+IFRX.L,extra_small,Guernsey,Capital Markets,USD,GBP,iFOREX Financial Trading Holdings Ltd.
+STX.L,extra_small,United Kingdom,Drug Manufacturers - Specialty & Generic,USD,GBP,Shield Therapeutics plc
+G4M.L,extra_small,United Kingdom,Internet Retail,GBP,GBP,Gear4music (Holdings) plc
+JOG.L,extra_small,Jersey,Oil & Gas E&P,GBP,GBP,Jersey Oil and Gas Plc
+COIL.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Coiled Therapeutics plc
+WSP.L,extra_small,United Kingdom,Real Estate - Diversified,GBP,GBP,Wynnstay Properties Plc
+BRES.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Blencowe Resources Plc
+XPF.L,extra_small,United Kingdom,Leisure,GBP,GBP,XP Factory Plc
+MFX.L,extra_small,Isle of Man,Banks - Regional,GBP,GBP,Manx Financial Group PLC
+QED.L,extra_small,United Kingdom,Oil & Gas Integrated,GBP,GBP,Quadrise Plc
+PCA.L,extra_small,United Kingdom,REIT - Diversified,GBP,GBP,Palace Capital Plc
+EGT.L,extra_small,United Kingdom,Specialty Industrial Machinery,GBP,GBP,European Green Transition plc
+FPO.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,First Property Group plc
+ALRT.L,extra_small,United Kingdom,Aerospace & Defense,GBP,GBP,Defence Holdings PLC
+WINK.L,extra_small,United Kingdom,Real Estate Services,GBP,GBP,M Winkworth PLC
+HERC.L,extra_small,United Kingdom,Staffing & Employment Services,GBP,GBP,Hercules Plc
+SAR.L,extra_small,United Kingdom,Biotechnology,GBP,GBP,Sareum Holdings plc
+NEWS.L,extra_small,United Kingdom,Advertising Agencies,USD,GBP,Pathos Communications PLC
+PMG.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,The Parkmead Group plc
+SWG.L,extra_small,United Kingdom,Software - Infrastructure,GBP,GBP,Shearwater Group plc
+VNET.L,extra_small,United Kingdom,Specialty Business Services,GBP,GBP,Vianet Group plc
+ONDO.L,extra_small,United Kingdom,Scientific & Technical Instruments,GBP,GBP,Ondo InsurTech Plc
+EDX.L,extra_small,United Kingdom,Diagnostics & Research,,GBP,EDX Medical Group Plc
+EMR.L,extra_small,United Kingdom,Staffing & Employment Services,GBP,GBP,Empresaria Group plc
+SPDE.L,extra_small,United Kingdom,"Furnishings, Fixtures & Appliances",GBP,GBP,Spode Group PLC
+KLSO.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Kelso Group Holdings Plc
+MPAL.L,extra_small,United Kingdom,Health Information Services,GBP,GBP,MedPal AI PLC
+EARN.L,extra_small,United Kingdom,Engineering & Construction,GBP,GBP,EARNZ plc
+KRM.L,extra_small,United Kingdom,Asset Management,GBP,GBP,KRM22 Plc
+COPC.L,extra_small,United Kingdom,Restaurants,GBP,GBP,Coppa Collective plc
+EDEN.L,extra_small,United Kingdom,Agricultural Inputs,GBP,GBP,Eden BioSolutions plc
+NAH.L,extra_small,United Kingdom,Advertising Agencies,GBP,GBP,NAHL Group Plc
+CAV.L,extra_small,United Kingdom,Capital Markets,GBP,GBP,Cavendish plc
+FIH.L,extra_small,United Kingdom,Conglomerates,GBP,GBP,FIH group plc
+RBN.L,extra_small,United Kingdom,Packaging & Containers,GBP,GBP,Robinson plc
+SOS.L,extra_small,United Kingdom,Internet Retail,GBP,GBP,Sosandar Plc
+KAV.L,extra_small,United Kingdom,Other Industrial Metals & Mining,USD,GBP,Kavango Resources Plc
+PXEN.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,Prospex Energy Plc
+BMT.L,extra_small,United Kingdom,Industrial Distribution,GBP,GBP,Braime Group PLC
+PRO.L,extra_small,United Kingdom,Rental & Leasing Services,GBP,GBP,ProService Building Services Marketplace Plc
+NXQ.L,extra_small,United Kingdom,Gambling,USD,GBP,Nexteq plc
+BZT.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Bezant Resources Plc
+INT.L,extra_small,United Kingdom,Software - Application,,GBP,IntelliAM AI Plc
+HREE.L,extra_small,United Kingdom,Other Industrial Metals & Mining,GBP,GBP,Harena Rare Earths Plc
+DIAL.L,extra_small,United Kingdom,Consulting Services,GBP,GBP,Diales Group Plc
+EOG.L,extra_small,United Kingdom,Oil & Gas E&P,GBP,GBP,Europa Oil & Gas (Holdings) plc
+KZG.L,extra_small,United Kingdom,Asset Management,GBP,GBP,Kazera Global plc
+NTBR.L,extra_small,United Kingdom,Building Products & Equipment,GBP,GBP,Northern Bear PLC
+CLBS.L,extra_small,United Kingdom,Software - Application,USD,GBP,Celebrus Technologies plc
+CTL.L,extra_small,Jersey,Other Industrial Metals & Mining,GBP,GBP,CleanTech Lithium Plc
+SBAR.L,extra_small,United Kingdom,Software - Application,GBP,GBP,Sundae Bar AI PLC
+BANK.L,extra_small,United Kingdom,Credit Services,GBP,GBP,Fiinu Plc
+TEAM.L,extra_small,Jersey,Asset Management,GBP,GBP,TEAM plc
+O5G.DE,medium,Luxembourg,Real Estate Services,EUR,EUR,CPI Property Group
+TKMS.DE,medium,Germany,Aerospace & Defense,EUR,EUR,TKMS AG & Co KGaA
+SHA0.DE,medium,Germany,Auto Parts,EUR,EUR,Schaeffler AG
+SPG.DE,medium,Germany,Publishing,EUR,EUR,Springer Nature AG & Co. KGaA
+R3NK.DE,medium,Germany,Aerospace & Defense,EUR,EUR,RENK Group AG
+1SXP.DE,medium,Germany,Medical Instruments & Supplies,EUR,EUR,SCHOTT Pharma AG & Co. KGaA
+AMV0.DE,medium,Germany,Auto Parts,EUR,EUR,Aumovio SE
+OBCK.DE,medium,Germany,Medical Instruments & Supplies,EUR,EUR,Ottobock SE & Co. KGaA
+ELG.DE,medium,Germany,Semiconductors,EUR,EUR,Elmos Semiconductor SE
+DQW.DE,medium,Austria,Semiconductors,EUR,EUR,ams-OSRAM AG
+TKCC.DE,small,Germany,Metal Fabrication,EUR,EUR,tk accelis Group AG & Co. KGaA
+VH2.DE,small,Germany,Engineering & Construction,EUR,EUR,Friedrich Vorwerk Group SE
+TNIE.DE,small,Luxembourg,Leisure,EUR,EUR,tonies SE
+ACT0.DE,small,Germany,Specialty Chemicals,EUR,EUR,AlzChem Group AG
+CHG.DE,small,Germany,Software - Application,EUR,EUR,CHAPTERS Group AG
+MLP.DE,small,Germany,Asset Management,EUR,EUR,MLP SE
+SFQ.DE,small,Germany,Auto Parts,EUR,EUR,SAF-Holland SE
+PFS0.DE,small,Germany,Electrical Equipment & Parts,EUR,EUR,PFISTERER Holding SE
+FQT.DE,small,Austria,Communication Equipment,EUR,EUR,Frequentis AG
+ADV.DE,small,Germany,Communication Equipment,EUR,EUR,Adtran Networks SE
+PKTM.DE,small,Austria,Auto Manufacturers,EUR,EUR,Bajaj Mobility AG
+BKC.DE,small,Germany,Real Estate - Development,EUR,EUR,Bkg Property Group Se
+V1NC.DE,small,Germany,Aerospace & Defense,EUR,EUR,Vincorion SE
+EIN.DE,small,Germany,Tools & Accessories,EUR,EUR,Einhell Germany AG
+TGHN.DE,small,Luxembourg,Integrated Freight & Logistics,EUR,EUR,Logwin AG
+2GB.DE,small,Germany,Specialty Industrial Machinery,EUR,EUR,2G Energy AG
+DOU.DE,small,Germany,Specialty Retail,EUR,EUR,Douglas AG
+MUX.DE,small,Germany,Asset Management,EUR,EUR,Mutares SE & Co. KGaA
+GFT.DE,small,Germany,Information Technology Services,EUR,EUR,GFT Technologies SE
+1AST.DE,small,Austria,Electrical Equipment & Parts,EUR,EUR,ASTA Energy Solutions AG
+MUB.DE,small,Germany,Computer Hardware,EUR,EUR,Mühlbauer Holding AG
+STO3.DE,small,Germany,Building Products & Equipment,EUR,EUR,Sto SE & Co. KGaA
+TPE.DE,small,Germany,Semiconductor Equipment & Materials,EUR,EUR,PVA TePla AG
+SIS.DE,small,Germany,Semiconductor Equipment & Materials,EUR,EUR,First Sensor AG
+SLL.DE,small,Austria,Oil & Gas Equipment & Services,EUR,EUR,SBO AG
+IVU.DE,small,Germany,Software - Application,EUR,EUR,IVU Traffic Technologies AG
+1INN.DE,small,Germany,Software - Application,EUR,EUR,innoscripta SE
+BIJ.DE,small,Germany,Luxury Goods,EUR,EUR,Bijou Brigitte modische Accessoires Aktiengesellschaft
+IXX.DE,small,Germany,Information Technology Services,EUR,EUR,init innovation in traffic systems SE
+DBAN.DE,small,Germany,Asset Management,EUR,EUR,Deutsche Beteiligungs AG
+UZU.DE,small,Germany,Specialty Chemicals,EUR,EUR,Uzin Utz SE
+BWB.DE,small,Germany,Capital Markets,EUR,EUR,Baader Bank Aktiengesellschaft
+MED.DE,small,Germany,Medical Care Facilities,EUR,EUR,MEDICLIN Aktiengesellschaft
+DR0.DE,small,Germany,Oil & Gas E&P,EUR,EUR,Deutsche Rohstoff AG
+XTP.DE,small,Germany,Capital Markets,EUR,EUR,Sino AG
+HABA.DE,small,Germany,REIT - Diversified,EUR,EUR,Hamborner REIT AG
+ERAG.DE,small,Germany,Marine Shipping,EUR,EUR,Ernst Russ AG
+O4B.DE,extra_small,Germany,Capital Markets,EUR,EUR,OVB Holding AG
+JDC.DE,extra_small,Germany,Financial Conglomerates,EUR,EUR,JDC Group AG
+ETG.DE,extra_small,Germany,Utilities - Renewable,EUR,EUR,EnviTec Biogas AG
+INS.DE,extra_small,Germany,Real Estate - Development,EUR,EUR,Instone Real Estate Group SE
+2HRA.DE,extra_small,Germany,Specialty Chemicals,EUR,EUR,H&R GmbH & Co. KGaA
+LPK.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,LPKF Laser & Electronics SE
+TTR1.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,technotrans SE
+4X0.DE,extra_small,Austria,Aerospace & Defense,EUR,EUR,Steyr Motors AG
+AAG.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,Aumann AG
+MPCG.DE,extra_small,Germany,Asset Management,EUR,EUR,MPC Oceanic Group AG
+HTG.DE,extra_small,Luxembourg,Internet Content & Information,EUR,EUR,HomeToGo SE
+LIK.DE,extra_small,Germany,Medical Care Facilities,EUR,EUR,LIMES Schlosskliniken AG
+M7U.DE,extra_small,Germany,Scientific & Technical Instruments,EUR,EUR,Nynomic AG
+93M1.DE,extra_small,Germany,Asset Management,EUR,EUR,MPH Health Care AG
+D77.DE,extra_small,Germany,Asset Management,EUR,EUR,DN Group AG
+HMU.DE,extra_small,Germany,Thermal Coal,EUR,EUR,HMS Bergbau AG
+DKG.DE,extra_small,Germany,REIT - Retail,EUR,EUR,Deutsche Konsum Real Estate AG
+4DS.DE,extra_small,Germany,Oil & Gas Drilling,EUR,EUR,Daldrup & Söhne Aktiengesellschaft
+GSC1.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,Gesco SE
+MZX.DE,extra_small,Germany,Specialty Chemicals,EUR,EUR,Masterflex SE
+HRPK.DE,extra_small,Germany,Solar,EUR,EUR,7C Solarparken AG
+MULT.DE,extra_small,Switzerland,Banks - Regional,EUR,EUR,Multitude AG
+HE8.DE,extra_small,Germany,Specialty Industrial Machinery,MYR,EUR,Helios Solar AG
+QB7.DE,extra_small,Germany,Banks - Regional,EUR,EUR,Quirin Privatbank AG
+BKHT.DE,extra_small,Germany,Computer Hardware,EUR,EUR,Brockhaus Technologies AG
+NVM.DE,extra_small,Luxembourg,Auto Parts,EUR,EUR,Novem Group S.A.
+EDL.DE,extra_small,Germany,Entertainment,EUR,EUR,Edel SE & Co. KGaA
+GMM.DE,extra_small,Germany,Auto Parts,EUR,EUR,Grammer AG
+SB1.DE,extra_small,Germany,Financial Data & Stock Exchanges,EUR,EUR,Smartbroker Holding AG
+SWA.DE,extra_small,Germany,Beverages - Wineries & Distilleries,EUR,EUR,Schloss Wachenheim AG
+LQAG.DE,extra_small,Germany,Asset Management,EUR,EUR,Laiqon AG
+1SMA.DE,extra_small,Germany,Aerospace & Defense,EUR,EUR,SMAG Mobile Antenna Masts AG
+NTG.DE,extra_small,Germany,Specialty Chemicals,EUR,EUR,Nabaltec AG
+HPHA.DE,extra_small,Germany,Biotechnology,EUR,EUR,Heidelberg Pharma AG
+ED4.DE,extra_small,Switzerland,Auto Parts,EUR,EUR,EDAG Engineering Group AG
+SUR.DE,extra_small,Germany,"Furnishings, Fixtures & Appliances",EUR,EUR,Surteco Group SE
+LUS1.DE,extra_small,Germany,Capital Markets,EUR,EUR,Lang & Schwarz Aktiengesellschaft
+KWG.DE,extra_small,Germany,Industrial Distribution,EUR,EUR,KHD Humboldt Wedag International AG
+ADE.DE,extra_small,Germany,Capital Markets,EUR,EUR,Bitcoin Group SE
+BIKE.DE,extra_small,Germany,Internet Retail,EUR,EUR,Bike24 Holding AG
+WOLF.DE,extra_small,Germany,Building Products & Equipment,EUR,EUR,Meta Wolf AG
+GFG.DE,extra_small,Luxembourg,Apparel Retail,EUR,EUR,Global Fashion Group S.A.
+ABO.DE,extra_small,Germany,Utilities - Renewable,EUR,EUR,clearvise AG
+DEF.DE,extra_small,Germany,Real Estate Services,EUR,EUR,DEFAMA Deutsche Fachmarkt AG
+MXHN.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,MAX Automation SE
+HP3A.DE,extra_small,Germany,Tools & Accessories,EUR,EUR,Ringmetall SE
+FC9.DE,extra_small,Germany,Real Estate Services,EUR,EUR,FCR Immobilien AG
+MWB0.DE,extra_small,Germany,Capital Markets,EUR,EUR,mwb fairtrade Wertpapierhandelsbank AG
+CEK.DE,extra_small,Germany,Communication Equipment,EUR,EUR,CeoTronics AG
+DAM.DE,extra_small,Germany,Electronic Components,EUR,EUR,DATA MODUL Aktiengesellschaft Produktion und Vertrieb von elektronischen Systemen
+CSH.DE,extra_small,Germany,Software - Application,EUR,EUR,CENIT Aktiengesellschaft
+BST.DE,extra_small,Germany,Publishing,EUR,EUR,Bastei Lübbe AG
+ALG.DE,extra_small,Germany,Credit Services,EUR,EUR,ALBIS Leasing AG
+IBU.DE,extra_small,Germany,Chemicals,EUR,EUR,IBU-tec advanced materials AG
+PZS.DE,extra_small,Germany,Asset Management,EUR,EUR,Scherzer & Co. AG
+VME.DE,extra_small,Germany,Medical Devices,EUR,EUR,Viromed Medical AG
+B7E.DE,extra_small,Germany,Asset Management,EUR,EUR,Blue Cap AG
+V6C.DE,extra_small,Germany,Scientific & Technical Instruments,EUR,EUR,Viscom SE
+APM.DE,extra_small,Germany,Advertising Agencies,EUR,EUR,ad pepper media International N.V.
+LEOW.DE,extra_small,Germany,Health Information Services,,EUR,Leo International Precision Health AG
+VRL.DE,extra_small,Germany,Software - Application,EUR,EUR,Net-Digital AG
+PTP.DE,extra_small,Germany,Biotechnology,EUR,EUR,Pentixapharm Holding AG
+BEZ.DE,extra_small,Germany,Beverages - Wineries & Distilleries,EUR,EUR,Berentzen-Gruppe Aktiengesellschaft
+RSL2.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,R. STAHL AG
+CDZ0.DE,extra_small,Germany,Lodging,EUR,EUR,MHP Hotel AG
+CGX.DE,extra_small,Germany,Asset Management,EUR,EUR,CGRE AG
+PWO.DE,extra_small,Germany,Auto Parts,EUR,EUR,PWO AG
+QBY0.DE,extra_small,Germany,Information Technology Services,EUR,EUR,q.beyond AG
+7V0.DE,extra_small,Germany,Biotechnology,EUR,EUR,Novogenia AG
+VOTR.DE,extra_small,Germany,Auto Parts,EUR,EUR,Voltatron AG
+BNN.DE,extra_small,Germany,Specialty Chemicals,EUR,EUR,BRAIN Biotech AG
+MBK.DE,extra_small,Germany,Banks - Regional,EUR,EUR,Merkur PrivatBank KgaA
+CYR.DE,extra_small,Germany,Software - Infrastructure,EUR,EUR,cyan AG
+AJ91.DE,extra_small,Germany,Health Information Services,EUR,EUR,DocCheck AG
+NFN.DE,extra_small,Germany,Software - Infrastructure,EUR,EUR,NFON AG
+HNL.DE,extra_small,Germany,Electrical Equipment & Parts,EUR,EUR,Hoenle AG
+H2O.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,Enapter AG
+OBS.DE,extra_small,Germany,Information Technology Services,EUR,EUR,ORBIS AG
+DAR.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,DATRON AG
+M3V.DE,extra_small,Germany,Health Information Services,EUR,EUR,MeVis Medical Solutions AG
+N4G0.DE,extra_small,Germany,Capital Markets,EUR,EUR,The NAGA Group AG
+3ITN.DE,extra_small,Germany,Information Technology Services,EUR,EUR,audius SE
+H9W.DE,extra_small,Germany,Auto Parts,EUR,EUR,HWA AG
+H2A.DE,extra_small,Germany,Engineering & Construction,EUR,EUR,H2APEX Group SCA
+EXJ0.DE,extra_small,Germany,Real Estate Services,EUR,EUR,Readcrest Capital AG
+MSAG.DE,extra_small,Germany,Auto Parts,EUR,EUR,MS Industrie AG
+HIGH.DE,extra_small,Germany,Drug Manufacturers - Specialty & Generic,EUR,EUR,Cantourage Group SE
+FEV.DE,extra_small,Germany,Electronics & Computer Distribution,EUR,EUR,FORTEC Elektronik AG
+BRNK.DE,extra_small,Germany,Real Estate Services,EUR,EUR,Branicks Group AG
+V3V.DE,extra_small,Germany,Medical Care Facilities,EUR,EUR,FamiCord AG
+DIE.DE,extra_small,Germany,Textile Manufacturing,EUR,EUR,Dierig Holding AG
+BOG.DE,extra_small,Germany,Specialty Business Services,EUR,EUR,Stock3 AG
+DEX.DE,extra_small,Germany,Auto Parts,EUR,EUR,Delticom AG
+EXL.DE,extra_small,Germany,Software - Infrastructure,EUR,EUR,Exasol AG
+FXT.DE,extra_small,Germany,Capital Markets,,EUR,Finexity AG
+MLL.DE,extra_small,Germany,Integrated Freight & Logistics,EUR,EUR,Müller - Die lila Logistik SE
+CCAP.DE,extra_small,Luxembourg,Real Estate Services,EUR,EUR,CORESTATE Capital Holding S.A.
+CA1.DE,extra_small,Germany,Specialty Industrial Machinery,EUR,EUR,Circus SE
+ISHA.DE,extra_small,Germany,Software - Application,EUR,EUR,INTERSHOP Communications Aktiengesellschaft
+VG80.DE,extra_small,Germany,Banks - Regional,EUR,EUR,Ascory Bank AG
+SCE.DE,extra_small,Germany,Electronic Components,EUR,EUR,Schweizer Electronic AG
+IPOK.DE,extra_small,Germany,Asset Management,EUR,EUR,SQD.AI Strategies AG
+P4O.DE,extra_small,Germany,Scientific & Technical Instruments,EUR,EUR,Planoptik AG
+CLIQ.DE,extra_small,Germany,Entertainment,EUR,EUR,Cliq Digital AG
+DLX.DE,extra_small,Germany,Lumber & Wood Production,EUR,EUR,Delignit AG
+3330.DE,extra_small,Germany,Asset Management,EUR,EUR,Rostra AG
+ECF.DE,extra_small,Germany,Internet Retail,EUR,EUR,Mountain Alliance AG
+SF3.DE,extra_small,Germany,Auto Parts,EUR,EUR,STS Group AG
+AAQ1.DE,extra_small,Germany,Medical Devices,EUR,EUR,aap Implantate AG
+R1B.DE,extra_small,Germany,Software - Infrastructure,EUR,EUR,Rubean AG
+CY1K.DE,extra_small,Germany,Railroads,EUR,EUR,SBF AG
+UUU.DE,extra_small,Germany,Building Products & Equipment,EUR,EUR,3U Holding AG
+CEA.DE,extra_small,Germany,Electrical Equipment & Parts,EUR,EUR,FRIWO AG
+ACX.DE,extra_small,Germany,Gambling,EUR,EUR,bet-at-home.com AG
+LMIA.DE,extra_small,Switzerland,Electrical Equipment & Parts,EUR,EUR,LION E-Mobility AG

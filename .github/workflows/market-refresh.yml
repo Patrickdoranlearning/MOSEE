@@ -1,6 +1,6 @@
 name: MOSEE Market Refresh
 
-# Rolling refresh of the full universe (7,049 stocks). Each run takes the stocks that
+# Rolling refresh of the full universe (8,392 stocks). Each run takes the stocks that
 # are due, longest-waiting first, and stops when its time budget is spent; the next
 # run carries on. A cold start takes about 5 daily runs, after which a normal day
 # only has ~1/28th of the universe to do.

@@ -8,7 +8,7 @@ Two modes:
   - Rolling (MOSEE_ROLLING=1) — what .github/workflows/market-refresh.yml runs every
     day. Takes the stocks that are due a refresh, longest-waiting first, and stops
     cleanly when its time budget is spent. Tomorrow's run carries on from there, so
-    the full 7,049-stock universe never has to fit in one 6h GitHub job and a crash
+    the full 8,392-stock universe never has to fit in one 6h GitHub job and a crash
     costs nothing but that day's remainder.
   - Batch (default) — one pass over a filtered list, for manual/local use.
 
@@ -96,7 +96,7 @@ CAP_ORDER = {
         ["mega", "extra_large", "large", "medium", "small", "extra_small"])
 }
 
-# Legacy production defaults — the 7-country × mega/large universe (1,035 tickers)
+# Legacy production defaults — the 7-country × mega/large universe (1,037 tickers)
 # that every run selected before full-market semantics existed. `run_analysis`
 # falls back to these when countries/cap_sizes are unset, so an unset + not-full
 # invocation keeps today's behavior byte-for-byte.
@@ -193,7 +193,7 @@ def apply_universe_filters(
 
     The single filter implementation shared by run_analysis and the
     universe-filter tests — never duplicate this block (mirror drift makes the
-    1,035/7,049 proofs stop proving).
+    exact-count proofs stop proving).
     """
     out = df[~df['country'].isin(['Russia'])]
     if countries:

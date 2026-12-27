@@ -2,7 +2,7 @@
 
 ## RESUME POINT
 
-- **Current state** *(2026-12-27)*: 21 property and casualty, diversified and reinsurance insurers get a value, never a BUY (`insurers-1`, `f987dd9`). No rating is saved unless every data source answered. A stock that has just split is held until its share count catches up. Re-Analyse accepts every ticker. Statements are read in the currency Yahoo tags on each figure, and a just-reported year with no profit line uses EPS x shares (research only). MOSEE installs as a phone app (PWA). 6,229 stocks have a saved rating.
+- **Current state** *(2026-12-27)*: 21 property and casualty, diversified and reinsurance insurers get a value, never a BUY (`insurers-1`, `f987dd9`). No rating is saved unless every data source answered. A stock that has just split is held until its share count catches up. Re-Analyse accepts every ticker. Statements are read in the currency Yahoo tags on each figure, and a just-reported year with no profit line uses EPS x shares (research only). MOSEE installs as a phone app (PWA). 6,229 stocks have a saved rating. The universe is 8,392 stocks: 1,343 Nordic, UK, Irish and German companies were added on 27 December (`scripts/add_listings.py`) and are rated by the nightly refresh.
 - **What's next**: work out why **no stock is rated BUY, STRONG BUY or ACCUMULATE** in the full refresh (SELL 2,630, WATCHLIST 1,450, INSUFFICIENT DATA 1,235, REDUCE 764, HOLD 131). Decide how much is price, missing data, or gates that are too strict. Any rule change goes through `jimmy methodology`.
 - **Blockers / known state**: the app has not been tried on a real phone. Sign-in has no limit on password attempts. `CRON_SECRET`, `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` are still missing in Vercel, so nothing restarts a missed refresh and "Update now" on Picks cannot work live. 839 stocks had no fresh rating after the 26 December run (786 tried, 278 saved; failures not investigated). The leaked freecurrencyapi key (D1) is not confirmed as rotated.
 - **Standing rules**: Never push without an explicit ask. Scripts read the live database on port 5432, never the website's 6543 pool with a session-wide setting. Schema changes land in Python and TypeScript together. Methodology changes need quant-reviewer and a before/after comparison. One analysis engine: never fork `run_single_analysis`. Do not delete the `job/steady-growth` lane (Patrick has not ruled on it).
@@ -20,6 +20,13 @@
 ---
 
 ## Session Handoffs
+
+### 2026-12-27 — Missing Nordic, UK, Irish and German companies
+- **From**: Patrick: "add the missing companies", for the weekly crashed-stock screen (it kept finding companies MOSEE did not hold).
+- **Added**: 1,343 (UK 425, Sweden 384, Germany 146, Norway 142, Finland 115, Denmark 59, Ireland 13, rest offshore-registered with a home listing here). 7,049 old rows unchanged.
+- **Rules**: `scripts/add_listings.py`. One ordinary share per company, EUR 20m market value or more, screened for funds, shells and copies of foreign shares. The screen is Yahoo's own details plus a short hand-checked list (`NOT_COMPANIES`), so an odd one may still slip through. German preference shares stay in when they are the listed line (STO3.DE), as VOW3.DE and HEN3.DE already do. Re-run it now and then to pick up new listings; it only adds.
+- **Known gaps**: 112 listings where Yahoo holds no company details (nearly all investment trusts, but also Greencoat Renewables). First North and AIM companies often have thin figures and will come out as INSUFFICIENT DATA. No Icelandic exchange: Yahoo often has no krona rate for the day, and none of the 4 Icelandic stocks already held has ever been rated. Three renamed companies keep a dead old ticker beside the new one (PHNX.L, OSSR.CO, CGCBV.HE); the old ones have never had a rating. TBC Bank (TBCG.L) reports in Georgian lari, which the engine does not convert.
+- **Next**: the crash shortlist that feeds the Monday research task.
 
 ### 2026-12-27 — New MOSEE score
 - **From**: Patrick: "0 is the most overvalued stock. 1 is priced correctly. 2 is worth 2e but selling for 1e. 10 worth 10e selling for 1e", and MOSEE must stay margin of safety x earnings to equity.

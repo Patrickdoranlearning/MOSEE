@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — 1,343 missing European companies
+
+- Universe 7,049 to 8,392: UK 425, Sweden 384, Germany 146, Norway 142, Finland 115, Denmark 59, Ireland 13, others 59. Surgical Science, Nelly and AB Dynamics are in
+- New `scripts/add_listings.py` (re-runnable, only adds). Floor EUR 20m; screened for funds, shells, second listings and foreign copies
+- Stocks never tried go first in the nightly refresh, so no engine, schema or workflow change
+- Trial of 12 through the real engine: 11 rated, 1 has no cash flow figures at Yahoo
+- Astra: 9 findings; the real ones fixed (one company twice, 3 funds, 2 foreign copies, dropped tickers, lost exchange rate), the rest noted in STATUS.md
+
 ## 2026-12-27 — No rating from partial data
 
 - fix(engine): if Yahoo, SEC, FMP or the stored history cannot be reached, the engine retries twice, then gives no rating. Before, 15 of 73 stocks in one run were saved with a source missing and marked as successful
