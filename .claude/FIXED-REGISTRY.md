@@ -379,3 +379,11 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: the web route checks the session, then calls `mosee-analysis` with `ANALYSIS_SERVICE_KEY`; an empty or wrong key is refused. Any new package the engine imports must also go in `api/requirements.txt`. Never point it at the root `requirements.txt` (AI packages exceed the size limit)
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### Website saves survive a pooled connection left read-only
+- **File**: `web/src/lib/pg.ts` (`query`, `writeInTransaction`)
+- **Lines**: ~40-80
+- **What was fixed**: The website shares the pool on port 6543 with other programs. On 2026-12-27 a script set read-only for its whole session, the setting stayed on the shared connection, and live saves failed with `cannot execute ... in a read-only transaction`
+- **What the fix looks like**: a query refused with code `25006` is repeated ONCE inside `BEGIN READ WRITE` ... `COMMIT` on one connection. Every other error is thrown unchanged. On failure the connection is closed (`client.release(failure)`), never returned to the pool. Do not turn this into a general retry: only a refused write is known to have changed nothing. Scripts that read the live database must use port 5432, or set read-only per transaction
+- **Date**: 2026-12-27
+- **Protected until**: permanent

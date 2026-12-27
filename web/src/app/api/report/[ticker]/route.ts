@@ -1942,7 +1942,7 @@ export async function GET(
   } catch (error) {
     console.error('Error generating PDF:', error)
     return NextResponse.json(
-      { error: 'Error generating report', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Error generating report' },
       { status: 500 }
     )
   }

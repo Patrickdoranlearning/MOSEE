@@ -54,8 +54,9 @@ export async function GET(
     const result = await fetchPreview(sanitized)
     return NextResponse.json(result)
   } catch (error) {
+    console.error(`Preview of ${sanitized} failed:`, error)
     return NextResponse.json(
-      { status: 'error', error: error instanceof Error ? error.message : 'Preview failed' },
+      { status: 'error', error: 'The preview could not be loaded. Please try again.' },
       { status: 500 }
     )
   }

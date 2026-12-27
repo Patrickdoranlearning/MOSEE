@@ -153,8 +153,9 @@ export async function GET(
       analysis: null,
     })
   } catch (error) {
+    console.error(`AI analysis of ${sanitized} could not be read:`, error)
     return NextResponse.json(
-      { status: 'error', error: error instanceof Error ? error.message : 'Failed to fetch AI analysis' },
+      { status: 'error', error: 'The saved analysis could not be loaded.' },
       { status: 500 }
     )
   }

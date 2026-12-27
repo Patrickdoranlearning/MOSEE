@@ -17,8 +17,7 @@ interface YahooQuote {
 }
 
 // Resolve a company name (or partial ticker) to candidate tickers via Yahoo's
-// public search endpoint. /api/search only knows already-analyzed tickers from
-// Postgres, so this fills the name -> ticker gap (e.g. "everplay" -> EVPL.L).
+// public search endpoint. /api/stocks only knows tickers in MOSEE's own list, so this fills the name -> ticker gap (e.g. "everplay" -> EVPL.L).
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get('q')?.trim()
 
