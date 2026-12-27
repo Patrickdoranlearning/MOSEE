@@ -6,6 +6,13 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Filters open as a bottom sheet on a phone
+
+- Below 768px the search box stays on the page beside a "Filters" button with a count. The rest opens as a sheet from the bottom, on Home, Picks, Screener and Stocks
+- Rating, country, sector, industry and size each open their list inside the same sheet. The button at the bottom counts the matching stocks and closes it
+- Wide screens keep the same layout. Filter rules, counts and web address unchanged (`FilterBar.tsx`, `globals.css` only)
+- 51 web tests, build, and a run through in Safari's and Chrome's engines at phone size. Astra: 1 fault fixed. Not tried on a real phone
+
 ## 2026-12-27 — Debt check passes companies with net cash
 
 - Companies with at least as much cash as debt (banks, insurers and property left out) no longer fail the debt check for want of an average profit: 1,491 of 6,210 stocks now pass it. Stamp `net-cash-1`

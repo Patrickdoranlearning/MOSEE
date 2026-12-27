@@ -33,6 +33,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The page behind an open sheet stays still. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* iPhones zoom the whole page into any field with text smaller than 16px. */
 @media (max-width: 1279px) {
   input:not([type='checkbox']):not([type='radio']),

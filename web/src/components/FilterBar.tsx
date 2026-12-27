@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   activeQuick, CHOICES, GRADE_STEPS, NO_LIMITS, NUMBER_LIMITS, optionsFor, QUICK, STEPS,
   type Choice, type Filters, type NumberLimit,
@@ -42,15 +42,56 @@ interface FilterBarProps {
 /** The one set of filters, on every page that lists stocks. */
 export function FilterBar({ view, stocks, total, failed, showStatus = false }: FilterBarProps) {
   const { ready, filters, filtered, result, setFilters } = view
-  const [open, setOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const quick = activeQuick(filters)
   const count = (filter: string, option: string | number) => result?.counts[filter]?.get(String(option)) ?? 0
   const options = useMemo(
     () => Object.fromEntries(CHOICES.map(name => [name, ready ? optionsFor(stocks, name) : []])) as Record<Choice, string[]>,
     [stocks, ready],
   )
+  // The search box is on the page itself, so its text is not counted on the button.
   const inUse = NUMBER_LIMITS.filter(name => filters[name] != null).length + (filters.grade ? 1 : 0) + (filters.status ? 1 : 0) +
-    (filters.q ? 1 : 0) + CHOICES.filter(name => filters[name].length).length
+    CHOICES.filter(name => filters[name].length).length
+  const choice = (name: Choice): ChoiceProps => ({
+    label: CHOICE_TEXT[name],
+    options: options[name],
+    chosen: filters[name],
+    count: option => count(name, option),
+    onChange: chosen => setFilters({ [name]: chosen }),
+  })
+  const limitFields = (
+    <>
+      <LimitSelect
+        label="Quality grade"
+        value={filters.grade}
+        onChange={grade => setFilters({ grade: grade as QualityGrade | '' })}
+        options={GRADE_STEPS.map(grade => ({ value: grade, text: grade === 'A+' ? 'A+' : `${grade} or better`, count: count('grade', grade) }))}
+      />
+      {NUMBER_LIMITS.map(name => {
+        const value = filters[name]
+        // An address can hold a limit that is not one of the steps.
+        const steps = value == null || STEPS[name].includes(value) ? STEPS[name] : [...STEPS[name], value].sort((a, b) => a - b)
+        return (
+          <LimitSelect
+            key={name}
+            label={LIMIT_TEXT[name].label}
+            help={name === 'mos' ? MOS_HELP : undefined}
+            value={value == null ? '' : String(value)}
+            onChange={next => setFilters({ [name]: next ? Number(next) : null })}
+            options={steps.map(step => ({ value: String(step), text: LIMIT_TEXT[name].option(step), count: count(name, step), other: name === 'returns' ? count('returnsOther', step) : 0 }))}
+          />
+        )
+      })}
+      {showStatus && (
+        <LimitSelect
+          label="Status"
+          value={filters.status}
+          onChange={status => setFilters({ status: status as Filters['status'] })}
+          options={(['analyzed', 'unanalyzed'] as const).map(status => ({ value: status, text: STATUS_TEXT[status], count: count('status', status) }))}
+        />
+      )}
+    </>
+  )
 
   return (
     <div className="space-y-3">
@@ -81,66 +122,38 @@ export function FilterBar({ view, stocks, total, failed, showStatus = false }: F
         })}
       </fieldset>
 
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="md:hidden flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700"
-      >
-        <span>
-          More filters
-          {inUse > 0 && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700">{inUse}</span>}
-        </span>
-        <span aria-hidden="true">{open ? '▲' : '▼'}</span>
-      </button>
-
       <fieldset
         disabled={!ready}
-        className={`${open ? 'grid' : 'hidden'} min-w-0 grid-cols-2 gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm md:grid md:grid-cols-5 disabled:opacity-60`}
+        className="min-w-0 grid grid-cols-[1fr_auto] gap-2 disabled:opacity-60 md:grid-cols-5 md:gap-3 md:rounded-xl md:border md:border-gray-100 md:bg-white md:p-4 md:shadow-sm"
       >
         <legend className="sr-only">Filters</legend>
         <SearchBox key={view.clears} value={filters.q} onChange={q => setFilters({ q })} />
-        {CHOICES.map((name, i) => (
-          <ChoiceMenu
-            key={name}
-            label={CHOICE_TEXT[name]}
-            options={options[name]}
-            chosen={filters[name]}
-            count={option => count(name, option)}
-            onChange={chosen => setFilters({ [name]: chosen })}
-            alignRight={i >= 3}
-          />
-        ))}
-        <LimitSelect
-          label="Quality grade"
-          value={filters.grade}
-          onChange={grade => setFilters({ grade: grade as QualityGrade | '' })}
-          options={GRADE_STEPS.map(grade => ({ value: grade, text: grade === 'A+' ? 'A+' : `${grade} or better`, count: count('grade', grade) }))}
-        />
-        {NUMBER_LIMITS.map(name => {
-          const value = filters[name]
-          // An address can hold a limit that is not one of the steps.
-          const steps = value == null || STEPS[name].includes(value) ? STEPS[name] : [...STEPS[name], value].sort((a, b) => a - b)
-          return (
-            <LimitSelect
-              key={name}
-              label={LIMIT_TEXT[name].label}
-              help={name === 'mos' ? MOS_HELP : undefined}
-              value={value == null ? '' : String(value)}
-              onChange={next => setFilters({ [name]: next ? Number(next) : null })}
-              options={steps.map(step => ({ value: String(step), text: LIMIT_TEXT[name].option(step), count: count(name, step), other: name === 'returns' ? count('returnsOther', step) : 0 }))}
-            />
-          )
-        })}
-        {showStatus && (
-          <LimitSelect
-            label="Status"
-            value={filters.status}
-            onChange={status => setFilters({ status: status as Filters['status'] })}
-            options={(['analyzed', 'unanalyzed'] as const).map(status => ({ value: status, text: STATUS_TEXT[status], count: count('status', status) }))}
-          />
-        )}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setSheetOpen(true)}
+          className={`${control(inUse > 0)} flex items-center gap-2 font-medium text-gray-700 md:hidden`}
+        >
+          Filters
+          {inUse > 0 && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs text-white">{inUse}</span>}
+        </button>
+        <div className="hidden md:contents">
+          {CHOICES.map((name, i) => (
+            <ChoiceMenu key={name} {...choice(name)} alignRight={i >= 3} />
+          ))}
+          {limitFields}
+        </div>
       </fieldset>
+
+      {sheetOpen && (
+        <FilterSheet
+          view={view}
+          choices={CHOICES.map(choice)}
+          onClose={() => setSheetOpen(false)}
+        >
+          {limitFields}
+        </FilterSheet>
+      )}
 
       <Chips view={view} />
       <ListStatus total={total} ready={ready} failed={failed} onRetry={() => void loadStockList()} />
@@ -184,13 +197,13 @@ function SearchBox({ value, onChange }: { value: string; onChange: (text: string
   }, [text, value, onChange])
 
   return (
-    <label className="col-span-2 md:col-span-5">
+    <label className="min-w-0 md:col-span-5">
       <span className="sr-only">Search ticker, name or industry</span>
       <input
         type="search"
         value={text}
         onChange={event => setText(event.target.value)}
-        placeholder="Search ticker, name or industry..."
+        placeholder="Ticker, name or industry"
         className={`${control()} placeholder-gray-400`}
       />
     </label>
@@ -222,19 +235,64 @@ function LimitSelect({ label, help, value, onChange, options }: LimitSelectProps
   )
 }
 
-interface ChoiceMenuProps {
+interface ChoiceProps {
   label: string
   options: string[]
   chosen: string[]
   count: (option: string) => number
   onChange: (chosen: string[]) => void
-  alignRight: boolean
 }
 
-/** Tick as many as you like. */
-function ChoiceMenu({ label, options, chosen, count, onChange, alignRight }: ChoiceMenuProps) {
-  const [open, setOpen] = useState(false)
+const chosenText = (chosen: string[]) => (chosen.length === 0 ? 'Any' : chosen.length === 1 ? chosen[0] : `${chosen.length} chosen`)
+
+/** Tick as many as you like. `listClass` sets how tall the list may grow before it scrolls. */
+function ChoiceList({ label, options, chosen, count, onChange, listClass }: ChoiceProps & { listClass: string }) {
   const [find, setFind] = useState('')
+  const wanted = find.trim().toLowerCase()
+  const shown = options.filter(option => option.toLowerCase().includes(wanted))
+  // Choices that would leave nothing go to the bottom, greyed out.
+  const usable = (option: string) => count(option) > 0 || chosen.includes(option)
+  const ordered = [...shown.filter(usable), ...shown.filter(option => !usable(option))]
+
+  return (
+    <>
+      {options.length > 12 && (
+        <input
+          type="search"
+          value={find}
+          onChange={event => setFind(event.target.value)}
+          aria-label={`Find in ${label.toLowerCase()}`}
+          placeholder="Find..."
+          className={`${control()} mb-2`}
+        />
+      )}
+      <div role="group" aria-label={label} className={`overflow-y-auto overscroll-contain ${listClass}`}>
+        {ordered.map(option => (
+          <label
+            key={option}
+            className={`flex items-center gap-3 rounded px-2 py-3 text-sm md:gap-2 md:py-1.5 ${usable(option) ? 'cursor-pointer text-gray-900 hover:bg-gray-50' : 'text-gray-400'}`}
+          >
+            <input
+              type="checkbox"
+              checked={chosen.includes(option)}
+              disabled={!usable(option)}
+              onChange={() => onChange(chosen.includes(option) ? chosen.filter(item => item !== option) : [...chosen, option])}
+              className="h-5 w-5 md:h-auto md:w-auto"
+            />
+            <span className="min-w-0 flex-1">{option}</span>
+            <span className="tabular-nums text-gray-500">{number(count(option))}</span>
+          </label>
+        ))}
+        {ordered.length === 0 && <p className="px-2 py-2 text-sm text-gray-500">Nothing by that name.</p>}
+      </div>
+    </>
+  )
+}
+
+/** A choice on a wide screen: a list that drops down from its button. */
+function ChoiceMenu({ alignRight, ...choice }: ChoiceProps & { alignRight: boolean }) {
+  const { label, chosen, onChange } = choice
+  const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const id = useId()
@@ -248,16 +306,10 @@ function ChoiceMenu({ label, options, chosen, count, onChange, alignRight }: Cho
     return () => document.removeEventListener('pointerdown', onPointer)
   }, [open])
 
-  const wanted = find.trim().toLowerCase()
-  const shown = options.filter(option => option.toLowerCase().includes(wanted))
-  // Choices that would leave nothing go to the bottom, greyed out.
-  const usable = (option: string) => count(option) > 0 || chosen.includes(option)
-  const ordered = [...shown.filter(usable), ...shown.filter(option => !usable(option))]
-
   return (
     <div
       ref={box}
-      className={`relative min-w-0 ${open ? 'col-span-2 md:col-span-1' : ''}`}
+      className="relative min-w-0"
       onKeyDown={event => {
         if (event.key !== 'Escape' || !open) return
         setOpen(false)
@@ -270,44 +322,15 @@ function ChoiceMenu({ label, options, chosen, count, onChange, alignRight }: Cho
         type="button"
         aria-expanded={open}
         aria-labelledby={`${id}-label ${id}-value`}
-        onClick={() => { setOpen(!open); setFind('') }}
+        onClick={() => setOpen(!open)}
         className={`${control(chosen.length > 0)} flex items-center justify-between gap-2`}
       >
-        <span id={`${id}-value`} className="truncate">
-          {chosen.length === 0 ? 'Any' : chosen.length === 1 ? chosen[0] : `${chosen.length} chosen`}
-        </span>
+        <span id={`${id}-value`} className="truncate">{chosenText(chosen)}</span>
         <span aria-hidden="true" className="text-xs text-gray-400">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div className={`z-20 mt-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg md:absolute md:w-72 ${alignRight ? 'md:right-0' : 'md:left-0'}`}>
-          {options.length > 12 && (
-            <input
-              type="search"
-              value={find}
-              onChange={event => setFind(event.target.value)}
-              aria-label={`Find in ${label.toLowerCase()}`}
-              placeholder="Find..."
-              className={`${control()} mb-2`}
-            />
-          )}
-          <div role="group" aria-labelledby={`${id}-label`} className="max-h-72 overflow-y-auto overscroll-contain">
-            {ordered.map(option => (
-              <label
-                key={option}
-                className={`flex items-center gap-2 rounded px-2 py-2 text-sm md:py-1.5 ${usable(option) ? 'cursor-pointer text-gray-900 hover:bg-gray-50' : 'text-gray-400'}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(option)}
-                  disabled={!usable(option)}
-                  onChange={() => onChange(chosen.includes(option) ? chosen.filter(item => item !== option) : [...chosen, option])}
-                />
-                <span className="min-w-0 flex-1">{option}</span>
-                <span className="tabular-nums text-gray-500">{number(count(option))}</span>
-              </label>
-            ))}
-            {ordered.length === 0 && <p className="px-2 py-2 text-sm text-gray-500">Nothing by that name.</p>}
-          </div>
+        <div className={`absolute z-20 mt-1 w-72 rounded-lg border border-gray-200 bg-white p-2 shadow-lg ${alignRight ? 'right-0' : 'left-0'}`}>
+          <ChoiceList {...choice} listClass="max-h-72" />
           {chosen.length > 0 && (
             <button type="button" onClick={() => onChange([])} className="mt-1 w-full rounded px-2 py-2 text-left text-sm text-blue-600 hover:bg-gray-50">
               Clear {label.toLowerCase()}
@@ -316,6 +339,112 @@ function ChoiceMenu({ label, options, chosen, count, onChange, alignRight }: Cho
         </div>
       )}
     </div>
+  )
+}
+
+interface FilterSheetProps {
+  view: StockView
+  choices: ChoiceProps[]
+  onClose: () => void
+  /** The limits, which are the same fields as on a wide screen. */
+  children: ReactNode
+}
+
+/**
+ * The filters on a phone. Each change applies at once and the button at the bottom counts what
+ * is left. A choice with a long list takes over the whole sheet, so nothing scrolls inside
+ * something else. A modal <dialog> keeps focus inside and closes on Escape or Android's Back.
+ */
+function FilterSheet({ view, choices, onClose, children }: FilterSheetProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [picking, setPicking] = useState<string | null>(null)
+  // The row to return to, so focus is not lost on the way back.
+  const [last, setLast] = useState<string | null>(null)
+  const choice = choices.find(({ label }) => label === picking)
+  const matches = view.rows.length
+
+  useEffect(() => {
+    const sheet = dialog.current
+    if (!sheet) return
+    if (!sheet.open) sheet.showModal()
+    // Otherwise the close button takes focus, and Safari draws a box round it.
+    sheet.focus()
+    // Turned sideways, a small tablet is wide enough for the filters on the page.
+    const wide = window.matchMedia('(min-width: 48rem)')
+    const onWide = () => { if (wide.matches) sheet.close() }
+    wide.addEventListener('change', onWide)
+    return () => wide.removeEventListener('change', onWide)
+  }, [])
+
+  // Closing the dialog itself hands focus back to the Filters button.
+  const close = () => dialog.current?.close()
+  const pick = (label: string | null) => {
+    setLast(picking)
+    setPicking(label)
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      tabIndex={-1}
+      aria-label={choice ? choice.label : 'Filters'}
+      onClose={onClose}
+      onCancel={event => {
+        if (!picking) return
+        event.preventDefault()
+        pick(null)
+      }}
+      onClick={event => { if (event.target === event.currentTarget) close() }}
+      className={`fixed inset-x-0 top-auto bottom-0 mx-auto mb-0! w-full max-w-full flex-col rounded-t-2xl bg-white text-gray-900 shadow-2xl outline-none transition-transform duration-200 backdrop:bg-black/40 open:flex open:starting:translate-y-full motion-reduce:transition-none ${
+        choice ? 'h-[85dvh] max-h-[85dvh]' : 'max-h-[85dvh]'
+      }`}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-2 py-1">
+        {choice ? (
+          <button key="back" type="button" autoFocus onClick={() => pick(null)} aria-label="Back to all filters" className="flex h-11 items-center gap-2 px-2 text-base font-semibold">
+            <span aria-hidden="true" className="text-xl leading-none text-gray-500">‹</span>
+            {choice.label}
+          </button>
+        ) : (
+          <h2 className="px-2 text-base font-semibold">Filters</h2>
+        )}
+        <div className="flex items-center">
+          {(choice ? choice.chosen.length > 0 : view.filtered) && (
+            <button type="button" onClick={() => (choice ? choice.onChange([]) : view.clearFilters())} className="h-11 px-3 text-sm text-blue-600">
+              {choice ? 'Clear' : 'Clear all'}
+            </button>
+          )}
+          <button type="button" onClick={close} aria-label="Close filters" className="h-11 w-11 text-2xl leading-none text-gray-500">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      </div>
+
+      {choice ? (
+        <div className="flex min-h-0 flex-1 flex-col px-4 pt-3">
+          <ChoiceList key={choice.label} {...choice} listClass="min-h-0 flex-1" />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          <div className="-mx-2 divide-y divide-gray-100">
+            {choices.map(({ label, chosen }) => (
+              <button key={label} type="button" autoFocus={label === last} onClick={() => pick(label)} className="flex min-h-12 w-full items-center gap-3 px-2 text-left text-sm">
+                <span className="font-medium">{label}</span>
+                <span className={`min-w-0 flex-1 truncate text-right ${chosen.length ? 'text-blue-700' : 'text-gray-500'}`}>{chosenText(chosen)}</span>
+                <span aria-hidden="true" className="text-lg leading-none text-gray-400">›</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">{children}</div>
+        </div>
+      )}
+
+      <div className="shrink-0 border-t border-gray-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <button type="button" onClick={close} className="w-full rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white">
+          {matches === 0 ? 'No stocks match' : `Show ${number(matches)} ${matches === 1 ? 'stock' : 'stocks'}`}
+        </button>
+      </div>
+    </dialog>
   )
 }
 
