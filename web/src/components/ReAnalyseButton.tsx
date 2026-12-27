@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useSession } from 'next-auth/react'
+import { useAccess } from '@/lib/use-access'
 import { loadStockList } from '@/lib/use-stock-list'
 
 interface ReAnalyseButtonProps {
@@ -14,7 +14,7 @@ export function ReAnalyseButton({ ticker }: ReAnalyseButtonProps) {
   const [error, setError] = useState<string | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const router = useRouter()
-  const { status } = useSession()
+  const access = useAccess()
 
   useEffect(() => {
     let interval: NodeJS.Timeout | undefined
@@ -73,9 +73,8 @@ export function ReAnalyseButton({ ticker }: ReAnalyseButtonProps) {
     }
   }
 
-  // The analyse API requires a session; don't offer a button that can only
-  // answer "Unauthorized" to signed-out visitors.
-  if (status !== 'authenticated') return null
+  // Only approved people may re-analyse; don't offer a button that can only refuse.
+  if (!access?.ai) return null
 
   if (state === 'running') {
     return (

@@ -6,6 +6,14 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2026-12-27 — Approval before anything that costs money, and private assessments (live)
+
+- **Why**: anyone with the shared invite code could open an account and use up the month's FAF reports and chats.
+- **Approval**: a new account can read MOSEE and keep its own picks and money. FAF reports, FAF chat, AI report analysis and Re-Analyse need Patrick's approval, given or taken away on the owner's page `/people`. It is read from the database on each request, so a removal works at once, and a check that fails refuses.
+- **Assessments**: the written answers, and the email of whoever wrote them, went to every visitor. They now load for signed-in people only and the email is never sent. None had been saved, so nothing had been seen.
+- **Checked**: 156 web and 1,081 Python tests, build, over 50 requests by five kinds of visitor against a throwaway database, and the screens in Chrome at phone and computer width.
+- **Astra**: no way round the check and no missed AI route. 8 points, 5 fixed (it has not seen those fixes). Left: the public score's note still gives the verdict and conviction of an assessment, reading an unfinished FAF report moves it on within its own spending limit, and `access.test.mjs` reads the code instead of running it.
+
 ## 2026-12-27 — What the dividend pays, and the expected return counts it (live)
 
 - **Why**: the yield shown was an average of past years (2,381 of 3,700 payers more than 10% off their latest year) and the growth was capped at +10% and -5%.

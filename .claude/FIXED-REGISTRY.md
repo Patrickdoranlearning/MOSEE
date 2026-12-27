@@ -459,3 +459,17 @@ Visual snapshots (from `jimmy snapshot`) use the same format plus a **Screenshot
 - **What the fix looks like**: `inviteProblem` is the one check for email and Google sign-up, and a missing `SIGNUP_INVITE_CODE` closes both. The code waits in an HttpOnly, SameSite=Lax cookie (Strict would lose it on the way back from Google), is checked again on return, and is deleted once an account opens. Test-pinned: `web/tests/invite.test.mjs`, `web/tests/google-rules.test.mjs` (not the cookie being deleted)
 - **Date**: 2026-12-27
 - **Protected until**: permanent
+
+### Anything that costs money needs an approved account
+- **File**: `web/src/lib/access.ts`, and the POST in `web/src/app/api/faf/[ticker]/route.ts`, `faf-chat/route.ts`, `ai-analysis/[ticker]/route.ts`, `analyze/[ticker]/route.ts`
+- **What was fixed**: being signed in was enough, so anyone with the shared invite code could use up the month's FAF reports and chats
+- **What the fix looks like**: after the session check, `const refusal = await aiRefusal(session.user.id); if (refusal) return refusal`, before any work starts. It reads the database each time (the cookie would keep a removed person going for weeks) and a failed read refuses. Stopping a chat stays open to its own reader. A new route that spends money needs the same check. Test-pinned: `web/tests/access.test.mjs`
+- **Date**: 2026-12-27
+- **Protected until**: permanent
+
+### Written assessments are never part of the public stock page
+- **File**: `web/src/app/stock/[ticker]/NarrativeAssessment.tsx`, `web/src/app/api/qc-assessment/[ticker]/route.ts` (GET), `web/src/lib/db.ts` (`getQCAssessment`)
+- **What was fixed**: the answers, notes and the writer's sign-in email were sent to every visitor. None had been saved when this was found
+- **What the fix looks like**: the card asks the API after sign-in, and the author is never read. A read that fails must throw, not return "none": an empty form invites somebody to write over an assessment that is there
+- **Date**: 2026-12-27
+- **Protected until**: permanent

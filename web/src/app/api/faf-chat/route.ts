@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { getFafChatListings } from '@/lib/db'
 import { fafReady } from '@/lib/faf'
 import { askInChat, MAX_QUESTION, readChat, readNewestChat, stopAnswer, type Said } from '@/lib/faf-chat'
@@ -47,7 +48,8 @@ export async function GET(request: NextRequest) {
 
 /**
  * Asks FAF a question: { id, question, questionId, ticker? }, where a new id starts a new chat. Or stops
- * its answer: { id, stop: true }. A question spends money, so it needs a signed-in person.
+ * its answer: { id, stop: true }. A question spends money, so it needs an
+ * approved person. Stopping saves money, so anybody may stop their own.
  */
 export async function POST(request: NextRequest) {
   const session = await auth()
@@ -64,6 +66,8 @@ export async function POST(request: NextRequest) {
     if (body.stop === true) {
       return await stopAnswer(body.id, session.user.id) ? answer({ status: 'stopping' }) : refuse('That chat is not there.', 404)
     }
+    const refusal = await aiRefusal(session.user.id)
+    if (refusal) return refusal
     if (!question) return refuse('Type a question first.', 400)
     if (!isId(body.questionId)) return refuse('That is not a question.', 400)
     if (question.length > MAX_QUESTION) return refuse(`Keep it under ${MAX_QUESTION} characters.`, 400)

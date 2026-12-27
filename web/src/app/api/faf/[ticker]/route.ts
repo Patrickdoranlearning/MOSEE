@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { countFafRunsThisMonth, getFafRuns, getStockAnalysis } from '@/lib/db'
 import { advanceFaf, fafReady, fafSubject, LOST_CONTACT, monthlyLimit, startFaf, type FafProgress } from '@/lib/faf'
 import { parseTicker } from '@/lib/ticker'
@@ -49,7 +50,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 }
 
 /**
- * Starts a report. This spends money, so it needs a signed-in person. `?seen=` is the date of
+ * Starts a report. This spends money, so it needs an approved person. `?seen=` is the date of
  * the report on that person's screen: if a newer one exists, they get that instead of a new bill.
  */
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -58,6 +59,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const ticker = parseTicker((await context.params).ticker)
   if (!ticker) return refuse('That is not a ticker.', 400)
   if (!fafReady()) return refuse(NOT_NOW, 503)
+  const refusal = await aiRefusal(session.user.id)
+  if (refusal) return refusal
 
   try {
     const { finished } = await getFafRuns(ticker)

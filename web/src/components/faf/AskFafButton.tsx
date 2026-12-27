@@ -1,16 +1,16 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useSession } from 'next-auth/react'
+import { useAccess } from '@/lib/use-access'
 import { FafOrb } from './FafOrb'
 import { openFaf, tickerOn, useFafWindow } from './faf-window'
 
 /** Opens FAF's window. The one in the header is only FAF's orb, and is on every page. */
 export function AskFafButton({ inHeader = false }: { inHeader?: boolean }) {
-  const { status } = useSession()
+  const access = useAccess()
   const { busy } = useFafWindow()
   const ticker = tickerOn(usePathname())
-  if (status !== 'authenticated') return null
+  if (!access?.ai) return null
   return (
     <button
       type="button"

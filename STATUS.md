@@ -21,6 +21,13 @@
 
 ## Session Handoffs
 
+### 2026-12-27 — Approval before anything that costs money, and private assessments (branch `job/ai-approval`)
+- **From**: Patrick: "how do we stop people using our ai features without having an approved account?", then "yes do both, assessment fix first" and "put it live when astra is done".
+- **Where**: the rule, `web/src/lib/access.ts` (`aiRefusal`); which buttons show, `use-access.ts`; the owner's page, `app/people/`; column `mosee_users.access_level` (`basic`, `approved`, `owner`).
+- **Keep**: read from the database on every request, never from the sign-in cookie. Nothing on the website can make an owner: `UPDATE mosee_users SET access_level = 'owner' WHERE id = ...`. Add the column before the code goes live, or every AI feature refuses.
+- **Assessments**: `NarrativeAssessment.tsx` loads them for signed-in people. Never put one in the stock's page, which anyone can open. The writer's email is not sent at all.
+- **Not covered, Patrick told**: anyone signed in can still write an assessment, which counts towards that stock's Quality Capitulation score, and can press "Update now" on Picks.
+
 ### 2026-12-27 — Dividends, and the expected return (branch `job/dividends`, live)
 - **From**: Patrick: "Can we please do better insights on dividends?", then "yes, put it live and use the new yield too".
 - **Where**: the rules, `MOSEE/scoring/dividends.py`, saved as `all_metrics.dividends`; the words, `web/src/lib/dividends.ts`; the tab, `ShareholderReturnsTab.tsx`; the return, `return_dividend_yield` in `mosee_intelligence.py`. A page shows it once the stock has been refreshed.

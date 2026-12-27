@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { useAccess } from '@/lib/use-access'
 import { AskFafButton } from '@/components/faf/AskFafButton'
 import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport, type FafSignal } from '@/lib/faf-report'
 
@@ -89,6 +90,8 @@ function Report({ report }: { report: FafReport }) {
 
 interface Faf {
   signedIn: boolean
+  /** May ask for a report. Anybody signed in may read one. Null while it is not known yet. */
+  approved: boolean | null
   state: FafState | null
   asking: boolean
   error: string | null
@@ -116,6 +119,7 @@ export function FafProvider({ ticker, children }: { ticker: string; children: Re
   }, [address])
 
   const signedIn = status === 'authenticated'
+  const approved = useAccess()?.ai ?? null
   const running = Boolean(state?.running)
   useEffect(() => {
     if (!signedIn) return
@@ -150,7 +154,7 @@ export function FafProvider({ ticker, children }: { ticker: string; children: Re
     if (window.location.hash === '#faf') showCard()
   }, [loaded])
 
-  return <FafContext value={{ signedIn, state, asking, error, ask }}>{children}</FafContext>
+  return <FafContext value={{ signedIn, approved, state, asking, error, ask }}>{children}</FafContext>
 }
 
 /** FAF's report, beside a stock's other buttons: asks for one when there is none. Talking to FAF is AskFafButton. */
@@ -159,8 +163,8 @@ export function FafButton() {
   const router = useRouter()
   const { status } = useSession()
   if (!faf || status === 'loading') return null
-  const { signedIn, state, asking, ask } = faf
-  if (signedIn && (!state || (!state.ready && !state.report))) return null
+  const { signedIn, approved, state, asking, ask } = faf
+  if (signedIn && (!state || (!state.report && !(state.ready && approved)))) return null
 
   const onClick = () => {
     if (!signedIn) {
@@ -187,7 +191,7 @@ export function FafPanel() {
   const faf = useContext(FafContext)
   // Nothing to offer until FAF is set up, unless there is already a report to read.
   if (!faf?.signedIn || !faf.state || (!faf.state.ready && !faf.state.report)) return null
-  const { state, asking, error, ask } = faf
+  const { approved, state, asking, error, ask } = faf
   const running = Boolean(state.running)
 
   const { report, reportedAt, left } = state
@@ -203,7 +207,7 @@ export function FafPanel() {
               : 'FAF reads the latest results, then what competitors, customers and staff say.'}
           </p>
         </div>
-        {state.ready && !running && (
+        {state.ready && approved && !running && (
           <button
             onClick={ask}
             disabled={asking || left === 0}
@@ -225,7 +229,10 @@ export function FafPanel() {
         )}
         {problem && <p role="alert" className="mt-3 text-sm text-red-700">{problem}</p>}
       </div>
-      {state.ready && !running && (
+      {state.ready && approved === false && (
+        <p className="mt-2 text-sm text-gray-700">Only approved people can ask FAF or re-analyse a stock. Ask Patrick for access.</p>
+      )}
+      {state.ready && approved && !running && (
         <p className="mt-2 text-xs text-gray-500">
           {left === 0 ? 'No reports left this month.' : `${left} ${left === 1 ? 'report' : 'reports'} left this month.`}
         </p>

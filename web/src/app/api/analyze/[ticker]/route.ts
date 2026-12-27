@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { analysisService, pythonUnavailable, runPythonScript } from '@/lib/python'
 import { parseTicker } from '@/lib/ticker'
 
@@ -66,12 +67,13 @@ export async function POST(
   context: RouteContext
 ): Promise<NextResponse> {
   // This route spawns a Python process and overwrites stored verdicts in the
-  // production DB, so it must be authenticated — same session gate as the other
-  // mutating routes (e.g. api/deep-dive/trigger).
+  // production DB, so it needs an approved person.
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  const refusal = await aiRefusal(session.user.id)
+  if (refusal) return refusal
 
   const service = analysisService()
   const unavailable = service ? null : pythonUnavailable()

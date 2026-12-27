@@ -2,10 +2,12 @@
 
 import { useSession, signOut } from 'next-auth/react'
 import Link from 'next/link'
+import { useAccess } from '@/lib/use-access'
 import { useState, useRef, useEffect } from 'react'
 
 export function AuthButton() {
   const { data: session, status } = useSession()
+  const access = useAccess()
   const [menuOpen, setMenuOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -81,6 +83,17 @@ export function AuthButton() {
           >
             My Wealth Tree
           </Link>
+
+          {access?.owner && (
+            <Link
+              href="/people"
+              prefetch={false}
+              onClick={() => setMenuOpen(false)}
+              className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              People
+            </Link>
+          )}
 
           <button
             onClick={() => signOut({ callbackUrl: '/' })}

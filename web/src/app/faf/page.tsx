@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { auth } from '@/auth'
+import { getAccess, mayUseAi } from '@/lib/access'
 import { countFafRunsThisMonth, getFafListings, type FafListing } from '@/lib/db'
 import { fafReady, monthlyLimit } from '@/lib/faf'
 import { SIGNALS } from '@/lib/faf-report'
@@ -11,10 +13,15 @@ export const dynamic = 'force-dynamic'
 export default async function FafPage() {
   let listings: FafListing[] = []
   let left = 0
+  let approved = false
   let failed = false
   try {
-    const [found, used] = await Promise.all([getFafListings(), countFafRunsThisMonth()])
+    const userId = (await auth())?.user?.id
+    const [found, used, access] = await Promise.all([
+      getFafListings(), countFafRunsThisMonth(), userId ? getAccess(userId) : null,
+    ])
     listings = found
+    approved = mayUseAi(access)
     left = Math.max(0, monthlyLimit() - used)
   } catch (error) {
     console.error('FAF page failed:', error)
@@ -33,7 +40,9 @@ export default async function FafPage() {
         <p role="alert" className="mt-6 text-red-700">FAF&apos;s reports could not be loaded. Please try again in a few minutes.</p>
       ) : (
         <>
-          {fafReady() ? (
+          {fafReady() && !approved ? (
+            <p className="mt-6 text-gray-700">You can read FAF&apos;s reports below. Only approved people can ask FAF. Ask Patrick for access.</p>
+          ) : fafReady() ? (
             <>
               <h2 className="mt-8 text-xl font-bold text-gray-900">Get a report</h2>
               <FafSearch />

@@ -526,6 +526,12 @@ def init_database():
         )
     """)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_mosee_users_email ON mosee_users(email)")
+    # Who may use what costs money (website only: web/src/lib/access.ts). Only the
+    # database makes an owner; an owner approves the others on the website.
+    cur.execute("""
+        ALTER TABLE mosee_users ADD COLUMN IF NOT EXISTS access_level TEXT NOT NULL DEFAULT 'basic'
+            CHECK (access_level IN ('basic', 'approved', 'owner'))
+    """)
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS mosee_accounts (

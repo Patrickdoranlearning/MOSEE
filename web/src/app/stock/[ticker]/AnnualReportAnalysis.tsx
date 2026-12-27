@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useAccess } from '@/lib/use-access'
 import { AIAnalysis, AIDimension } from '@/types/mosee'
 
 interface Props {
@@ -70,6 +71,7 @@ function DimensionCard({ dimension }: { dimension: AIDimension }) {
 }
 
 export function AnnualReportAnalysis({ ticker }: Props) {
+  const access = useAccess()
   const [analysis, setAnalysis] = useState<AIAnalysis | null>(null)
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
@@ -120,8 +122,9 @@ export function AnnualReportAnalysis({ ticker }: Props) {
     return null
   }
 
-  // No analysis yet — show trigger button
+  // No analysis yet — show trigger button, to those who may use it
   if (!analysis) {
+    if (!access?.ai) return null
     return (
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <div className="flex items-center justify-between">

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useAccess } from '@/lib/use-access'
 import { StockPreview, TickerSuggestion, formatCurrency } from '@/types/mosee'
 
 interface RunAnalysisPageProps {
@@ -21,6 +22,7 @@ export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const router = useRouter()
+  const access = useAccess()
 
   // Fetch preview on mount
   useEffect(() => {
@@ -231,9 +233,13 @@ export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
                       Get a complete investment analysis including valuation range, margin of safety,
                       and multi-lens perspectives from Graham, Buffett, Lynch, Fisher &amp; Greenblatt.
                     </p>
+                    {access && !access.ai && (
+                      <p className="mb-3 text-sm text-gray-700">Only approved people can run this. Sign in, or ask Patrick for access.</p>
+                    )}
                     <button
                       onClick={handleRunAnalysis}
-                      className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-lg cursor-pointer"
+                      disabled={!access?.ai}
+                      className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Run Analysis
                     </button>
@@ -283,7 +289,8 @@ export function RunAnalysisPage({ ticker }: RunAnalysisPageProps) {
                     <div className="flex gap-3 justify-center">
                       <button
                         onClick={handleRunAnalysis}
-                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+                        disabled={!access?.ai}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Try Again
                       </button>

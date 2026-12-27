@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
+import { aiRefusal } from '@/lib/access'
 import { pythonUnavailable, runPythonScript } from '@/lib/python'
 import { sql } from '@/lib/pg'
 import { parseTicker } from '@/lib/ticker'
@@ -58,11 +59,13 @@ export async function POST(
   context: RouteContext
 ): Promise<NextResponse> {
   // This route spawns a Python process and spends paid Gemini credits, so it
-  // must be authenticated — same session gate as the other mutating routes.
+  // needs an approved person.
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 })
   }
+  const refusal = await aiRefusal(session.user.id)
+  if (refusal) return refusal
 
   const unavailable = pythonUnavailable()
   if (unavailable) return unavailable
