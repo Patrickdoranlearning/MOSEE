@@ -153,12 +153,18 @@ def get_ticker_info(ticker):
     return ticker_info
 
 
+# What MOSEE/newest_results.py reads.
+NEWEST_FIELDS = ('mostRecentQuarter', 'revenueGrowth', 'earningsQuarterlyGrowth', 'netIncomeToCommon',
+                 'totalRevenue', 'totalCash', 'totalDebt', 'financialCurrency')
+
+
 def get_scuttlebutt_info(ticker: str) -> dict:
     """
     Extract qualitative / scuttlebutt data from yfinance ticker info.
 
     Returns dict with employee_count, insider_held, institutional_held, beta,
     shares_short_ratio, and forward_pe.  All values may be None.
+    'business_summary' and 'newest' are for MOSEE/newest_results.py.
     """
     try:
         from MOSEE.data_retrieval.rate_limiter import get_ticker_info as rl_get_ticker_info
@@ -173,6 +179,8 @@ def get_scuttlebutt_info(ticker: str) -> dict:
         'beta': info.get('beta'),
         'short_ratio': info.get('shortRatio'),
         'forward_pe': info.get('forwardPE'),
+        'business_summary': info.get('longBusinessSummary'),
+        'newest': {name: info.get(name) for name in NEWEST_FIELDS},
     }
 
 # Per-process cache of {currency: rate} so each currency is fetched once per run.

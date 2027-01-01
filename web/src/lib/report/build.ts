@@ -9,7 +9,7 @@ import { SIGNALS, SOURCE_KINDS, type FafClaim, type FafReport } from '../faf-rep
 import { cover, noYield } from '../dividends.ts'
 import {
   actions, costPerEuro, DIVIDEND_CAP, exactEnough, expectedReturn, middleForSums, money, named, num, peerRow, percent, plain, priceToBuy, qualityView, rationaleOf,
-  gateResult, RETURN_YEARS, canPrint, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
+  gateResult, insightText, RETURN_YEARS, canPrint, returnTable, score, series, statementTable, survivalRows, times, usableNotes, verdictReason, type Metrics,
 } from './facts.ts'
 import { axisMoney, methodRanges, monthPrices, priceChart, scoreBars, valueLine, yearChart } from './charts.ts'
 import { BAD, GOOD, GREY, INK, LINE, Page, WARN, WASH, type Colour } from './page.ts'
@@ -337,7 +337,7 @@ function business(page: Page, stock: StockAnalysis, metrics: Metrics) {
     ['Debt to equity', times(metrics.debt_to_equity, 2)],
   ])
   const cost = filled([
-    ['Price to earnings', times(metrics.pe_ratio)], ['Price to book', times(metrics.pb_ratio)],
+    ['Price to earnings, average year', times(metrics.pe_ratio)], ['Price to book', times(metrics.pb_ratio)],
     ['Price to earnings growth (PEG)', times(metrics.peg_ratio, 2)], ['Owner earnings yield', percent(metrics.owner_earnings_yield)],
     ['Current assets to current debts', times(metrics.current_ratio)],
   ])
@@ -356,7 +356,7 @@ function business(page: Page, stock: StockAnalysis, metrics: Metrics) {
     page.table({
       head: [['Method', 'Grade', { content: 'Score', styles: right }, 'What it finds']],
       body: lenses.map(lens => [{ content: lens.philosopher || '–', styles: bold }, lens.grade || '–',
-        num(lens.score) === null ? '–' : lens.score.toFixed(0), plain([lens.key_metric, lens.insight].filter(Boolean).join('. ').replace(/\.\. /g, '. '))]),
+        num(lens.score) === null ? '–' : lens.score.toFixed(0), plain([lens.key_metric, insightText(lens.insight)].filter(Boolean).join('. ').replace(/\.\. /g, '. '))]),
       columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 16 }, 2: { cellWidth: 16, ...right } },
     })
   }
@@ -450,6 +450,7 @@ function competitors(page: Page, stock: StockAnalysis, peers: StockAnalysis[]) {
   const rows = all.map(peerRow)
   const footnotes = [
     rows.some(row => row[3] !== '–') ? 'Cost per €1 is what you pay for €1 of middle value.' : '',
+    rows.some(row => row[6] !== '–') ? "P/E is on an average year's profit." : '',
     rows.some(row => row[4].endsWith('*')) ? 'A return marked * is not proven: a check on survival, profits or years of accounts is not passed.' : '',
     all.some(s => isInsurer(s.industry)) ? 'Insurers are not compared on value: reserves and solvency are not checked.' : '',
   ].filter(Boolean).join(' ')

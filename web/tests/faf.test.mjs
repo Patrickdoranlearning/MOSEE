@@ -158,6 +158,9 @@ test('in a chat FAF can read the web and MOSEE, and nothing else', () => {
   assert.equal(chat.tools[1].name, 'mosee_stock')
   assert.match(chat.system, /mosee_stock/)
   assert.match(chat.system, /Never tell the reader to buy, sell, hold or wait/)
+  // It looked up the chat's own company every time, though it had been told all of it.
+  assert.match(chat.system, /Never use it for the company this chat is about/)
+  assert.match(chat.system, /an average year's profit/)
 })
 
 test('a chat starts with what MOSEE has, and says what it does not have', () => {
@@ -168,6 +171,7 @@ test('a chat starts with what MOSEE has, and says what it does not have', () => 
   assert.ok(!brief.startsWith('Research this company'))
   assert.match(brief, /still includes any money customers have paid/)
   assert.match(fafRequest({ ...subject, prepaidTakenOut: true }, '2026-12-28'), /already taken out/)
+  assert.match(fafRequest({ ...subject, facts: ['Shares: 12.0 million'] }, '2026-12-28'), /average year's profit: 6\.10[\s\S]*\nShares: 12\.0 million$/)
 
   assert.match(chatBrief({ subject, rating, report: null, reportedOn: null }, '2026-12-28'), /have not written a report/)
   const unknown = chatBrief({ subject: { ticker: 'ZZZ' }, rating: null, report: null, reportedOn: null }, '2026-12-28')

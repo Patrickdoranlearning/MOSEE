@@ -5,7 +5,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { claimFafRun, dropFafRun, failFafRun, finishFafRun, setFafSession, type FafRun } from './db'
 import { fafRequest, SUBMIT_TOOL, type FafSubject } from './faf-agent'
-import type { StockAnalysis } from '@/types/mosee'
+import { OLD_RULES, type StockAnalysis } from '@/types/mosee'
+import { factsForFaf } from './quick-answers'
 import { checkQuotes, readReport, type FafReport, type SeenPage } from './faf-report'
 
 type SessionEvent = Anthropic.Beta.Sessions.BetaManagedAgentsSessionEvent
@@ -50,6 +51,7 @@ export function fafSubject(stock: StockAnalysis): FafSubject {
     netCashPerShareUsd: number(metrics.net_cash_per_share),
     prepaidTakenOut: (metrics.survival_checks as { customers_money?: { basis?: unknown } } | undefined)?.customers_money?.basis === 'reported',
     priceUsd: number(stock.current_price),
+    facts: stock.verdict === OLD_RULES ? [] : factsForFaf(stock),
   }
 }
 

@@ -3,7 +3,8 @@ import { getStockAnalysis, getIndustryPeers } from '@/lib/db'
 import { buyRange, costColor, costPerOne, formatCost } from '@/lib/buy-range'
 import { type Deterioration, type Dividends, FAIR_MULTIPLE, formatCurrency, formatMosee, formatPercent, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
-import { customersMoneyNote } from '@/lib/report/facts'
+import { customersMoneyNote, insightText } from '@/lib/report/facts'
+import { perspectivesNote } from '@/lib/quick-answers'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
@@ -19,6 +20,7 @@ import { BuyRangeCard } from './BuyRangeCard'
 import { PriceChart } from './PriceChart'
 import { PriceScale } from './PriceScale'
 import { RatingGauge } from './RatingGauge'
+import { QuickAnswersCard } from './QuickAnswersCard'
 import { VerdictExplanation } from './VerdictExplanation'
 import { QualityScoreBreakdown } from './QualityScoreBreakdown'
 import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
@@ -271,6 +273,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
           fiftyTwoWeekLow: typeof m.fifty_two_week_low === 'number' ? m.fifty_two_week_low : null,
         }
       })()} />
+      {stock.verdict !== OLD_RULES && <QuickAnswersCard stock={stock} />}
       <div className="mb-6 grid gap-6 md:grid-cols-2">
         <YearChart title="Income" note={{ label: 'Profit kept from sales:', of: 'share' }}
           series={[{ name: 'Revenue', values: yearly('income_statement', 'revenue') }, { name: 'Profit', values: yearly('income_statement', 'net_income') }]} />
@@ -298,10 +301,11 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
                     <div className="text-sm text-gray-500 mb-2">
                       Grade: <span className="font-medium">{perspective.grade}</span>{' • '}Key: {perspective.key_metric}
                     </div>
-                    <p className="text-sm text-gray-600">{perspective.insight}</p>
+                    <p className="text-sm text-gray-600">{insightText(perspective.insight)}</p>
                   </div>
                 ))}
               </div>
+              {perspectivesNote(stock) && <p className="mt-4 text-sm text-gray-600">{perspectivesNote(stock)}</p>}
             </div>
           )}
           <AnnualReportAnalysis ticker={stock.ticker} />
@@ -400,7 +404,7 @@ function KeyStatsCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeof 
       <h2 className="text-lg font-bold text-gray-900 mb-4">Key Stats</h2>
       <div className="space-y-3">
         <MetricRow label="Market cap" value={formatCurrency(stock.market_cap)} />
-        <MetricRow label="Price / earnings" value={figure(m.pe_ratio, times)} />
+        <MetricRow label="Price / earnings, average year" value={figure(m.pe_ratio, times)} />
         <MetricRow label="Earnings a share" value={figure(m.eps, formatCurrency)} />
         <MetricRow label="Price / book" value={figure(m.pb_ratio, value => (value > 0 ? value.toFixed(1) : '—'))} />
         <MetricRow label="Dividend yield" value={figure(dividendYield, formatPercent)} />
@@ -588,7 +592,7 @@ function GrowthValueCard({ stock }: { stock: NonNullable<Awaited<ReturnType<type
         <div>
           <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Value Ratios</h3>
           <div className="space-y-2">
-            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">P/E Ratio</span><span className="font-semibold text-sm text-gray-900">{formatRatio2(metrics.pe_ratio)}</span></div>
+            <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">P/E on an average year</span><span className="font-semibold text-sm text-gray-900">{formatRatio2(metrics.pe_ratio)}</span></div>
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">P/B Ratio</span><span className="font-semibold text-sm text-gray-900">{formatRatio2(metrics.pb_ratio)}</span></div>
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">PEG Ratio</span><span className={`font-semibold text-sm ${getPegColor(metrics.peg_ratio)}`}>{formatRatio2(metrics.peg_ratio)}</span></div>
             <div className="flex justify-between items-center py-1.5 border-b border-gray-50"><span className="text-sm text-gray-600">Graham Score</span><span className="font-semibold text-sm text-gray-900">{metrics.graham_score != null && typeof metrics.graham_score === 'number' ? `${metrics.graham_score}/7` : 'N/A'}</span></div>

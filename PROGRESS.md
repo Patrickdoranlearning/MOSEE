@@ -6,6 +6,19 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2027-01-01 — Quick answers on the stock page, and a better-informed FAF (live)
+
+- **Why**: a review of the owner's 12 FAF chats (23 questions, $3.04). Most first questions were about the same few things: why it has fallen, what has changed since the accounts, what it does, whether it is really cheap, and "what if it earns X".
+- **Quick answers**: a card on the Summary tab answers those from saved figures, for nothing. The newest results and the description come from company information Yahoo already sent and MOSEE threw away, so no extra request. It covers companies that report half-yearly.
+- **Checked against FAF**: on Want Want, Nike, StealthGas and Vistry the card gives the same sales and profit changes FAF had looked up.
+- **A wrong label**: "P/E" was the price over an average year's profit. FAF told the owner MOSEE's 68 for Fast Retailing looked wrong against Yahoo's 43. Both are right: 43 is on last year's profit. The label now says so, and the card shows all three.
+- **FAF**: now gets the card's facts, five years of sales and profit, the share count and the Graham, Buffett, Lynch and Fisher tests. Before, it said it could see no sign of those tests. It no longer looks up what it has been told (it did in all 12 chats), and keeps to 120 words (it averaged about 165).
+- **Asked again**: three of the same questions, 50 cents together, no look-ups, 103 to 121 words.
+- **Ratings**: unchanged. The new figures are read after the rating is final.
+- **Astra**: 9 faults at first, then 8 on the second look (2 left from the first), then 2 small ones in those fixes, then a pass. 7 of the 8 were fixed. The other, two share counts that disagree, happens on none of the 6,648 live ratings that have both. Among those fixed: a bank would have got a value from a multiple of its profit, and a company that broke even was called a loss-maker.
+- **Where the $3.04 went**: $1.93 on reading pages for the first time, $0.50 on 50 searches, $0.32 on writing, $0.28 on re-reading the chat. One chat that opened whole annual reports cost $1.01.
+- **Checked**: 1,107 Python and 202 web tests, build, and the card on four real stocks (one a bank) and one older rating at 1280 and 390 pixels, run through the real engine into a throwaway database.
+
 ## 2027-01-01 — Clearer stock pages, from Patrick's recording of 31 December (live)
 
 - **Search**: NOV1 and other German broker codes find the company, in every search box and in the CSV import (always for a person to check there).

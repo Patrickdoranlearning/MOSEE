@@ -278,6 +278,9 @@ export function customersMoneyNote(metrics: Metrics): string | null {
   return couldBeAllOfIt || (Array.isArray(doubtful) && doubtful.length) ? "May be customers' money, paid in advance" : null
 }
 
+/** The engine's Graham test uses an average year's profit, and its saved sentence does not say so. */
+export const insightText = (insight: string | null | undefined) => (insight ?? '').replace(/\bP\/E of ([\d.]+) is/, 'P/E of $1 on an average year is')
+
 /** A gate stopped only by a check nobody could settle did not fail. The saved text tells the two apart. */
 export function gateResult(gate: { passed: boolean; detail: string }): Result {
   if (gate.passed) return 'pass'

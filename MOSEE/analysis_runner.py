@@ -24,6 +24,7 @@ from MOSEE.financial_history import HISTORY_SOURCE
 from MOSEE.fundamental_analysis.normalized_earnings import (
     MIN_YEARS_FOR_NORMALISATION, calculate_normalized_earnings,
 )
+from MOSEE.newest_results import business_summary, newest_results
 from MOSEE.scoring.deterioration import check_deterioration
 from MOSEE.scoring.dividends import check_dividends
 from MOSEE.scoring.quality_capitulation import survival_checks
@@ -343,6 +344,8 @@ def run_single_analysis(
                 currency=reporting_currency, source=HISTORY_SOURCE)
             if wh_saved > 0:
                 print(f"    [Warehouse] Saved {wh_saved} new year-records")
+
+        accounts_end = max(income_statement.columns).date()
 
         # The snapshot retains actual period ends for future joins. All
         # metric histories use the same fiscal years as the warehouse keys.
@@ -1228,6 +1231,17 @@ def run_single_analysis(
         except Exception as e:  # a warning must not cost the stock its rating
             print(f"    Weaker-than-its-past check failed for {ticker}: {e}")
             all_metrics['deterioration'] = None
+
+        # ===== WHAT IT DOES, AND WHAT IT HAS REPORTED SINCE THOSE ACCOUNTS =====
+        # For the stock page and FAF. The rating is already final here, so this cannot change it.
+        try:
+            all_metrics['business_summary'] = business_summary(scuttlebutt_info.get('business_summary'))
+            all_metrics['newest_results'] = newest_results(
+                scuttlebutt_info.get('newest'), accounts_end, reporting_currency, reporting_to_usd_rate,
+                datetime.strptime(end_date, '%Y-%m-%d').date())
+        except Exception as e:
+            print(f"    Newest results not read for {ticker}: {e}")
+            all_metrics['newest_results'] = None
 
         # ===== QUALITY CAPITULATION (price–fundamentals divergence screen) =====
         # Computed AFTER the intelligence report, deliberately: the verdict, the

@@ -209,7 +209,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
 
               {/* P/E Ratio */}
               <ComparisonRow
-                label="P/E"
+                label="P/E (average year)"
                 values={peValues}
                 ranks={peRanks}
                 total={total}
@@ -296,7 +296,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
           <RankCard label="Price for Value" rank={mosRanks[0]} total={total} />
           <RankCard label="ROE" rank={roeRanks[0]} total={total} />
           <RankCard label="ROIC" rank={roicRanks[0]} total={total} />
-          <RankCard label="P/E (Cheapness)" rank={peRanks[0]} total={total} />
+          <RankCard label="P/E on an average year" rank={peRanks[0]} total={total} />
           <RankCard label="Debt Level" rank={debtRanks[0]} total={total} />
           <RankCard label="Earnings Growth" rank={growthRanks[0]} total={total} />
         </div>

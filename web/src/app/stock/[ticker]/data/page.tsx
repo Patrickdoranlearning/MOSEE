@@ -430,7 +430,7 @@ export default async function DataPage({ params }: PageProps) {
             <h3 className="text-sm font-semibold text-gray-600 uppercase tracking-wider mb-2">
               Valuation
             </h3>
-            <MetricRow label="P/E Ratio" value={fmtNum(allMetrics.pe_ratio)} />
+            <MetricRow label="P/E on an average year" value={fmtNum(allMetrics.pe_ratio)} />
             <MetricRow label="P/B Ratio" value={fmtNum(allMetrics.pb_ratio)} />
             <MetricRow
               label="PEG Ratio"

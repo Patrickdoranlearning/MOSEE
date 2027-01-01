@@ -339,6 +339,20 @@ export interface Deterioration {
   latest_year: number | null
 }
 
+/** What has been reported since the accounts MOSEE uses. In USD. See MOSEE/newest_results.py. */
+export interface NewestResults {
+  as_of: string
+  accounts_to: string
+  /** False when the accounts MOSEE uses are the newest there are. */
+  newer: boolean
+  /** The newest quarter or half-year against the same months a year before. */
+  sales_growth: number | null
+  profit_growth: number | null
+  sales_12m: number | null
+  profit_12m: number | null
+  net_cash: number | null
+}
+
 /** What the dividend pays, whether it can last and how it grew. See MOSEE/scoring/dividends.py. */
 export interface Dividends {
   status: 'pays' | 'stopped' | 'never' | 'no record' | 'disagree' | 'too high' | 'not known'

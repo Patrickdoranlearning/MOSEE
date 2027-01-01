@@ -130,7 +130,7 @@ export function EarningsSection({ stock }: EarningsSectionProps) {
       {/* Additional Metrics Row */}
       <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-gray-100">
         <div className="text-center">
-          <div className="text-xs text-gray-500 uppercase tracking-wide">P/E Ratio</div>
+          <div className="text-xs text-gray-500 uppercase tracking-wide">P/E on an average year</div>
           <div className="text-lg font-semibold text-gray-900">
             {metrics.pe_ratio && typeof metrics.pe_ratio === 'number'
               ? metrics.pe_ratio.toFixed(1)

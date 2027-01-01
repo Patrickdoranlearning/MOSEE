@@ -16,7 +16,8 @@ const TROUBLE = 4
 const NO_STEPS = { lookups: 0, searches: 0, pagesOpened: 0 }
 
 const WITH_REPORT = ['What worries you most?', 'Is the problem temporary or lasting?', 'Why does MOSEE rate it this way?', 'What should I find out first?']
-const WITHOUT_REPORT = ['Why does MOSEE rate it this way?', 'How does it make its money?', 'Has anything changed since its last accounts?', 'Who are its main competitors?']
+// The stock page itself answers what it does, what has changed and whether it is cheap.
+const WITHOUT_REPORT = ['Why has the price moved so much?', 'Who are its main competitors?', 'What do customers say about it?', 'What am I missing?']
 const ANYTHING = ['Compare two companies for me', 'What are the signs of a business in decline?', 'How do I tell if a cheap stock is a trap?']
 
 const day = (date: string) => new Date(date).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })

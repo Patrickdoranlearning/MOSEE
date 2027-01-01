@@ -21,6 +21,17 @@
 
 ## Session Handoffs
 
+### 2027-01-01 — Quick answers, and what FAF is told (branch `job/quick-answers`, live)
+- **From**: Patrick: "please review the faf chats and make it better, and make us be more able to answer these questions without using faf".
+- **Where**: `MOSEE/newest_results.py`, saved as `all_metrics.newest_results` and `all_metrics.business_summary` (no database column); the sentences, `web/src/lib/quick-answers.ts`; the card, `QuickAnswersCard.tsx` and `WhatIfCalculator.tsx`; FAF's instructions, `CHAT_SYSTEM` in `faf-agent.ts` (no setup script needed).
+- **Keep**: the page and FAF read the same sentences, so they cannot disagree. Never feed `newest_results` into a rating without `jimmy methodology`. Banks, insurers and property get no sum from a multiple of profit.
+- **Fills in** as stocks are refreshed. Until then the card says the newest results are not collected yet. Hidden on a stock rated under old rules.
+- **Limits**: nothing after the results date is in it (Huuuge's $120m buyback, Vistry's share sale). Yahoo's description can be out of date (Transcontinental still has packaging, which it sold).
+- **Live**: Patrick, 2027-01-01: "get astra to check the fixes then put it live".
+- **FAF's cost**: nearly all reading. Claude's limit on a fetched page does not cover PDFs, so only the instruction not to open full reports holds that down. Three test questions averaged 17c, so a saving is not proven.
+- **Known, from the page redesign**: on a phone the Income chart is too wide for a company with about 19 years of accounts (JPM), and the page slides sideways.
+- **Open question for Patrick**: a rating rests on the last full year even when the newest results show a heavy loss (Vistry). Whether that should hold a rating back is a methodology change.
+
 ### 2027-01-01 — Patrick's screen recording of 31 December (branch `job/video-31-dec`, live)
 - **From**: `screen-20261231-102657-1798687421056.mp4` in the HortiTrack testing-video folder on Drive, and later: "look at the revolut stock price chart, it's very clean".
 - **Where**: what a stock costs per 1 of value, `web/src/lib/buy-range.ts`; the charts, `PriceChart.tsx` and `web/src/components/YearChart.tsx`; NOV1-type codes, `listingsOfGermanCode` in `yahoo-search.ts`; the refresh order, `select_due_tickers`.
