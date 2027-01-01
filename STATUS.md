@@ -29,7 +29,7 @@
 - **Limits**: nothing after the results date is in it (Huuuge's $120m buyback, Vistry's share sale). Yahoo's description can be out of date (Transcontinental still has packaging, which it sold).
 - **Live**: Patrick, 2027-01-01: "get astra to check the fixes then put it live".
 - **FAF's cost**: nearly all reading. Claude's limit on a fetched page does not cover PDFs, so only the instruction not to open full reports holds that down. Three test questions averaged 17c, so a saving is not proven.
-- **Known, from the page redesign**: on a phone the Income chart is too wide for a company with about 19 years of accounts (JPM), and the page slides sideways.
+- **Fixed since** (branch `job/income-chart-phone`, live 2027-01-01): yearly charts with many years made the page slide sideways on a phone. `YearChart.tsx` now labels about 10 years at most, and always the picked one.
 - **Open question for Patrick**: a rating rests on the last full year even when the newest results show a heavy loss (Vistry). Whether that should hold a rating back is a methodology change.
 
 ### 2027-01-01 — Patrick's screen recording of 31 December (branch `job/video-31-dec`, live)

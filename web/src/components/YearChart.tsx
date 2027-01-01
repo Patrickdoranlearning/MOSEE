@@ -14,6 +14,8 @@ export interface YearSeries {
 
 const COLOURS = ['#2f55d4', '#0d9f8f', '#d97706', '#a855f7']
 const AXIS = 54
+/** More labels than this under the bars run into each other on a phone. */
+const MOST_LABELS = 10
 
 /** 'money' is in dollars, 'share' is a fraction shown as %, 'count' has no unit. */
 type Unit = 'money' | 'share' | 'count' | { currency: string | null }
@@ -38,6 +40,11 @@ export function YearChart({ title, series, unit = 'money', note, text, empty = '
   const amount = (i: number, of: number) => series[i].values.find(value => value.year === of)?.value ?? null
   const data = years.map(each => ({ year: each, ...Object.fromEntries(series.map((_, i) => [`s${i}`, amount(i, each)])) }))
 
+  // The picked year is always named, and the labels too close to it step aside.
+  const step = Math.ceil(years.length / MOST_LABELS)
+  const at = years.indexOf(year)
+  const named = (i: number) => i === at || ((years.length - 1 - i) % step === 0 && Math.abs(i - at) >= step)
+
   const figure = () => {
     if (note?.of !== 'share') return show(amount(note?.of ?? 0, year), unit)
     const [whole, part] = [amount(0, year), amount(1, year)]
@@ -45,7 +52,7 @@ export function YearChart({ title, series, unit = 'money', note, text, empty = '
   }
 
   return (
-    <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6">
+    <section className="min-w-0 rounded-2xl bg-white p-4 shadow-sm sm:p-6">
       <h2 className="text-lg font-bold text-gray-900">{title}</h2>
       {text && <p className="mt-1 text-sm text-gray-500">{text}</p>}
       {years.length === 0 ? <p className="py-10 text-center text-sm text-gray-500">{empty}</p> : (<>
@@ -66,9 +73,10 @@ export function YearChart({ title, series, unit = 'money', note, text, empty = '
           </ResponsiveContainer>
         </div>
         <div role="group" aria-label="Year" className="flex" style={{ marginRight: AXIS }}>
-          {years.map(each => (
-            <button key={each} type="button" aria-label={String(each)} aria-pressed={each === year} onClick={() => setPicked(each)} className={`min-w-0 flex-1 py-2 ${years.length > 10 ? 'text-[0.65rem]' : 'text-sm'}`}>
-              <span className={`rounded-md py-1 ${years.length > 10 ? 'px-0.5' : 'px-1'} ${each === year ? 'bg-blue-100 font-medium text-gray-900' : 'text-gray-500'}`}>
+          {years.map((each, i) => (
+            <button key={each} type="button" aria-label={String(each)} aria-pressed={each === year} onClick={() => setPicked(each)} className={`group flex min-w-0 flex-1 justify-center py-2 ${years.length > 7 ? 'text-[0.65rem]' : 'text-sm'}`}>
+              {/* Wider than its button when there are many years, so a tap must go through to the button below. */}
+              <span className={`pointer-events-none shrink-0 rounded-md py-1 ${named(i) ? '' : 'invisible group-focus-visible:visible group-focus-visible:relative group-focus-visible:z-10 group-focus-visible:bg-white'} ${years.length > 7 ? 'px-0.5' : 'px-1'} ${each === year ? 'bg-blue-100 font-medium text-gray-900' : 'text-gray-500'}`}>
                 {years.length > 5 ? `’${String(each).slice(2)}` : each}
               </span>
             </button>
