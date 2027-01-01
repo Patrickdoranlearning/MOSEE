@@ -846,8 +846,8 @@ def run_single_analysis(
             'balance_sheet_years': balance_years,
             'cashflow_years': cashflow_years,
             # Shareholder return metrics
-            'dividend_yield': dividends_dic.get('dividends_average', 0) / stock_cap if stock_cap > 0 else 0,
-            'buyback_yield': stock_buybacks_dic.get('buyback_average', 0) / stock_cap if stock_cap > 0 else 0,
+            'dividend_yield': dividends_dic.get('dividends_average', 0) / stock_cap if stock_cap > 0 else None,
+            'buyback_yield': stock_buybacks_dic.get('buyback_average', 0) / stock_cap if stock_cap > 0 else None,
         }
 
         # Add earnings data for visualization

@@ -8,7 +8,7 @@ stock analysis results using PostgreSQL (Vercel Postgres).
 import math
 import os
 from datetime import datetime, date
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 from urllib.parse import urlparse, parse_qs
 import json
 
@@ -1449,6 +1449,23 @@ class MOSEEDatabaseClient:
         conn.commit()
         cur.close()
         return {row['ticker']: dict(row) for row in rows}
+
+    def get_outdated_tickers(self, methodology: str) -> Set[str]:
+        """Tickers whose newest rating was made under another methodology version, or none."""
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT latest.ticker FROM (
+                SELECT DISTINCT ON (ticker) ticker, run_id
+                FROM mosee_stock_analyses ORDER BY ticker, analysis_date DESC
+            ) latest
+            LEFT JOIN mosee_analysis_runs run ON run.id = latest.run_id
+            WHERE run.scope->>'methodology' IS DISTINCT FROM %s
+        """, (methodology,))
+        rows = cur.fetchall()
+        conn.commit()
+        cur.close()
+        return {row['ticker'] for row in rows}
 
     def record_ticker_attempt(self, ticker: str, failure_reason: Optional[str] = None):
         """Record one refresh attempt; a None reason means it succeeded."""

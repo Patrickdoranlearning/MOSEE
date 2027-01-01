@@ -59,12 +59,31 @@ def test_nothing_due_is_an_empty_list():
     assert _pick(_universe(["X"]), {"X": _status(1)}) == []
 
 
+def test_a_rating_made_under_other_rules_does_not_wait_28_days():
+    statuses = {"OLD_RULES": _status(4), "CURRENT": _status(4), "FAILED": _status(4, failures=2)}
+    due = runner.select_due_tickers(
+        _universe(["CURRENT", "OLD_RULES", "FAILED"]), statuses, 28, NOW,
+        outdated={"OLD_RULES", "FAILED"})
+    assert due["ticker"].tolist() == ["OLD_RULES"]  # a failing ticker keeps its longer wait
+
+
+def test_old_rules_go_before_current_ratings_that_waited_longer():
+    statuses = {"OLD_RULES": _status(4), "CURRENT": _status(40)}
+    due = runner.select_due_tickers(
+        _universe(["CURRENT", "OLD_RULES", "NEW"]), statuses, 28, NOW, outdated={"OLD_RULES"})
+    assert due["ticker"].tolist() == ["NEW", "OLD_RULES", "CURRENT"]
+
+
 # --- the run loop ----------------------------------------------------------
 
 class FakeDB:
     def __init__(self, statuses=None, saves=True, size_mb=10):
         self.statuses, self.saves, self.size_mb = statuses or {}, saves, size_mb
         self.ledger = []
+        self.outdated = set()
+
+    def get_outdated_tickers(self, methodology):
+        return self.outdated
 
     def get_ticker_statuses(self):
         return self.statuses
@@ -116,6 +135,15 @@ def test_a_real_yahoo_block_aborts_and_blames_no_ticker(run):
     assert "Circuit breaker" in stats["abort_reason"]
     assert stats["remaining"] == 1
     assert db.ledger == [("GOOD", None)]  # the DEAD ones stay due for tomorrow
+
+
+def test_the_run_takes_ratings_made_under_other_rules(run):
+    yesterday = {"last_attempt_at": datetime.now(timezone.utc) - timedelta(days=1),
+                 "consecutive_failures": 0}
+    db = FakeDB({"A": yesterday, "B": yesterday})
+    db.outdated = {"B"}
+    run(["A", "B"], db)
+    assert db.ledger == [("B", None)]
 
 
 def test_a_short_tail_of_failures_is_recorded(run):

@@ -33,7 +33,7 @@ import hashlib
 from collections import Counter
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Collection, Dict, Any, Optional, List, Tuple
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -208,6 +208,7 @@ def select_due_tickers(
     statuses: Dict[str, Dict[str, Any]],
     refresh_days: int,
     now: datetime,
+    outdated: Collection[str] = (),
 ) -> pd.DataFrame:
     """
     The rolling run's work list: rows due a refresh, longest-waiting first.
@@ -215,6 +216,10 @@ def select_due_tickers(
     Never-attempted tickers come first (largest companies first among them), then
     the oldest attempt. Ordering purely by age is what guarantees no ticker is
     starved, however little a single day gets through.
+
+    `outdated` tickers were last rated under other rules, so they do not wait out
+    refresh_days and go before the rest: until they are rated again the site shows two
+    sets of rules at once.
     """
     never = datetime.min.replace(tzinfo=timezone.utc)
 
@@ -230,12 +235,15 @@ def select_due_tickers(
         wait = refresh_days
         if failures:
             wait = FAILURE_RETRY_DAYS[min(failures, len(FAILURE_RETRY_DAYS)) - 1]
+        elif ticker in outdated:
+            return True
         return now - status['last_attempt_at'] >= timedelta(days=wait)
 
     due = df[df['ticker'].map(is_due).astype(bool)]
     order = sorted(
         range(len(due)),
         key=lambda i: (
+            due['ticker'].iloc[i] in statuses and due['ticker'].iloc[i] not in outdated,
             last_attempt(due['ticker'].iloc[i]),
             CAP_ORDER.get(due['cap'].iloc[i], len(CAP_ORDER)),
         ),
@@ -498,7 +506,8 @@ def run_analysis(
     if refresh_days is not None:
         statuses = db_client.get_ticker_statuses()
         filtered_df = select_due_tickers(
-            filtered_df, statuses, refresh_days, datetime.now(timezone.utc))
+            filtered_df, statuses, refresh_days, datetime.now(timezone.utc),
+            outdated=db_client.get_outdated_tickers(METHODOLOGY_VERSION))
         print(f"  {len(filtered_df)} of {rows_after_filter} stocks are due a refresh")
 
     # Limit for debug mode
