@@ -6,6 +6,16 @@ Sequential record of shipped work. Wrap-up Pillar 4 appends an entry whenever co
 
 ---
 
+## 2027-01-01 — Clearer stock pages, from Patrick's recording of 31 December (live)
+
+- **Search**: NOV1 and other German broker codes find the company, in every search box and in the CSV import (always for a person to check there).
+- **One measure**: "margin of safety 283%" is now "you pay 69.1c for each 1 of value", the same on every screen, with a buy range and how far the price must fall.
+- **Two sets of rules**: 6,225 of 7,537 ratings are from before the 50c rule. The nightly refresh now takes those first.
+- **Charts**: a price chart to slide along (1M to Max), and one clean bar chart for income, cash flow, balance sheet, dividends, buybacks and shares. Tap a year for its amounts.
+- **Wrong figures fixed**: shares shown in dollars, years shown in dollars, method values outside their own range, and 0.0% dividends and buybacks on about 2,650 ratings saved without a market value (now N/A).
+- No rating rule, score or valuation changed.
+- **Checked**: 181 web and 1,088 Python tests, build, phone-width screens. Astra: 25 points at first, the real ones fixed and rechecked. Left: a value of $0.496 saved as $0.50 reads up to 1% cheap.
+
 ## 2026-12-27 — Picks no longer asks for progress non-stop (live)
 
 - **What**: during a market update, every open Picks page asked for the progress again the moment each answer came back. Measured on a throwaway copy: 3,091 requests in 16 seconds. It now asks every 5 seconds, as intended. Found by Astra. `DeepDiveButton.tsx`.

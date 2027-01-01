@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { TopPick, formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, moseeMeaning } from '@/types/mosee'
+import { costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { TopPick, formatCurrency, formatMosee, moseeColor, moseeMeaning } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 
@@ -44,15 +45,15 @@ export function StockCard({ stock }: StockCardProps) {
             <p className="font-semibold">{formatCurrency(stock.current_price)}</p>
           </div>
           <div>
-            <p className="text-gray-500">Buy Below</p>
+            <p className="text-gray-500">Buy up to</p>
             <p className="font-semibold text-green-600">
               {stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—'}
             </p>
           </div>
           <div>
-            <p className="text-gray-500">MoS</p>
-            <p className={`font-semibold ${belowCautious(stock.margin_of_safety) ? 'text-green-600' : 'text-orange-500'}`}>
-              {formatMoS(stock.margin_of_safety)}
+            <p className="text-gray-500">Per €1 of value</p>
+            <p className={`font-semibold ${costColor(stock)}`}>
+              {formatCost(costPerOne(stock))}
             </p>
           </div>
           <div>

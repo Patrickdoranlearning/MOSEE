@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { getStockAnalysis, getIndustryPeers } from '@/lib/db'
-import { buyPriceBasis, type Deterioration, type Dividends, FAIR_MULTIPLE, formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
+import { buyRange, costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { type Deterioration, type Dividends, FAIR_MULTIPLE, formatCurrency, formatMosee, formatPercent, insurerCaveat, moseeColor, moseeMeaning, moseeParts, OLD_RULES, usesHalfValue, VERDICT_COLORS, Perspective, VerdictRationale, QualityBreakdown, BusinessQualityBreakdown as BusinessQualityBreakdownData, ConfidenceBreakdownData } from '@/types/mosee'
 import { canAnalyse } from '@/lib/python'
 import { customersMoneyNote } from '@/lib/report/facts'
 import { BackLink } from '@/components/BackLink'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
+import { YearChart, type YearValue } from '@/components/YearChart'
 import { PickButton } from '@/components/PickButton'
 import { DownloadReportButton } from '@/components/DownloadReportButton'
 import { ReAnalyseButton } from '@/components/ReAnalyseButton'
@@ -13,6 +15,10 @@ import { EarningsSection } from './EarningsSection'
 import { ValuationBasisSection } from './ValuationBasisSection'
 import { ValuationMethodsCard } from './ValuationMethodsCard'
 import { OwnPastCard } from './OwnPastCard'
+import { BuyRangeCard } from './BuyRangeCard'
+import { PriceChart } from './PriceChart'
+import { PriceScale } from './PriceScale'
+import { RatingGauge } from './RatingGauge'
 import { VerdictExplanation } from './VerdictExplanation'
 import { QualityScoreBreakdown } from './QualityScoreBreakdown'
 import { BusinessQualityBreakdown } from './BusinessQualityBreakdown'
@@ -25,6 +31,7 @@ import { fafReady } from '@/lib/faf'
 import { StockPageTabs } from './StockPageTabs'
 import { CompetitorAnalysis } from './CompetitorAnalysis'
 import { SnapshotSection as SnapshotSectionClient } from './SnapshotSection'
+import { dividendYieldNow, shareOfMarket } from '@/lib/dividends'
 import { ShareholderReturnsTab } from './ShareholderReturnsTab'
 import { CapitulationCard, type CapitulationBlock } from './CapitulationCard'
 
@@ -111,7 +118,10 @@ export default async function StockDetailPage({ params }: PageProps) {
             </div>
           </div>
           <div className="flex flex-col items-start md:items-end gap-2">
-            <VerdictBadge verdict={stock.verdict} size="lg" />
+            <div className="flex items-center gap-4">
+              <VerdictBadge verdict={stock.verdict} size="lg" />
+              <RatingGauge verdict={stock.verdict} />
+            </div>
             {recommendationText && (
               <p className="text-sm text-gray-600 md:text-right md:max-w-xs">{recommendationText}</p>
             )}
@@ -196,8 +206,8 @@ export default async function StockDetailPage({ params }: PageProps) {
                   dividends: (m.dividends as Dividends | null | undefined) ?? null,
                   currentPrice: stock.current_price,
                   buyBelowPrice: stock.buy_below_price,
-                  dividendYield: typeof m.dividend_yield === 'number' ? m.dividend_yield : null,
-                  buybackYield: typeof m.buyback_yield === 'number' ? m.buyback_yield : null,
+                  dividendYield: shareOfMarket(m.dividend_yield, stock.market_cap),
+                  buybackYield: shareOfMarket(m.buyback_yield, stock.market_cap),
                   historicalDividends: Array.isArray(m.historical_dividends) ? m.historical_dividends as { year: number; value: number }[] : [],
                   historicalNetBuybacks: Array.isArray(m.historical_net_buybacks) ? m.historical_net_buybacks as { year: number; value: number }[] : [],
                   historicalSharesOutstanding: Array.isArray(m.historical_shares_outstanding) ? m.historical_shares_outstanding as { year: number; value: number }[] : [],
@@ -230,40 +240,43 @@ interface SummaryTabProps {
 }
 
 function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, verdictRationale, confidenceBreakdown, recommendationText }: SummaryTabProps) {
+  const metrics = (stock.all_metrics || {}) as Record<string, unknown>
+  const statements = (metrics.financial_statements || {}) as Record<string, Record<string, unknown> | undefined>
+  const yearly = (statement: string, line: string) => {
+    const values = statements[statement]?.[line]
+    return Array.isArray(values) ? (values as YearValue[]).filter(({ value }) => Number.isFinite(value)) : []
+  }
   return (
     <>
+      <PriceChart ticker={stock.ticker} monthly={Array.isArray(metrics.price_history_monthly) ? metrics.price_history_monthly : []}
+        currency={typeof metrics.stock_currency === 'string' ? metrics.stock_currency : null} />
+      <BuyRangeCard stock={stock} rationale={verdictRationale} />
       <SnapshotSectionClient data={(() => {
         const m = (stock.all_metrics || {}) as Record<string, unknown>
-        const fs = (m.financial_statements || {}) as Record<string, Record<string, { year: number; value: number }[]>>
-        const incomeStmt = fs.income_statement || {}
         return {
           moseeScore: stock.mosee_score,
           marketCap: stock.market_cap,
           currentPrice: stock.current_price,
           valuationConservative: stock.valuation_conservative,
+          valuationBase: stock.valuation_base,
           valuationOptimistic: stock.valuation_optimistic,
-          marginOfSafety: stock.margin_of_safety,
-          buyBelowPrice: stock.buy_below_price,
+          cost: { text: formatCost(costPerOne(stock)), color: costColor(stock) },
+          buyPrice: costPerOne(stock) === null ? null : stock.buy_below_price,
           caveat: insurerCaveat(stock.all_metrics),
           earningsEquity: typeof m.earnings_equity === 'number' ? m.earnings_equity : null,
           ownerEarningsYield: typeof m.owner_earnings_yield === 'number' ? m.owner_earnings_yield : null,
           qualityGrade: stock.quality_grade,
           qualityScore: stock.quality_score,
-          revenueHistory: Array.isArray(incomeStmt.revenue) ? incomeStmt.revenue : [],
-          earningsHistory: Array.isArray(incomeStmt.net_income) ? incomeStmt.net_income : [],
           fiftyTwoWeekHigh: typeof m.fifty_two_week_high === 'number' ? m.fifty_two_week_high : null,
           fiftyTwoWeekLow: typeof m.fifty_two_week_low === 'number' ? m.fifty_two_week_low : null,
-          // The engine now stores the FULL fetched price window (~15y) so the
-          // capitulation screen can see a pre-2020 high. The snapshot sparkline
-          // is a recent-trend visual, not a history chart — slice the last 60
-          // months so it looks exactly as it did before the window changed.
-          // These prices are in the currency the stock trades in, not dollars.
-          priceCurrency: typeof m.stock_currency === 'string' ? m.stock_currency : null,
-          priceHistoryMonthly: Array.isArray(m.price_history_monthly)
-            ? (m.price_history_monthly as { date: string; price: number }[]).slice(-60)
-            : [],
         }
       })()} />
+      <div className="mb-6 grid gap-6 md:grid-cols-2">
+        <YearChart title="Income" note={{ label: 'Profit kept from sales:', of: 'share' }}
+          series={[{ name: 'Revenue', values: yearly('income_statement', 'revenue') }, { name: 'Profit', values: yearly('income_statement', 'net_income') }]} />
+        <YearChart title="Cash flow" note={{ label: 'Free cash:', of: 1 }}
+          series={[{ name: 'Cash from the business', values: yearly('cash_flow', 'operating_cash_flow') }, { name: 'Free cash', values: yearly('cash_flow', 'free_cash_flow') }]} />
+      </div>
       <div className="mb-6">
         <VerdictExplanation rationale={verdictRationale} recommendationText={recommendationText} />
       </div>
@@ -330,32 +343,7 @@ function SummaryTab({ stock, perspectives, strengths, concerns, actionItems, ver
         </div>
         <div className="space-y-6">
           <MOSEEScoreCard stock={stock} />
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Margin of Safety</h2>
-            <div className={`text-center p-4 rounded-lg ${stock.has_margin_of_safety ? 'bg-green-50' : 'bg-orange-50'}`}>
-              <div className={`text-3xl font-bold ${stock.has_margin_of_safety ? 'text-green-600' : 'text-orange-500'}`}>{formatMoS(stock.margin_of_safety)}</div>
-              <div className={`text-sm ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>{stock.verdict === OLD_RULES ? 'Old rules, awaiting refresh' : stock.margin_of_safety == null ? (verdictRationale?.summary || 'Not valued') : insurerCaveat(stock.all_metrics) ?? (stock.has_margin_of_safety ? 'At or below the buy price' : 'Above the buy price')}</div>
-            </div>
-            {stock.margin_of_safety != null && (
-              <p className="mt-2 text-center text-xs text-gray-500">Price as a share of the cautious value ({formatCurrency(stock.valuation_conservative)}). Lower is better.</p>
-            )}
-            {stock.buy_below_price && (
-              <div className="mt-4 text-center">
-                <div className="text-sm text-gray-500">Buy Below Price</div>
-                <div className="text-xl font-bold text-green-600">{formatCurrency(stock.buy_below_price)}</div>
-                {usesHalfValue(verdictRationale) && <p className="mt-1 text-xs text-gray-500">{buyPriceBasis(stock, verdictRationale)}</p>}
-              </div>
-            )}
-          </div>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Key Metrics</h2>
-            <div className="space-y-3">
-              <MetricRow label="Market Cap" value={formatCurrency(stock.market_cap)} />
-              <MetricRow label="PAD MoS" value={formatMoS(stock.pad_mos)} />
-              <MetricRow label="DCF MoS" value={formatMoS(stock.dcf_mos)} />
-              <MetricRow label="Book MoS" value={formatMoS(stock.book_mos)} />
-            </div>
-          </div>
+          <KeyStatsCard stock={stock} />
           <ConfidenceBreakdown data={confidenceBreakdown} fallbackLevel={stock.confidence_level} fallbackScore={stock.confidence_score} />
           <div className="bg-gray-50 rounded-xl p-4 text-center text-sm text-gray-500">
             Analysis Date: {new Date(stock.analysis_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
@@ -400,6 +388,28 @@ function MetricRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+const figure = (value: unknown, show: (known: number) => string) =>
+  typeof value === 'number' && Number.isFinite(value) ? show(value) : '—'
+
+function KeyStatsCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>> }) {
+  const m = (stock.all_metrics || {}) as Record<string, unknown>
+  const dividendYield = dividendYieldNow((m.dividends as Dividends | null | undefined) ?? null, shareOfMarket(m.dividend_yield, stock.market_cap))
+  const times = (value: number) => (value > 0 ? value.toFixed(1) : 'Loss')
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h2 className="text-lg font-bold text-gray-900 mb-4">Key Stats</h2>
+      <div className="space-y-3">
+        <MetricRow label="Market cap" value={formatCurrency(stock.market_cap)} />
+        <MetricRow label="Price / earnings" value={figure(m.pe_ratio, times)} />
+        <MetricRow label="Earnings a share" value={figure(m.eps, formatCurrency)} />
+        <MetricRow label="Price / book" value={figure(m.pb_ratio, value => (value > 0 ? value.toFixed(1) : '—'))} />
+        <MetricRow label="Dividend yield" value={figure(dividendYield, formatPercent)} />
+        <MetricRow label="Debt / equity" value={figure(m.debt_to_equity, value => value.toFixed(2))} />
+      </div>
+    </div>
+  )
+}
+
 function MOSEEScoreCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeof getStockAnalysis>>> }) {
   const earningsEquity = stock.all_metrics?.earnings_equity
   const parts = moseeParts(stock, earningsEquity)
@@ -429,7 +439,7 @@ function MOSEEScoreCard({ stock }: { stock: NonNullable<Awaited<ReturnType<typeo
       {parts && (
         <div className="mt-4 space-y-3 text-sm">
           <div>
-            <div className="flex justify-between"><span className="text-gray-700">Margin of safety</span><span className="font-semibold text-gray-900">{formatMosee(parts.safety)}</span></div>
+            <div className="flex justify-between"><span className="text-gray-700">Worth, for each €1 you pay</span><span className="font-semibold text-gray-900">€{formatMosee(parts.safety)}</span></div>
             <p className="text-xs text-gray-500">Worth about {formatCurrency(stock.valuation_base)}, costs {formatCurrency(stock.current_price)}</p>
           </div>
           <div>
@@ -458,6 +468,7 @@ function ValuationRangeCard({ stock }: { stock: NonNullable<Awaited<ReturnType<t
     optimistic: stock.valuation_optimistic ? stock.valuation_optimistic * sharesOutstanding : null,
   } : null
   const caveat = insurerCaveat(stock.all_metrics)
+  const rationale = stock.all_metrics?.verdict_rationale as VerdictRationale | undefined
   const getUpsidePercent = (impliedMcap: number | null) => {
     if (!impliedMcap || !stock.market_cap) return null
     return ((impliedMcap - stock.market_cap) / stock.market_cap) * 100
@@ -466,31 +477,18 @@ function ValuationRangeCard({ stock }: { stock: NonNullable<Awaited<ReturnType<t
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
       <h2 className="text-xl font-bold text-gray-900 mb-4">Valuation Range</h2>
-      <div className="relative pt-8 pb-4">
-        <div className="relative h-12 bg-gradient-to-r from-red-100 via-yellow-100 to-green-100 rounded-lg">
-          {stock.current_price && stock.valuation_conservative && stock.valuation_optimistic && (
-            <div className="absolute top-0 bottom-0 w-1 bg-gray-800 rounded" style={{ left: `${Math.min(100, Math.max(0, ((stock.current_price - stock.valuation_conservative) / (stock.valuation_optimistic - stock.valuation_conservative)) * 100))}%` }}>
-              <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap">
-                <span className="bg-gray-800 text-white text-xs px-2 py-1 rounded">Current: {formatCurrency(stock.current_price)}</span>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="flex justify-between mt-3 text-sm">
-          <div className="text-center"><div className="font-semibold text-red-600">{formatValuation(stock.valuation_conservative)}</div><div className="text-gray-500">Conservative</div></div>
-          <div className="text-center"><div className="font-semibold text-yellow-600">{formatValuation(stock.valuation_base)}</div><div className="text-gray-500">Base</div></div>
-          <div className="text-center"><div className="font-semibold text-green-600">{formatValuation(stock.valuation_optimistic)}</div><div className="text-gray-500">Optimistic</div></div>
-        </div>
-      </div>
+      {/* An insurer's value carries a caveat, so nothing here is coloured as cheap or dear. */}
+      {!caveat && <PriceScale price={stock.current_price} cautious={stock.valuation_conservative} middle={stock.valuation_base}
+        optimistic={stock.valuation_optimistic} range={buyRange(stock, rationale)} />}
       {stock.valuation_confidence && <p className="text-sm text-gray-500 mt-2 mb-4">Valuation confidence: {stock.valuation_confidence}</p>}
       {caveat && <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mb-4">{caveat}</p>}
       {impliedMarketCaps && (
         <div className="mt-4 pt-4 border-t border-gray-100">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Implied Market Cap</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">What the whole company would be worth</h3>
           <div className="text-xs text-gray-500 mb-3">Current: {formatCurrency(stock.market_cap)}</div>
           <div className="space-y-2">
-            <ImpliedMarketCapRow label="Conservative" value={impliedMarketCaps.conservative} upside={getUpsidePercent(impliedMarketCaps.conservative)} colorClass="text-red-600" />
-            <ImpliedMarketCapRow label="Base" value={impliedMarketCaps.base} upside={getUpsidePercent(impliedMarketCaps.base)} colorClass="text-yellow-600" />
+            <ImpliedMarketCapRow label="Cautious" value={impliedMarketCaps.conservative} upside={getUpsidePercent(impliedMarketCaps.conservative)} colorClass="text-red-600" />
+            <ImpliedMarketCapRow label="Middle" value={impliedMarketCaps.base} upside={getUpsidePercent(impliedMarketCaps.base)} colorClass="text-yellow-600" />
             <ImpliedMarketCapRow label="Optimistic" value={impliedMarketCaps.optimistic} upside={getUpsidePercent(impliedMarketCaps.optimistic)} colorClass="text-green-600" />
           </div>
         </div>

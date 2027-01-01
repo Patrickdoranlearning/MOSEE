@@ -143,7 +143,7 @@ export type PickRow = Pick<StockSummary,
   | 'has_margin_of_safety' | 'buy_below_price' | 'mosee_score'
 >
 
-export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score'>
+export type DashboardRow = PickRow & Pick<StockSummary, 'quality_score' | 'valuation_base'>
 // One row of the shared stock list: enough for every list page, the screener and search
 export type StockRow = ScreenerRow & DashboardRow
 
@@ -625,7 +625,8 @@ export const VERDICT_PRIORITY: Record<Verdict, number> = {
 // Helper to format currency
 export function formatCurrency(value: number | null | undefined): string {
   if (value == null) return 'N/A'
-  
+  if (value < 0) return `−${formatCurrency(-value)}`
+
   if (Math.abs(value) >= 1e12) {
     return `$${(value / 1e12).toFixed(2)}T`
   } else if (Math.abs(value) >= 1e9) {
@@ -635,6 +636,11 @@ export function formatCurrency(value: number | null | undefined): string {
   } else {
     return `$${value.toFixed(2)}`
   }
+}
+
+/** A number of things, not money: shares. */
+export function formatCount(value: number): string {
+  return formatCurrency(value).replace('$', '').replace(/\.00$/, '')
 }
 
 // Helper to format percentage

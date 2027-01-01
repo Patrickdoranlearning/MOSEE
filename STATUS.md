@@ -21,6 +21,16 @@
 
 ## Session Handoffs
 
+### 2027-01-01 — Patrick's screen recording of 31 December (branch `job/video-31-dec`, live)
+- **From**: `screen-20261231-102657-1798687421056.mp4` in the HortiTrack testing-video folder on Drive, and later: "look at the revolut stock price chart, it's very clean".
+- **Where**: what a stock costs per 1 of value, `web/src/lib/buy-range.ts`; the charts, `PriceChart.tsx` and `web/src/components/YearChart.tsx`; NOV1-type codes, `listingsOfGermanCode` in `yahoo-search.ts`; the refresh order, `select_due_tickers`.
+- **Keep**: every screen shows price against the **middle** value, as cents per 1 (`costPerOne`, `formatCost`). The stored `margin_of_safety` is still price against the cautious value. Green only at or under the buy price and never on a warned stock: the cheapest are mostly companies that collapsed.
+- **Catching up**: 6,225 of 7,537 ratings were made before the 50c rule. The nightly run now takes those first, about 5 nights. Until then two sets of rules show side by side.
+- **Asked for, not built**: figures per quarter (new data and a schema change), dividend calendar and payments received, adding holdings from a Revolut screenshot, portfolio value over time.
+- **Live**: Patrick, 2027-01-01: "put it live when astra is done".
+- **Not tried**: NOV1 in the CSV import and in FAF, which need a sign-in.
+- **Known**: the German code ANT finds only an unrelated US company. The PDF report still says "Buy below". Lists show "Buy up to", not the range: their rows do not hold the limits. Old bookmarks with a `mos` filter now mean cents per 1 of middle value.
+
 ### 2026-12-27 — Missing market values (branch `job/market-value`, live)
 - **From**: Patrick: "yes, fix the missing market values next", then "yes, put the market value fix live".
 - **Cause**: `get_stock_data` priced the market value from the newest row, which Yahoo can list before it has the price. It now uses the last real close, as the runner does.

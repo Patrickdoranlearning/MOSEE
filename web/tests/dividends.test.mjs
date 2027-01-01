@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cover, dividendPoints, leftOut, noYield, perShare } from '../src/lib/dividends.ts'
+import { cover, dividendPoints, dividendYieldNow, leftOut, noYield, perShare, shareOfMarket } from '../src/lib/dividends.ts'
 import { dividendNote } from '../src/lib/report/build.ts'
 
 const coke = {
@@ -71,4 +71,12 @@ test('the report uses the new yield, and says so when it only has the old averag
   assert.match(dividendNote({ dividend_yield: 0.0188 }), /average past year are 1\.9%/)
   assert.match(dividendNote({ dividends: { ...coke, status: 'disagree', yield_now: undefined }, dividend_yield: 0.0188 }), /do not agree/)
   assert.equal(dividendNote({}), '')
+})
+
+test('a saved 0 is not a yield when the market value was missing', () => {
+  assert.equal(shareOfMarket(0, null), null)
+  assert.equal(shareOfMarket(0, 1e9), 0)
+  assert.equal(shareOfMarket(null, 1e9), null)
+  assert.equal(dividendYieldNow(null, shareOfMarket(0.03, 1e9)), 0.03)
+  assert.equal(dividendYieldNow(coke, null), 0.0225)
 })

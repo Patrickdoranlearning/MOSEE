@@ -1,4 +1,5 @@
 import { VERDICT_PRIORITY, type ListStock } from '../types/mosee.ts'
+import { costPerOne } from './buy-range.ts'
 import { CAP_SIZES, capSizeLabel } from './cap-size.ts'
 
 export const GRADES = ['A+', 'A', 'B', 'C', 'D', 'F'] as const
@@ -18,7 +19,7 @@ const SORTS = {
   quality: { best: 'asc', value: s => place(GRADES, s.quality_grade) },
   price: { best: 'desc', value: s => s.current_price },
   mosee: { best: 'desc', value: s => s.mosee_score },
-  mos: { best: 'asc', value: s => s.margin_of_safety },
+  mos: { best: 'asc', value: s => costPerOne(s) },
   industry: { best: 'asc', value: s => s.industry },
   country: { best: 'asc', value: s => s.country },
   cap_size: { best: 'asc', value: s => place(CAP_SIZES, capSizeLabel(s.cap_size)) },

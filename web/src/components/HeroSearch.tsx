@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { searchStocks } from '@/lib/search'
-import { useMarketSearch } from '@/lib/use-market-search'
+import { useStockSearch } from '@/lib/use-market-search'
 import { loadStockList, useStockList } from '@/lib/use-stock-list'
 import { VERDICT_COLORS, formatCurrency } from '@/types/mosee'
 
@@ -21,18 +20,13 @@ export function HeroSearch({ stats }: HeroSearchProps) {
   const { list, failed } = useStockList(isOpen)
   const stocks = list?.analysed
 
-  const results = useMemo(() => {
-    if (!query.trim() || !stocks) return []
-    return searchStocks(stocks, query).slice(0, 8)
-  }, [query, stocks])
-
-  const marketCandidates = useMarketSearch(query, results.map(s => s.ticker))
+  const { results, others: marketCandidates, searching } = useStockSearch(stocks, query)
   // The raw lookup only works for an exact ticker, so it is the last resort.
-  const showLookup = query.trim() !== '' && (stocks || failed) && results.length === 0 && marketCandidates.length === 0
+  const showLookup = query.trim() !== '' && (stocks || failed) && !searching && results.length === 0 && marketCandidates.length === 0
 
   useEffect(() => {
     setSelectedIndex(0)
-  }, [results])
+  }, [query])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -66,6 +60,8 @@ export function HeroSearch({ stats }: HeroSearchProps) {
       setSelectedIndex(i => (i - 1 + totalItems) % totalItems)
     } else if (e.key === 'Enter') {
       e.preventDefault()
+      // NOV1 is not a ticker yet: wait for the company it stands for.
+      if (results.length + marketCandidates.length === 0 && (searching || (!stocks && !failed))) return
       if (selectedIndex < results.length) {
         navigate(results[selectedIndex].ticker)
       } else if (selectedIndex < results.length + marketCandidates.length) {
@@ -126,7 +122,7 @@ export function HeroSearch({ stats }: HeroSearchProps) {
               ref={dropdownRef}
               className="absolute z-50 w-full mt-2 bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden"
             >
-              {!stocks && !failed && <div className="px-4 py-3 text-sm text-gray-500">Searching…</div>}
+              {((!stocks && !failed) || (searching && results.length === 0)) && <div className="px-4 py-3 text-sm text-gray-500">Searching…</div>}
               {results.map((stock, i) => (
                 <button
                   key={stock.ticker}

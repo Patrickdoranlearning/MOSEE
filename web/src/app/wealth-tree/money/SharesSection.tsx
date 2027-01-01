@@ -118,15 +118,15 @@ function AddShares({ send }: { send: Send }) {
 export function StockSearch({ onChoose, label = 'Add a stock or fund' }: { onChoose: (choice: Choice) => void; label?: string }) {
   const [query, setQuery] = useState('')
   const [used, setUsed] = useState(false)
-  const { list } = useStockList(used)
+  const { list, failed } = useStockList(used)
   const known = useMemo(
     () => (query.trim() && list ? searchStocks(list.analysed, query).slice(0, 6) : []),
     [query, list],
   )
-  const others = useMarketSearch(query, known.map(stock => stock.ticker), true)
+  const { market, searching } = useMarketSearch(query, known.map(stock => stock.ticker), true)
   const choices: (Choice & { place?: string })[] = [
     ...known.map(stock => ({ ticker: stock.ticker, name: stock.company_name || stock.ticker })),
-    ...others.map(found => ({ ticker: found.symbol, name: found.name, place: found.exchange })),
+    ...market.map(found => ({ ticker: found.symbol, name: found.name, place: found.exchange })),
   ]
   return (
     <div>
@@ -148,7 +148,7 @@ export function StockSearch({ onChoose, label = 'Add a stock or fund' }: { onCho
         </ul>
       )}
       {query.trim().length > 1 && choices.length === 0 && (
-        <p className="mt-2 text-sm text-gray-500">{list ? 'Nothing found yet. Try the ticker from your broker.' : 'Searching…'}</p>
+        <p className="mt-2 text-sm text-gray-500">{(list || failed) && !searching ? 'Nothing found yet. Try the ticker from your broker.' : 'Searching…'}</p>
       )}
     </div>
   )

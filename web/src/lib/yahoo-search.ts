@@ -38,3 +38,42 @@ export async function searchYahoo(query: string, types: string[], { typos = true
     return null
   }
 }
+
+/** Small German exchanges, where a share hardly trades and its price can be old or for another listing. */
+const SMALL_GERMAN = /\.(F|SG|MU|DU|HM|HA|BE)$/
+export const isSmallGerman = (symbol: string) => SMALL_GERMAN.test(symbol)
+const isGerman = (symbol: string) => isSmallGerman(symbol) || symbol.endsWith('.DE')
+
+const NOT_A_NAME = new Set(['the', 'as', 'sa', 'se', 'nv', 'ag', 'plc', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'kgaa', 'spa', 'ab', 'asa', 'oyj', 'ord', 'adr', 'na'])
+const nameWords = (name: string) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 1 && !NOT_A_NAME.has(word))
+/** Whether two names start with the same two words: "Novo-Nordisk AS" and "Novo Nordisk A/S", not "Apple Inc." and "Apple Hospitality". */
+export function sameCompany(a: string, b: string): boolean {
+  const [one, two] = [a, b].map(name => nameWords(name).slice(0, 2).join(' '))
+  return one !== '' && one === two
+}
+
+/**
+ * Brokers such as Revolut show German codes: EYX is Exor, NOV1 is Novo Nordisk. Yahoo knows
+ * those only in Germany, or only as "PER.DE". This finds the company's other listings by its
+ * name, main ones first. Empty when `code` is not such a code, null when Yahoo gave no answer.
+ * `listings` is what it found.
+ */
+export async function listingsOfGermanCode(code: string, listings: Listing[], types: string[]): Promise<Listing[] | null> {
+  const wanted = code.toUpperCase()
+  if (!/^[A-Z0-9]{2,5}$/.test(wanted)) return []
+  let german = listings.filter(({ symbol }) => symbol.split('.')[0] === wanted)
+  if (german.some(({ symbol }) => !isGerman(symbol))) return []
+  if (german.length === 0) {
+    const xetra = await searchYahoo(`${wanted}.DE`, types, { typos: false })
+    if (xetra === null) return null
+    german = xetra.filter(({ symbol }) => symbol === `${wanted}.DE`)
+  }
+  if (german.length === 0) return []
+  // Yahoo pads these names ("Novo-Nordisk AS                Na"), and finds more without the legal form.
+  const name = german[0].name.split(/\s{2,}/)[0].trim().replace(/[\s,]+(S\.?A\.?|SE|N\.?V\.?|AG|A\/?S|PLC|INC\.?)$/i, '')
+  const found = await searchYahoo(name, types)
+  if (found === null) return null
+  const named = found.filter(listing => sameCompany(listing.name, name))
+  const all = new Map([...named, ...german].map(listing => [listing.symbol, listing]))
+  return [...all.values()].sort((a, b) => Number(isSmallGerman(a.symbol)) - Number(isSmallGerman(b.symbol)))
+}

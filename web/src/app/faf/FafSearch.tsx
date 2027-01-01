@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { searchStocks } from '@/lib/search'
+import { useStockSearch } from '@/lib/use-market-search'
 import { useStockList } from '@/lib/use-stock-list'
 
 /** Finds a stock MOSEE has analysed and opens its FAF card. */
@@ -10,7 +10,7 @@ export function FafSearch() {
   const [query, setQuery] = useState('')
   const { list, failed } = useStockList(query !== '')
   const wanted = query.trim()
-  const found = wanted && list ? searchStocks(list.analysed, wanted).slice(0, 8) : []
+  const { results: found, searching } = useStockSearch(list?.analysed, query)
 
   return (
     <div className="mt-6">
@@ -39,7 +39,7 @@ export function FafSearch() {
           ))}
           {found.length === 0 && (
             <p className="px-4 py-3 text-sm text-gray-600">
-              {failed ? 'The stock list could not be loaded.' : list ? 'MOSEE has not analysed a stock by that name.' : 'Searching...'}
+              {failed ? 'The stock list could not be loaded.' : list && !searching ? 'MOSEE has not analysed a stock by that name.' : 'Searching...'}
             </p>
           )}
         </div>

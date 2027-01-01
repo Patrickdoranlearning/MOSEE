@@ -111,3 +111,13 @@ export function leftOut(d: Dividends): string | null {
     wrong.length ? `Ignored as a mistake at Yahoo, because it is more than half the share price: ${wrong.map(p => `${perShare(p.value, d.currency)} (${day(p.date)})`).join(', ')}.` : '',
   ].filter(Boolean).join(' ') || null
 }
+
+/** A saved share of the company's market value. Ratings saved without that value hold a 0 that means "not known". */
+export const shareOfMarket = (saved: unknown, marketCap: number | null): number | null =>
+  typeof saved === 'number' && marketCap !== null && marketCap > 0 ? saved : null
+
+/** The yield from the checked payments; the accounts' figure only on ratings from before that check. */
+export function dividendYieldNow(dividends: Dividends | null, fromAccounts: number | null): number | null {
+  if (!dividends) return fromAccounts
+  return dividends.yield_now ?? (dividends.status === 'never' || dividends.status === 'stopped' ? 0 : null)
+}

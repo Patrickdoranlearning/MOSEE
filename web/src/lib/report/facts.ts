@@ -8,6 +8,7 @@ import {
   type BusinessQualityBreakdown, type QualityBreakdown, type StockAnalysis, type VerdictRationale,
 } from '../../types/mosee.ts'
 import { hundredBecomes, MINIMUM_RETURN } from '../best-returns.ts'
+import { formatCost, TOO_SMALL } from '../buy-range.ts'
 
 export interface YearValue { year: number; value: number }
 export type Metrics = Record<string, unknown>
@@ -62,24 +63,14 @@ export const times = (value: unknown, digits = 1): string => {
   return n === null ? '–' : `${n.toFixed(digits)}x`
 }
 
-/**
- * What each €1 of value costs at the rated price: "33.1c", or "€4.38" once it is over €1.
- * Rounded up like the engine's own (`_cost`), so a price just over a limit never reads as meeting it.
- */
+/** What each €1 of value costs at the rated price: "33.1c", or "€4.38" once it is over €1. */
 export function costPerEuro(price: unknown, worth: unknown): string | null {
   const p = positive(price)
   const w = positive(worth)
-  if (p === null || w === null) return null
-  const cost = p / w
-  const cents = Math.ceil(Number((cost * 1000).toFixed(6))) / 10
-  return cents < 100 ? `${cents.toFixed(1)}c` : `€${(Math.ceil(Number((cost * 100).toFixed(6))) / 100).toFixed(2)}`
+  return p === null || w === null ? null : formatCost(p / w)
 }
 
-/**
- * Values are saved to the cent, which is too coarse for a share worth a few cents: $0.016 is saved
- * as $0.02, and would look a fifth cheaper than it is. Below this, no sum is done on a saved value.
- */
-const TOO_SMALL = 0.5
+/** A saved value, or null where it is too coarse to do sums with. */
 export const exactEnough = (worth: unknown): number | null => (num(worth) ?? 0) >= TOO_SMALL ? num(worth) : null
 
 /** The middle value before it was rounded, read back out of the engine's own return where there is one. */

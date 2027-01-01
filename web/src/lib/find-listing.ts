@@ -7,7 +7,7 @@
 import { brokerCurrency, type Quote } from '@/lib/holdings'
 import { getQuotes } from '@/lib/quotes'
 import { parseTicker } from '@/lib/ticker'
-import { searchYahoo, type Listing } from '@/lib/yahoo-search'
+import { isSmallGerman, listingsOfGermanCode, sameCompany, searchYahoo, type Listing } from '@/lib/yahoo-search'
 
 export interface FoundListing {
   ticker: string
@@ -51,12 +51,19 @@ export async function findListing({ isin, ticker, name, currency }: Record<'isin
     ...listings.filter(({ symbol }) => symbol === wanted),
     ...listings.filter(({ symbol }) => symbol !== wanted && !wanted.includes('.') && symbol.split('.')[0] === wanted),
   ]
-  const candidates = (await Promise.all(same.map(listing => withQuote(listing, false)))).filter(found => found !== null)
+  // NOV1 is only on small German exchanges, at a price that is not that of the shares a broker
+  // sells under that code. The main listing is, but it was found by name, so a person checks it.
+  const guessed = same.every(({ symbol }) => isSmallGerman(symbol))
+  const listed = guessed ? await listingsOfGermanCode(wanted, listings, HELD) : []
+  if (listed === null) return 'no answer'
+  const candidates = (await Promise.all((listed.length > 0 ? listed : same).map(listing => withQuote(listing, false)))).filter(found => found !== null)
   if (currency === null) return candidates[0] ?? 'not found'
   // VOD in dollars is New York, VOD in pounds is London.
   const paidIn = brokerCurrency(currency)
   const matching = candidates.filter(({ quote }) => quote?.currency === paidIn)
   if (matching.length === 0) return 'not found'
+  // ANT is one company in New York and another in Germany, and the file may name a third.
+  const oneCompany = [...same.map(listing => listing.name), ...(name ? [name] : [])].every(each => sameCompany(each, matching[0].name))
   // "LSE:VOD" names an exchange that is not checked here.
-  return { ...matching[0], sure: matching.length === 1 && !ticker!.includes(':') }
+  return { ...matching[0], sure: !guessed && oneCompany && matching.length === 1 && !ticker!.includes(':') }
 }

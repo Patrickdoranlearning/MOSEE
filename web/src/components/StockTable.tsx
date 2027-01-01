@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { capSizeLabel } from '@/lib/cap-size'
 import type { SortField } from '@/lib/stock-sort'
 import type { StockView } from '@/lib/use-stock-view'
-import { formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, type StockRow } from '@/types/mosee'
+import { costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { formatCurrency, formatMosee, moseeColor, type StockRow } from '@/types/mosee'
 import { VerdictBadge } from './VerdictBadge'
 import { QualityBadge } from './QualityBadge'
 import { extraFigures } from './extra-figures'
@@ -29,7 +30,7 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
   return (
     <>
     <MobileSort
-      options={[...[['verdict', 'Verdict'], ['quality', 'Quality'], ['mos', 'Margin of safety'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker']] satisfies [SortField, string][], ...extras.map(({ field, label }): [SortField, string] => [field, label])]}
+      options={[...[['verdict', 'Verdict'], ['quality', 'Quality'], ['mos', 'Price per €1 of value'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker']] satisfies [SortField, string][], ...extras.map(({ field, label }): [SortField, string] => [field, label])]}
       view={view}
     />
     <div className="md:hidden divide-y divide-gray-200">
@@ -39,8 +40,8 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
           stock={stock}
           figures={[
             { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
-            { label: 'Buy below', value: stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—', className: 'font-medium text-green-600' },
-            { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: belowCautious(stock.margin_of_safety) ? 'font-medium text-green-600' : 'text-orange-500' },
+            { label: 'Buy up to', value: stock.buy_below_price ? formatCurrency(stock.buy_below_price) : '—', className: 'font-medium text-green-600' },
+            { label: 'Per €1', value: formatCost(costPerOne(stock)), className: costColor(stock) },
             ...extras.map(({ label, text, className }) => ({ label, value: text(stock), className: className?.(stock) })),
           ]}
         />
@@ -55,10 +56,10 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
             {renderSortHeader('quality', 'Quality')}
             {renderSortHeader('price', 'Price')}
             <th className={`${headerPad} text-left text-xs font-medium text-gray-500 uppercase tracking-wider`}>
-              Buy Below
+              Buy Up To
             </th>
             {renderSortHeader('mosee', 'MOSEE')}
-            {renderSortHeader('mos', 'MoS')}
+            {renderSortHeader('mos', 'Per €1')}
             {extras.map(({ field, label }) => renderSortHeader(field, label))}
             {renderSortHeader('industry', 'Industry')}
             {renderSortHeader('cap_size', 'Cap Size')}
@@ -111,8 +112,8 @@ export function StockTable({ view, compact = false }: { view: StockView<StockRow
                 </td>
                 <td className={`${cellPad} whitespace-nowrap text-sm`}>
                   <Link prefetch={false} href={`/stock/${encodeURIComponent(stock.ticker)}`} className="block">
-                    <span className={belowCautious(stock.margin_of_safety) ? 'text-green-600 font-medium' : 'text-orange-500'}>
-                      {formatMoS(stock.margin_of_safety)}
+                    <span className={costColor(stock)}>
+                      {formatCost(costPerOne(stock))}
                     </span>
                   </Link>
                 </td>

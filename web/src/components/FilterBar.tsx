@@ -7,16 +7,16 @@ import {
 } from '@/lib/stock-filters'
 import { loadStockList } from '@/lib/use-stock-list'
 import type { StockView } from '@/lib/use-stock-view'
-import { DOUBLER_MAX_MOS, DOUBLER_MIN_CONFIDENCE, DOUBLER_RETURN, type ListStock, type QualityGrade } from '@/types/mosee'
+import { DOUBLER_MIN_CONFIDENCE, DOUBLER_RETURN, type ListStock, type QualityGrade } from '@/types/mosee'
 import { ListStatus } from './ListControls'
 
 const LIMIT_TEXT: Record<NumberLimit, { label: string; option: (step: number) => string; chip: (step: number) => string }> = {
   mosee: { label: 'MOSEE score', option: n => `${n} or more`, chip: n => `MOSEE ${n}+` },
   returns: { label: 'Return a year', option: n => `${n}% or more`, chip: n => `${n}%+ a year` },
   confidence: { label: 'Confidence', option: n => `${n} or more`, chip: n => `Confidence ${n}+` },
-  mos: { label: 'MoS', option: n => `${n}% or less`, chip: n => `MoS ${n}% or less` },
+  mos: { label: 'You pay per €1', option: n => `${n}c or less`, chip: n => `${n}c or less per €1` },
 }
-const MOS_HELP = 'Price as a share of the cautious value. 70% means you pay 70 cents for each 1 euro of value.'
+const MOS_HELP = 'The price for each €1 the company is worth, by its middle value. To buy, MOSEE needs 50c or less, good enough quality, and a price not far above the cautious value.'
 
 const CHOICE_TEXT: Record<Choice, string> = {
   rating: 'Rating', country: 'Country', sector: 'Sector', industry: 'Industry', size: 'Size',
@@ -167,7 +167,7 @@ export function FilterBar({ view, stocks, total, failed, showStatus = false }: F
       {filters.screen === 'capitulation' && <CapitulationNote />}
       {filters.screen === 'doubler' && (
         <p className="text-sm text-gray-500">
-          Doubler needs a return of {(DOUBLER_RETURN * 100).toFixed(2)}% or more a year, MoS of {DOUBLER_MAX_MOS * 100}% or less, confidence of{' '}
+          Doubler needs a return of {(DOUBLER_RETURN * 100).toFixed(2)}% or more a year, a price at or below the cautious value, confidence of{' '}
           {DOUBLER_MIN_CONFIDENCE} or more, and high or medium confidence in the value itself.
         </p>
       )}

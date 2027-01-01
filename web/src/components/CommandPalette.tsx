@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { searchStocks } from '@/lib/search'
-import { useMarketSearch } from '@/lib/use-market-search'
+import { useStockSearch } from '@/lib/use-market-search'
 import { loadStockList, useStockList } from '@/lib/use-stock-list'
 import { StockRow, VERDICT_COLORS, formatCurrency } from '@/types/mosee'
 
@@ -39,16 +38,12 @@ export function CommandPalette() {
     }
   }, [isOpen])
 
-  const results = useMemo(() => {
-    if (!query.trim()) return stocks.slice(0, 8)
-    return searchStocks(stocks, query).slice(0, 8)
-  }, [query, stocks])
+  const { results: found, others: marketCandidates, searching } = useStockSearch(stocks, query)
+  const results = query.trim() ? found : stocks.slice(0, 8)
 
   useEffect(() => {
     setSelectedIndex(0)
-  }, [results])
-
-  const marketCandidates = useMarketSearch(query, results.map(s => s.ticker))
+  }, [query])
 
   const close = useCallback(() => {
     setIsOpen(false)
@@ -70,6 +65,8 @@ export function CommandPalette() {
       setSelectedIndex(i => (i - 1 + totalItems) % totalItems)
     } else if (e.key === 'Enter') {
       e.preventDefault()
+      // NOV1 is not a ticker yet: wait for the company it stands for.
+      if (results.length + marketCandidates.length === 0 && (searching || loading)) return
       if (selectedIndex < results.length) {
         navigate(results[selectedIndex].ticker)
       } else if (selectedIndex < results.length + marketCandidates.length) {
@@ -128,7 +125,10 @@ export function CommandPalette() {
               <button onClick={() => void loadStockList()} className="font-semibold underline">Try again</button>
             </div>
           )}
-          {list && results.length === 0 && marketCandidates.length === 0 && query.trim() && (
+          {list && searching && results.length === 0 && (
+            <div role="status" className="px-4 py-6 text-center text-sm text-gray-500">Searching…</div>
+          )}
+          {list && !searching && results.length === 0 && marketCandidates.length === 0 && query.trim() && (
             <div className="px-4 py-6 text-center text-sm text-gray-500">
               No analyzed stocks match &ldquo;{query}&rdquo;
             </div>
@@ -166,7 +166,7 @@ export function CommandPalette() {
           {/* Market search — resolve company names to tickers via Yahoo */}
           {marketCandidates.length > 0 && (
             <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400 border-t border-gray-100">
-              Market search
+              Not analysed by MOSEE
             </div>
           )}
           {marketCandidates.map((m, i) => {

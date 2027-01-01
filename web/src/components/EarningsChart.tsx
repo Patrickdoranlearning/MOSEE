@@ -133,17 +133,21 @@ export function EarningsChart({
   return (
     <div className="space-y-4">
       <ResponsiveContainer width="100%" height={350}>
-        <ComposedChart data={combinedData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+        <ComposedChart data={combinedData} margin={{ top: 20, right: 0, left: 0, bottom: 5 }}>
+          <CartesianGrid vertical={false} stroke="#f3f4f6" />
           <XAxis
             dataKey="year"
             tick={{ fontSize: 12, fill: '#6b7280' }}
-            axisLine={{ stroke: '#d1d5db' }}
+            axisLine={false}
+            tickLine={false}
           />
           <YAxis
+            orientation="right"
+            width={54}
             tickFormatter={formatYAxis}
             tick={{ fontSize: 12, fill: '#6b7280' }}
-            axisLine={{ stroke: '#d1d5db' }}
+            axisLine={false}
+            tickLine={false}
           />
           <Tooltip content={<CustomTooltip />} />
           <Legend
@@ -159,7 +163,7 @@ export function EarningsChart({
               strokeDasharray="5 5"
               label={{
                 value: `Basis: ${formatCurrency(earningsBase)}`,
-                position: 'right',
+                position: 'insideTopLeft',
                 fontSize: 11,
                 fill: '#6b7280'
               }}
@@ -186,7 +190,7 @@ export function EarningsChart({
           <Area
             dataKey="pad_band"
             stackId="padRange"
-            fill="#22c55e"
+            fill="#0d9f8f"
             fillOpacity={0.12}
             stroke="none"
             legendType="none"
@@ -207,7 +211,7 @@ export function EarningsChart({
           <Area
             dataKey="dcf_band"
             stackId="dcfRange"
-            fill="#f97316"
+            fill="#d97706"
             fillOpacity={0.12}
             stroke="none"
             legendType="none"
@@ -219,7 +223,7 @@ export function EarningsChart({
           <Bar
             dataKey="historical"
             name="Historical Net Income"
-            fill="#3b82f6"
+            fill="#2f55d4"
             radius={[4, 4, 0, 0]}
           />
 
@@ -228,9 +232,9 @@ export function EarningsChart({
             dataKey="pad"
             name="PAD Projection (Compound Growth)"
             type="monotone"
-            stroke="#22c55e"
+            stroke="#0d9f8f"
             strokeWidth={2}
-            dot={{ r: 4, fill: '#22c55e' }}
+            dot={{ r: 2.5, fill: '#0d9f8f' }}
             connectNulls
           />
 
@@ -239,9 +243,9 @@ export function EarningsChart({
             dataKey="dcf"
             name="DCF Projection (Linear Regression)"
             type="monotone"
-            stroke="#f97316"
+            stroke="#d97706"
             strokeWidth={2}
-            dot={{ r: 4, fill: '#f97316' }}
+            dot={{ r: 2.5, fill: '#d97706' }}
             strokeDasharray="5 5"
             connectNulls
           />

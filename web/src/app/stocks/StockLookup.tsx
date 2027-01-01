@@ -14,7 +14,8 @@ import { PickButton } from '@/components/PickButton'
 import { StockRowCard } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { formatCurrency, formatMosee, formatMoS, belowCautious, moseeColor, type StockRow, type TickerEntry } from '@/types/mosee'
+import { costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { formatCurrency, formatMosee, moseeColor, type StockRow, type TickerEntry } from '@/types/mosee'
 
 const PAGE_SIZES = [50, 100, 200]
 
@@ -49,7 +50,7 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
       {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <MobileSort
-          options={[...[['analyzed', 'Best verdict first'], ['quality', 'Quality'], ['mos', 'Margin of safety'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker'], ['country', 'Country']] satisfies [SortField, string][], ...extras.map(({ field, label }): [SortField, string] => [field, label])]}
+          options={[...[['analyzed', 'Best verdict first'], ['quality', 'Quality'], ['mos', 'Price per €1 of value'], ['mosee', 'MOSEE score'], ['price', 'Price'], ['ticker', 'Ticker'], ['country', 'Country']] satisfies [SortField, string][], ...extras.map(({ field, label }): [SortField, string] => [field, label])]}
           view={view}
         />
         <div className="md:hidden divide-y divide-gray-200">
@@ -58,7 +59,7 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
               key={stock.ticker}
               stock={stock}
               figures={stock.analyzed ? [
-                { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: belowCautious(stock.margin_of_safety) ? 'font-medium text-green-600' : 'text-orange-500' },
+                { label: 'Per €1', value: formatCost(costPerOne(stock)), className: costColor(stock) },
                 { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
                 { label: 'Country', value: stock.country || 'N/A' },
                 ...extras.map(({ label, text, className }) => ({ label, value: text(stock), className: className?.(stock) })),
@@ -76,7 +77,7 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
                 {renderSortHeader('quality', 'Quality')}
                 {renderSortHeader('price', 'Price')}
                 {renderSortHeader('mosee', 'MOSEE')}
-                {renderSortHeader('mos', 'MoS')}
+                {renderSortHeader('mos', 'Per €1')}
                 {extras.map(({ field, label }) => renderSortHeader(field, label))}
                 {renderSortHeader('industry', 'Industry')}
                 {renderSortHeader('country', 'Country')}
@@ -126,8 +127,8 @@ function Lookup({ firstStocks, total, query }: StockLookupProps & { query: strin
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-sm">
                       {stock.analyzed ? (
-                        <span className={belowCautious(stock.margin_of_safety) ? 'text-green-600 font-medium' : 'text-orange-500'}>
-                          {formatMoS(stock.margin_of_safety)}
+                        <span className={costColor(stock)}>
+                          {formatCost(costPerOne(stock))}
                         </span>
                       ) : <span className="text-gray-300">-</span>}
                     </td>

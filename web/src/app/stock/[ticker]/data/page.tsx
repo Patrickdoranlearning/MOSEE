@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { getStockAnalysis, getStockRawData, getFinancialHistory } from '@/lib/db'
-import { customersMoneyNote } from '@/lib/report/facts'
-import { formatCurrency, formatMosee, formatValuation, formatPercent, insurerCaveat, rescaleMosee, type RawFinancialStatement } from '@/types/mosee'
+import { buyRange, costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { customersMoneyNote, rationaleOf } from '@/lib/report/facts'
+import { formatCurrency, formatMosee, formatValuation, formatPercent, insurerCaveat, type RawFinancialStatement, type ValuationRangeDetail } from '@/types/mosee'
 
 export const revalidate = 3600
 
@@ -183,6 +184,8 @@ export default async function DataPage({ params }: PageProps) {
   }
 
   const allMetrics = (stock.all_metrics || {}) as Record<string, unknown>
+  const range = buyRange(stock, rationaleOf(stock))
+  const methodRanges = (allMetrics.valuation_range_details as { individual_valuations?: ValuationRangeDetail[] } | undefined)?.individual_valuations ?? []
   const marketData = rawData?.market_data
   const currencyInfo = rawData?.currency_info
 
@@ -452,7 +455,7 @@ export default async function DataPage({ params }: PageProps) {
             <MetricRow label="Current Ratio" value={fmtNum(allMetrics.current_ratio)} />
             <MetricRow
               label="Net Cash/Share"
-              value={`$${fmtNum(allMetrics.net_cash_per_share)}`}
+              value={fmtDollars(allMetrics.net_cash_per_share)}
               formula={customersMoneyNote(allMetrics) ?? undefined}
             />
           </div>
@@ -462,9 +465,9 @@ export default async function DataPage({ params }: PageProps) {
             <h3 className="text-sm font-semibold text-gray-600 uppercase tracking-wider mb-2">
               Per Share
             </h3>
-            <MetricRow label="EPS" value={`$${fmtNum(allMetrics.eps)}`} />
-            <MetricRow label="Book Value/Share" value={`$${fmtNum(allMetrics.book_value_per_share)}`} />
-            <MetricRow label="Owner Earnings/Share" value={`$${fmtNum(allMetrics.owner_earnings_per_share)}`} />
+            <MetricRow label="EPS" value={fmtDollars(allMetrics.eps)} />
+            <MetricRow label="Book Value/Share" value={fmtDollars(allMetrics.book_value_per_share)} />
+            <MetricRow label="Owner Earnings/Share" value={fmtDollars(allMetrics.owner_earnings_per_share)} />
           </div>
 
           {/* Growth */}
@@ -525,7 +528,7 @@ export default async function DataPage({ params }: PageProps) {
                 <th className="text-right py-2 px-3 font-medium text-gray-600">Conservative</th>
                 <th className="text-right py-2 px-3 font-medium text-gray-600">Base</th>
                 <th className="text-right py-2 px-3 font-medium text-gray-600">Optimistic</th>
-                <th className="text-right py-2 px-3 font-medium text-gray-600">MoS</th>
+                <th className="text-right py-2 px-3 font-medium text-gray-600">Per €1 of value</th>
                 <th className="text-right py-2 px-3 font-medium text-gray-600">MOSEE</th>
               </tr>
             </thead>
@@ -544,42 +547,24 @@ export default async function DataPage({ params }: PageProps) {
                   {formatValuation(stock.valuation_optimistic)}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {stock.margin_of_safety == null ? '—' : fmtNum(stock.margin_of_safety)}
+                  {formatCost(costPerOne(stock))}
                 </td>
                 <td className="text-right py-2 px-3 font-mono text-gray-700">
                   {formatMosee(stock.mosee_score)}
                 </td>
               </tr>
-              <tr className="border-b border-gray-50">
-                <td className="py-2 pr-4 font-medium text-gray-800">PAD</td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {stock.pad_mos == null ? '—' : fmtNum(stock.pad_mos)}
-                </td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatMosee(rescaleMosee(stock.pad_mosee))}
-                </td>
-              </tr>
-              <tr className="border-b border-gray-50">
-                <td className="py-2 pr-4 font-medium text-gray-800">DCF</td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {stock.dcf_mos == null ? '—' : fmtNum(stock.dcf_mos)}
-                </td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatMosee(rescaleMosee(stock.dcf_mosee))}
-                </td>
-              </tr>
-              <tr className="border-b border-gray-50">
-                <td className="py-2 pr-4 font-medium text-gray-800">Book</td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700" colSpan={3}></td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {stock.book_mos == null ? '—' : fmtNum(stock.book_mos)}
-                </td>
-                <td className="text-right py-2 px-3 font-mono text-gray-700">
-                  {formatMosee(rescaleMosee(stock.book_mosee))}
-                </td>
-              </tr>
+              {!insurerCaveat(stock.all_metrics) && methodRanges.map(range => (
+                <tr key={range.method} className="border-b border-gray-50">
+                  <td className="py-2 pr-4 font-medium text-gray-800">{range.method}</td>
+                  <td className="text-right py-2 px-3 font-mono text-gray-700">{formatValuation(range.conservative)}</td>
+                  <td className="text-right py-2 px-3 font-mono text-gray-700">{formatValuation(range.base)}</td>
+                  <td className="text-right py-2 px-3 font-mono text-gray-700">{formatValuation(range.optimistic)}</td>
+                  <td className="text-right py-2 px-3 font-mono text-gray-700">
+                    {formatCost(costPerOne({ ...stock, valuation_base: range.base }))}
+                  </td>
+                  <td className="text-right py-2 px-3 text-gray-700">—</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -590,15 +575,15 @@ export default async function DataPage({ params }: PageProps) {
             <div className="text-lg font-semibold">{formatCurrency(stock.current_price)}</div>
           </div>
           <div>
-            <div className="text-sm text-gray-500">Buy Below</div>
+            <div className="text-sm text-gray-500">{range ? 'Buy range' : 'Buy up to'}</div>
             <div className="text-lg font-semibold text-green-700">
-              {formatValuation(stock.buy_below_price)}
+              {range ? `${formatCurrency(range.strong)} – ${formatCurrency(range.top)}` : formatValuation(stock.buy_below_price)}
             </div>
           </div>
           <div>
-            <div className="text-sm text-gray-500">Margin of Safety</div>
-            <div className={`text-lg font-semibold ${stock.has_margin_of_safety ? 'text-green-700' : 'text-orange-600'}`}>
-              {stock.margin_of_safety != null ? `${(stock.margin_of_safety * 100).toFixed(0)}%` : 'Not valued'}
+            <div className="text-sm text-gray-500">Paid per €1 of value</div>
+            <div className={`text-lg font-semibold ${costColor(stock)}`}>
+              {formatCost(costPerOne(stock))}
             </div>
           </div>
           <div>
@@ -684,6 +669,11 @@ export default async function DataPage({ params }: PageProps) {
 }
 
 // Simple number formatter
+function fmtDollars(value: unknown): string {
+  const text = fmtNum(value)
+  return text === 'N/A' ? text : text.startsWith('-') ? `−$${text.slice(1)}` : `$${text}`
+}
+
 function fmtNum(value: unknown): string {
   if (value == null) return 'N/A'
   const n = Number(value)

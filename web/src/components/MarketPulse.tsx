@@ -106,7 +106,7 @@ export function MarketPulse({ analyses }: MarketPulseProps) {
 
           {/* MoS Count */}
           <div>
-            <p className="text-xs text-gray-400 mb-2">Margin of Safety</p>
+            <p className="text-xs text-gray-400 mb-2">Cheap enough to buy</p>
             <div>
               <span className="text-lg font-bold text-gray-900">{mosCount}</span>
               <span className="text-sm text-gray-400">/{analyses.length}</span>

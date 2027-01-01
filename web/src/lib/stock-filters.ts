@@ -4,6 +4,7 @@
  */
 
 import { DOUBLER_RETURN, hasDoublerFigures, returnDoubts, VERDICT_PRIORITY, type ListStock, type QualityGrade } from '../types/mosee.ts'
+import { costPerOne } from './buy-range.ts'
 import { CAP_SIZES, capSizeLabel } from './cap-size.ts'
 import { searchStocksAndIndustries } from './search.ts'
 import { known, sectorOf } from './sectors.ts'
@@ -19,7 +20,7 @@ export interface Limits {
   grade: QualityGrade | '' // or better
   returns: number | null // at least, % a year
   confidence: number | null // at least
-  mos: number | null // at most, price as % of the cautious value
+  mos: number | null // at most, cents paid for each 1 of middle value
 }
 
 /** Several choices may be picked in each; an empty list means any. */
@@ -53,7 +54,7 @@ export const STEPS: Record<NumberLimit, number[]> = {
   mosee: [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 5],
   returns: [5, 10, 15, 20, 25, 30],
   confidence: [50, 60, 70, 80, 90],
-  mos: [50, 70, 80, 100, 150, 200],
+  mos: [35, 50, 75, 100, 150],
 }
 
 /** The grade a stock must reach. F or better would be every graded stock. */
@@ -174,7 +175,7 @@ const reaches: Record<NumberLimit, (s: ListStock, limit: number) => boolean> = {
   returns: (s, limit) => s.implied_annual_return != null && s.implied_annual_return >= limit / 100,
   confidence: (s, limit) => s.confidence_score != null && s.confidence_score >= limit,
   // Below zero means a negative value, which is not a low price.
-  mos: (s, limit) => s.margin_of_safety != null && s.margin_of_safety >= 0 && s.margin_of_safety <= limit / 100,
+  mos: (s, limit) => (costPerOne(s) ?? Infinity) <= limit / 100,
 }
 
 const choiceOf: Record<Choice, (s: ListStock) => string | null> = {
@@ -227,9 +228,13 @@ export interface FilterResult<T> {
   checks: { other: number; reasons: [string, number][] } | null
 }
 
-/** Every stock that passes, and in the same pass the count beside every option. */
-export function applyFilters<T extends ListStock>(stocks: T[], filters: Filters): FilterResult<T> {
-  const found = searchStocksAndIndustries(stocks, filters.q)
+/**
+ * Every stock that passes, and in the same pass the count beside every option. `meant` are the
+ * tickers Yahoo gives for a search that is not in our list, such as the German code NOV1.
+ */
+export function applyFilters<T extends ListStock>(stocks: T[], filters: Filters, meant: string[] = []): FilterResult<T> {
+  const named = searchStocksAndIndustries(stocks, filters.q)
+  const found = named.length > 0 ? named : stocks.filter(stock => meant.includes(stock.ticker.toUpperCase()))
   const others = otherTests(filters)
   const tests = [...others, ...limitTests(filters)]
   const returnLimit = hasReturnLimit(filters)

@@ -10,7 +10,8 @@ import { PickButton } from '@/components/PickButton'
 import { StockRowCard, type RowFigure } from '@/components/StockRowCard'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
-import { DOUBLER_RETURN, formatCurrency, formatMosee, formatMoS, formatPercent, moseeColor, type StockRow } from '@/types/mosee'
+import { costColor, costPerOne, formatCost } from '@/lib/buy-range'
+import { DOUBLER_RETURN, formatCurrency, formatMosee, formatPercent, moseeColor, type StockRow } from '@/types/mosee'
 
 const STALE_DAYS = 45
 const OWN_COLUMNS: SortField[] = ['implied_return', 'confidence']
@@ -48,11 +49,10 @@ function mobileFigures(stock: StockRow, fallen: boolean): RowFigure[] {
     ]
   }
   const doubles = stock.implied_annual_return != null && stock.implied_annual_return >= DOUBLER_RETURN
-  const cheap = stock.margin_of_safety != null && stock.margin_of_safety <= 1
   return [
     { label: 'MOSEE', value: formatMosee(stock.mosee_score), className: moseeColor(stock.mosee_score, stock.verdict, stock.quality_grade) },
     { label: 'Return/yr', value: stock.implied_annual_return != null ? formatPercent(stock.implied_annual_return) : '—', className: doubles ? 'font-medium text-green-600' : undefined },
-    { label: 'MoS', value: formatMoS(stock.margin_of_safety), className: cheap ? 'font-medium text-green-600' : 'text-orange-500' },
+    { label: 'Per €1', value: formatCost(costPerOne(stock)), className: costColor(stock) },
     { label: 'Fair value', value: stock.valuation_base != null ? formatCurrency(stock.valuation_base) : '—' },
     { label: 'Confidence', value: stock.confidence_score != null ? stock.confidence_score.toFixed(0) : '—' },
     analysed,
@@ -82,7 +82,7 @@ function Screener({ firstStocks, total, query }: ScreenerClientProps & { query: 
         <MobileSort
           options={fallen
             ? [['qc_low', 'QC score'], ['qc_drawdown', 'Drawdown'], ['confidence', 'Confidence'], ['quality', 'Quality']]
-            : [['mosee', 'MOSEE score'], ['implied_return', 'Return per year'], ['mos', 'Margin of safety'], ['confidence', 'Confidence'], ['verdict', 'Verdict'], ['quality', 'Quality'], ['ticker', 'Ticker'], ['analysis_date', 'Date analysed']]}
+            : [['mosee', 'MOSEE score'], ['implied_return', 'Return per year'], ['mos', 'You pay per €1'], ['confidence', 'Confidence'], ['verdict', 'Verdict'], ['quality', 'Quality'], ['ticker', 'Ticker'], ['analysis_date', 'Date analysed']]}
           view={view}
         />
         <div className="md:hidden divide-y divide-gray-200">
@@ -106,7 +106,7 @@ function Screener({ firstStocks, total, query }: ScreenerClientProps & { query: 
                     {renderSortHeader('mosee', 'MOSEE')}
                     {renderSortHeader('fair_value', 'Fair Value')}
                     {renderSortHeader('implied_return', 'Implied Return/yr')}
-                    {renderSortHeader('mos', 'MoS')}
+                    {renderSortHeader('mos', 'Per €1')}
                   </>
                 )}
                 {renderSortHeader('confidence', 'Confidence')}
@@ -202,8 +202,8 @@ function Screener({ firstStocks, total, query }: ScreenerClientProps & { query: 
                           )}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-sm">
-                          <span className={stock.margin_of_safety != null && stock.margin_of_safety <= 1 ? 'text-green-600 font-medium' : 'text-orange-500'}>
-                            {formatMoS(stock.margin_of_safety)}
+                          <span className={costColor(stock)}>
+                            {formatCost(costPerOne(stock))}
                           </span>
                         </td>
                       </>

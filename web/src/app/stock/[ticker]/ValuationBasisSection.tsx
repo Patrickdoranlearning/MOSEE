@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  formatCount,
   formatCurrency,
   StockAnalysis,
   YearByYearRow,
@@ -40,6 +41,12 @@ export function CollapsibleSection({
   )
 }
 
+function formatInput(name: string, value: number): string {
+  if (/years|points/i.test(name)) return String(value)
+  if (/shares/i.test(name)) return formatCount(value)
+  return Math.abs(value) < 1 ? `${(value * 100).toFixed(1)}%` : formatCurrency(value)
+}
+
 export function InputsTable({ inputs }: { inputs: Record<string, number | string> }) {
   return (
     <div className="mt-3 bg-blue-50 rounded-lg p-3">
@@ -53,11 +60,7 @@ export function InputsTable({ inputs }: { inputs: Record<string, number | string
               {key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
             </div>
             <div className="text-sm font-medium text-blue-900">
-              {typeof val === 'number'
-                ? Math.abs(val) < 1
-                  ? `${(val * 100).toFixed(1)}%`
-                  : formatCurrency(val)
-                : val}
+              {typeof val === 'number' ? formatInput(key, val) : val}
             </div>
           </div>
         ))}
@@ -414,21 +417,21 @@ export function ValuationBasisSection({ stock }: ValuationBasisSectionProps) {
         {/* Individual valuation method breakdowns */}
         {valuationBasis?.pad && (
           <ValuationMethodBreakdown
-            title="PAD Valuation (Compound Growth)"
+            title="Ten years of profit (not used in the rating)"
             breakdown={valuationBasis.pad as ValuationBreakdown}
           />
         )}
 
         {valuationBasis?.dcf && (
           <ValuationMethodBreakdown
-            title="DCF Valuation (Linear Regression)"
+            title="Ten years of cash (not used in the rating)"
             breakdown={valuationBasis.dcf as ValuationBreakdown}
           />
         )}
 
         {valuationBasis?.pad_dividend && (
           <ValuationMethodBreakdown
-            title="PAD Dividend Valuation"
+            title="Ten years of dividends (not used in the rating)"
             breakdown={valuationBasis.pad_dividend as ValuationBreakdown}
           />
         )}

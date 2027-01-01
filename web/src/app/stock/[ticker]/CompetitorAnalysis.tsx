@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { VerdictBadge } from '@/components/VerdictBadge'
 import { QualityBadge } from '@/components/QualityBadge'
 import type { StockAnalysis } from '@/types/mosee'
-import { formatCurrency, formatMosee, formatValuation, formatMoS, insurerCaveat, isInsurer, isMoseeWarned } from '@/types/mosee'
+import { costPerOne, formatCost } from '@/lib/buy-range'
+import { formatCurrency, formatMosee, formatValuation, insurerCaveat, isMoseeWarned } from '@/types/mosee'
 
 interface CompetitorAnalysisProps {
   stock: StockAnalysis
@@ -84,7 +85,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
   // Compute mosee scores for ranking
   const moseeScores = allCompanies.map(s => safeNum(s.mosee_score))
   const qualityScores = allCompanies.map(s => safeNum(s.quality_score))
-  const mosValues = allCompanies.map(s => safeNum(s.margin_of_safety))
+  const mosValues = allCompanies.map(s => costPerOne(s))
   const roeValues = allCompanies.map(s => safeNum(metrics(s).roe))
   const roicValues = allCompanies.map(s => safeNum(metrics(s).roic))
   const peValues = allCompanies.map(s => safeNum(metrics(s).pe_ratio))
@@ -95,8 +96,8 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
 
   const moseeRanks = rankDesc(moseeScores)
   const qualityRanks = rankDesc(qualityScores)
-  // Lower MoS ratio = more undervalued. Insurers are not ranked on it: see insurerCaveat.
-  const mosRanks = isInsurer(stock.industry) ? mosValues.map(() => null) : rankAsc(mosValues)
+  // Less paid for each 1 of value is better. Insurers have no such figure: see insurerCaveat.
+  const mosRanks = rankAsc(mosValues)
   const caveat = allCompanies.map(s => insurerCaveat(s.all_metrics)).find(Boolean)
   const roeRanks = rankDesc(roeValues)
   const roicRanks = rankDesc(roicValues)
@@ -187,13 +188,13 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
                 format={(v) => formatMosee(v)}
               />
 
-              {/* Margin of Safety */}
+              {/* What you pay for each 1 of value */}
               <ComparisonRow
-                label="MoS Ratio"
+                label="Price per €1 of value"
                 values={mosValues}
                 ranks={mosRanks}
                 total={total}
-                format={(v) => formatMoS(v)}
+                format={(v) => formatCost(v)}
               />
 
               {/* Fair Value */}
@@ -292,7 +293,7 @@ export function CompetitorAnalysis({ stock, peers }: CompetitorAnalysisProps) {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           <RankCard label="MOSEE Score" rank={moseeRanks[0]} total={total} />
           <RankCard label="Quality" rank={qualityRanks[0]} total={total} />
-          <RankCard label="MoS (Value)" rank={mosRanks[0]} total={total} />
+          <RankCard label="Price for Value" rank={mosRanks[0]} total={total} />
           <RankCard label="ROE" rank={roeRanks[0]} total={total} />
           <RankCard label="ROIC" rank={roicRanks[0]} total={total} />
           <RankCard label="P/E (Cheapness)" rank={peRanks[0]} total={total} />

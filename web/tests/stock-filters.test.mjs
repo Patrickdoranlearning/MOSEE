@@ -20,7 +20,7 @@ const tickers = (stocks, over) => applyFilters(stocks, filters(over)).matches.ma
 test('limits include their own edge, and a missing figure never passes', () => {
   const stocks = [stock('AT', { mosee_score: 1.5 }), stock('UNDER', { mosee_score: 1.49 }), stock('NONE', { mosee_score: null })]
   assert.deepEqual(tickers(stocks, { mosee: 1.5 }), ['AT'])
-  assert.deepEqual(tickers([stock('AT', { margin_of_safety: 0.7 }), stock('OVER', { margin_of_safety: 0.71 }), stock('NEG', { margin_of_safety: -1 }), stock('NONE', { margin_of_safety: null })], { mos: 70 }), ['AT'])
+  assert.deepEqual(tickers([stock('AT', { valuation_base: 20 }), stock('OVER', { valuation_base: 19.9 }), stock('NEG', { valuation_base: -1 }), stock('NONE', { valuation_base: null })], { mos: 50 }), ['AT'])
   assert.deepEqual(tickers([stock('NONE', { confidence_score: null }), stock('AT', { confidence_score: 50 })], { confidence: 50 }), ['AT'])
 })
 
@@ -165,4 +165,12 @@ test('every count is what choosing that option gives', () => {
     for (const step of STEPS.returns) assert.equal(count('returnsOther', step), size({ ...base, returns: step, held: !base.held }))
     if (checks) assert.equal(checks.other, size({ ...base, held: !base.held }))
   }
+})
+
+test('a German code finds the stock Yahoo says it is, only when the list has no match itself', () => {
+  const stocks = [stock('NVO'), stock('NOV'), stock('OTHER')]
+  const found = (q, meant) => applyFilters(stocks, filters({ q }), meant).matches.map(s => s.ticker)
+  assert.deepEqual(found('NOV1', ['NVO', 'NOV.DE']), ['NVO'])
+  assert.deepEqual(found('NOV1'), [])
+  assert.deepEqual(found('OTHER', ['NVO']), ['OTHER'])
 })

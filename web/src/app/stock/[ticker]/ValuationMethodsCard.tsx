@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { costPerOne, formatCost } from '@/lib/buy-range'
 import {
+  formatCount,
   formatCurrency,
-  formatMosee,
-  formatMoS,
   StockAnalysis,
   VerdictRationale,
   ValuationRangeDetail,
@@ -13,7 +13,6 @@ import {
   ValuationBreakdown,
   BookValueBreakdown,
   insurerCaveat,
-  rescaleMosee,
 } from '@/types/mosee'
 import {
   InputsTable,
@@ -28,12 +27,13 @@ import {
 
 interface MethodData {
   key: string
+  /** Which explanation in HOW. */
+  kind: string
   displayName: string
+  /** The rating's own middle value uses this method. */
+  used: boolean
   // Dollar values
-  intrinsicValueTotal: number | null // total company value
   intrinsicValuePerShare: number | null
-  impliedMarketCap: number | null
-  upsidePercent: number | null
   // Range (from valuation_range_details if available)
   conservative: number | null
   base: number | null
@@ -41,9 +41,10 @@ interface MethodData {
   conservativeMcap: number | null
   baseMcap: number | null
   optimisticMcap: number | null
-  // Scores
-  mos: number | null
-  mosee: number | null
+  /** What is paid for each 1 of this method's value. */
+  cost: number | null
+  /** The engine held its values down to 50 times earnings. */
+  capped: boolean
   confidence: string | null
   // Key inputs summary
   keyInputs: string | null
@@ -71,12 +72,13 @@ function pctColor(val: number | null): string {
   return 'text-orange-500'
 }
 
-function mosColor(mos: number | null): string {
-  if (mos == null || !isFinite(mos)) return 'text-gray-500'
-  if (mos < 0.5) return 'text-green-600'
-  if (mos < 0.70) return 'text-emerald-600'
-  if (mos < 1.0) return 'text-yellow-600'
-  return 'text-red-600'
+/** How each method works, in plain words. */
+const HOW: Record<string, string> = {
+  pad: 'Profit a share times a fair price for that profit: 15 times, adjusted for quality and growth.',
+  dcf: 'All the cash the company should make from now on, in today’s money.',
+  book: 'What the company owns minus what it owes, times more or less for how well it uses it.',
+  [INSURER_METHOD]: 'What the company owns minus what it owes, times more or less for how well it uses it.',
+  'owner earnings (buffett)': 'The cash an owner could take out each year, at the return MOSEE asks for.',
 }
 
 // ============================================================================
@@ -120,64 +122,32 @@ function MethodCard({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-4">
-            {method.mos != null && (
-              <div className="text-right">
-                <div className="text-xs text-gray-500">MoS</div>
-                <div className={`text-sm font-bold ${isUnchecked ? 'text-gray-900' : mosColor(method.mos)}`}>
-                  {formatMoS(method.mos)}
-                </div>
-              </div>
-            )}
-            {method.mosee != null && isFinite(method.mosee) && (
-              <div className="text-right">
-                <div className="text-xs text-gray-500">MOSEE</div>
-                <div className="text-sm font-bold text-gray-900">{formatMosee(method.mosee)}</div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Value & Market Cap row (always visible) ── */}
-        {hasValue ? (
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <div>
-              <span className="text-xs text-gray-500">Intrinsic Value: </span>
-              <span className="text-lg font-bold text-gray-900">
-                {formatCurrency(method.intrinsicValuePerShare)}
-              </span>
-              <span className="text-sm text-gray-500">/share</span>
+          {method.used && method.cost !== null && (
+            <div className="text-right shrink-0">
+              <div className="text-xs text-gray-500">Per €1 of value</div>
+              <div className="text-sm font-bold text-gray-900">{formatCost(method.cost)}</div>
             </div>
-            {method.impliedMarketCap != null && (
-              <div>
-                <span className="text-xs text-gray-500">Implied Mkt Cap: </span>
-                <span className="text-sm font-semibold text-gray-800">
-                  {formatCurrency(method.impliedMarketCap)}
-                </span>
-                {method.upsidePercent != null && (
-                  <span className={`ml-1 text-sm font-semibold ${isUnchecked ? 'text-gray-600' : pctColor(method.upsidePercent)}`}>
-                    ({formatPct(method.upsidePercent)})
-                  </span>
-                )}
-              </div>
-            )}
-            {currentPrice != null && method.intrinsicValuePerShare != null && (
-              <div className="text-xs text-gray-400">
-                vs current {formatCurrency(currentPrice)}/share
-              </div>
-            )}
+          )}
+        </div>
+        <p className="mb-2 text-sm text-gray-600">{HOW[method.kind]}</p>
+
+        {/* ── Value row (always visible) ── */}
+        {!method.used ? (
+          <div className="text-sm text-gray-500">Not used in this rating: there was not enough, or not steady enough, data for it.</div>
+        ) : hasValue ? (
+          <div>
+            <span className="text-lg font-bold text-gray-900">{formatCurrency(method.intrinsicValuePerShare)}</span>
+            <span className="text-sm text-gray-500"> a share{currentPrice != null && `, against a price of ${formatCurrency(currentPrice)}`}</span>
           </div>
         ) : (
-          <div className="text-sm text-gray-400">
-            Insufficient data for this valuation method
-          </div>
+          <div className="text-sm text-gray-500">This method finds no value here.</div>
         )}
 
         {/* ── 3-scenario row (when range details exist) ── */}
         {hasRange && (
           <div className="grid grid-cols-3 gap-3 mt-3">
             <ScenarioBox
-              label="Conservative"
+              label="Cautious"
               perShare={method.conservative!}
               mcap={method.conservativeMcap}
               marketCap={marketCap}
@@ -185,7 +155,7 @@ function MethodCard({
               color="red"
             />
             <ScenarioBox
-              label="Base"
+              label="Middle"
               perShare={method.base!}
               mcap={method.baseMcap}
               marketCap={marketCap}
@@ -217,6 +187,11 @@ function MethodCard({
           <h4 className="text-sm font-bold text-gray-800 mb-3">
             How We Calculated: {method.displayName}
           </h4>
+          {method.capped && (
+            <p className="mb-3 text-sm text-gray-700">
+              The steps below give more than the values above. MOSEE never counts a company as worth more than 50 times its yearly profit (35 for the cautious value, 65 for the optimistic), so it held them down.
+            </p>
+          )}
           <DrillDown method={method} />
         </div>
       )}
@@ -245,9 +220,9 @@ function ScenarioBox({
   const upside = mcap != null && marketCap ? ((mcap - marketCap) / marketCap) * 100 : null
 
   return (
-    <div className={`${bg} rounded-lg p-2.5 text-center`}>
+    <div className={`${bg} rounded-lg px-1 py-2.5 text-center`}>
       <div className={`text-xs font-medium ${labelColor}`}>{label}</div>
-      <div className={`text-sm font-bold ${text}`}>{formatCurrency(perShare)}/sh</div>
+      <div className={`text-sm font-bold ${text}`}>{formatCurrency(perShare)}</div>
       {mcap != null && (
         <div className="text-xs text-gray-600">{formatCurrency(mcap)}</div>
       )}
@@ -330,7 +305,7 @@ function PADDrillDown({
   // Build inputs from range detail assumptions (the intelligence engine inputs)
   const rangeInputs: Record<string, number | string> = {}
   if (assumptions.eps != null) rangeInputs['EPS'] = `$${(assumptions.eps as number).toFixed(2)}`
-  if (assumptions.industry_pe != null) rangeInputs['Industry P/E'] = `${assumptions.industry_pe}x`
+  if (assumptions.industry_pe != null) rangeInputs['Starting P/E'] = `${assumptions.industry_pe}x`
   if (assumptions.quality_score != null) rangeInputs['Quality Score'] = (assumptions.quality_score as number).toFixed(0)
   if (assumptions.quality_multiple != null) rangeInputs['Quality Multiple'] = `${assumptions.quality_multiple}x`
   if (assumptions.growth_rate != null) rangeInputs['Growth Rate'] = `${((assumptions.growth_rate as number) * 100).toFixed(1)}%`
@@ -347,8 +322,12 @@ function PADDrillDown({
       {basisData && (
         <div className="border border-gray-200 rounded-lg p-4 bg-white">
           <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
-            Earnings Projections (PAD — Compound Growth)
+            Ten years of profit
           </div>
+          <p className="text-sm text-gray-600">
+            A separate sum, for comparison only. It stops after ten years and counts nothing after that, so it comes out
+            lower than the value above. The rating does not use it.
+          </p>
           <InputsTable inputs={basisData.inputs} />
           <YearByYearTable rows={basisData.year_by_year} cashFlowLabel="Projected Cash Flow" />
           <TotalPVBadge value={basisData.total_present_value} />
@@ -379,7 +358,7 @@ function DCFDrillDown({
   if (assumptions.discount_rate != null) rangeInputs['Discount Rate'] = assumptions.discount_rate as number
   if (assumptions.terminal_growth != null) rangeInputs['Terminal Growth'] = assumptions.terminal_growth as number
   if (assumptions.years != null) rangeInputs['Projection Years'] = assumptions.years as number
-  if (assumptions.shares_outstanding != null) rangeInputs['Shares Outstanding'] = formatCurrency(assumptions.shares_outstanding as number)
+  if (assumptions.shares_outstanding != null) rangeInputs['Shares Outstanding'] = formatCount(assumptions.shares_outstanding as number)
 
   const scenarioOrder = ['conservative', 'base', 'optimistic'] as const
   const scenarioColors: Record<string, string> = {
@@ -594,129 +573,61 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
         ? stock.market_cap / stock.current_price
         : null
 
-  // ── Build unified method data from all available sources ──
-  const methods: MethodData[] = []
-
-  // 1. PAD (Primary)
   const padBasis = valuationBasis?.pad as ValuationBreakdown | undefined
-  const padRange = rangeLookup['quality-adjusted p/e'] || null
-  const padTotal = padBasis?.total_present_value ?? null
-  const padPerShare = padTotal && sharesOutstanding ? padTotal / sharesOutstanding : padRange?.base ?? null
-  const padMcap = padPerShare && sharesOutstanding ? padPerShare * sharesOutstanding : padTotal
-  methods.push(buildMethod({
-    key: padRange ? 'quality-adjusted p/e' : 'pad',
-    displayName: 'PAD (Quality-Adjusted P/E)',
-    totalValue: padTotal,
-    perShareValue: padPerShare,
-    mcap: padMcap,
-    marketCap: stock.market_cap,
-    sharesOutstanding,
-    mos: stock.pad_mos,
-    mosee: rescaleMosee(stock.pad_mosee),
-    rangeDetail: padRange,
-    basisData: padBasis ?? null,
-    bookData: null,
-    keyInputsSummary: buildKeyInputs(padBasis?.inputs, padRange?.assumptions),
-  }))
-
-  // 2. DCF
   const dcfBasis = valuationBasis?.dcf as ValuationBreakdown | undefined
-  const dcfRange = rangeLookup['dcf'] || null
-  const dcfTotal = dcfBasis?.total_present_value ?? null
-  const dcfPerShare = dcfTotal && sharesOutstanding ? dcfTotal / sharesOutstanding : dcfRange?.base ?? null
-  const dcfMcap = dcfPerShare && sharesOutstanding ? dcfPerShare * sharesOutstanding : dcfTotal
-  methods.push(buildMethod({
-    key: dcfRange ? 'dcf' : 'dcf',
-    displayName: 'DCF (Discounted Cash Flow)',
-    totalValue: dcfTotal,
-    perShareValue: dcfPerShare,
-    mcap: dcfMcap,
-    marketCap: stock.market_cap,
-    sharesOutstanding,
-    mos: stock.dcf_mos,
-    mosee: rescaleMosee(stock.dcf_mosee),
-    rangeDetail: dcfRange,
-    basisData: dcfBasis ?? null,
-    bookData: null,
-    keyInputsSummary: buildKeyInputs(dcfBasis?.inputs, dcfRange?.assumptions),
-  }))
-
-  // 3. Book Value
   const bookBasis = valuationBasis?.book_value as BookValueBreakdown | undefined
-  const bookRange = rangeLookup['quality-adjusted book value'] || null
-  const bookTotal = bookBasis?.latest?.book_value ?? null
-  const bookPerShare = bookTotal && sharesOutstanding ? bookTotal / sharesOutstanding : bookRange?.base ?? null
-  const bookMcap = bookPerShare && sharesOutstanding ? bookPerShare * sharesOutstanding : bookTotal
-  methods.push(buildMethod({
-    key: bookRange ? 'quality-adjusted book value' : 'book',
-    displayName: 'Book Value',
-    totalValue: bookTotal,
-    perShareValue: bookPerShare,
-    mcap: bookMcap,
-    marketCap: stock.market_cap,
-    sharesOutstanding,
-    mos: stock.book_mos,
-    mosee: rescaleMosee(stock.book_mosee),
-    rangeDetail: bookRange,
-    basisData: null,
-    bookData: bookBasis ?? null,
-    keyInputsSummary: bookRange
-      ? buildKeyInputs(null, bookRange.assumptions)
-      : bookBasis?.latest
-        ? `Assets: ${formatCurrency(bookBasis.latest.total_assets)} - Liabilities: ${formatCurrency(bookBasis.latest.total_liabilities)}`
-        : null,
-  }))
-
-  // Insurers have this one method and none of the others
   const insurerRange = rangeLookup[INSURER_METHOD] || null
-  if (insurerRange) {
-    methods.push(buildMethod({
-      key: INSURER_METHOD,
-      displayName: 'Book Value and Return on Equity',
-      totalValue: null,
-      perShareValue: insurerRange.base,
-      mcap: sharesOutstanding ? insurerRange.base * sharesOutstanding : null,
-      marketCap: stock.market_cap,
-      sharesOutstanding,
-      mos: stock.margin_of_safety,
-      mosee: null,
-      rangeDetail: insurerRange,
-      basisData: null,
-      bookData: null,
-      keyInputsSummary: null,
-    }))
-  }
-
-  // 4. Owner Earnings (only from range details)
   const oeRange = rangeLookup['owner earnings (buffett)'] || null
-  if (oeRange) {
-    methods.push(buildMethod({
-      key: 'owner earnings (buffett)',
-      displayName: 'Owner Earnings (Buffett)',
-      totalValue: null,
-      perShareValue: oeRange.base,
-      mcap: oeRange.base && sharesOutstanding ? oeRange.base * sharesOutstanding : null,
-      marketCap: stock.market_cap,
-      sharesOutstanding,
-      mos: null,
-      mosee: null,
-      rangeDetail: oeRange,
+
+  const eps = typeof allMetrics.eps === 'number' ? allMetrics.eps : 0
+  const build = (kind: string, displayName: string, range: ValuationRangeDetail | null, more: Partial<MethodData> = {}): MethodData => {
+    const total = (value: number | undefined) => (value != null && sharesOutstanding ? value * sharesOutstanding : null)
+    return {
+      key: range?.method.toLowerCase() ?? kind,
+      kind,
+      displayName,
+      used: range !== null,
+      intrinsicValuePerShare: range?.base ?? null,
+      conservative: range?.conservative ?? null,
+      base: range?.base ?? null,
+      optimistic: range?.optimistic ?? null,
+      conservativeMcap: total(range?.conservative),
+      baseMcap: total(range?.base),
+      optimisticMcap: total(range?.optimistic),
+      // An insurer's value carries a caveat, so it is not turned into a price for value.
+      cost: kind !== INSURER_METHOD && range ? costPerOne({ ...stock, valuation_base: range.base }) : null,
+      // MAX_PE_CAP in MOSEE/valuation_range.py: 50 times a share's profit, 35 for the cautious value
+      // and 65 for the optimistic. Values are saved to the cent.
+      capped: range !== null && eps > 0 && [[range.conservative, 35], [range.base, 50], [range.optimistic, 65]].some(([value, most]) => value.toFixed(2) === (eps * most).toFixed(2)),
+      confidence: range?.confidence ?? null,
+      keyInputs: buildKeyInputs(range?.assumptions),
       basisData: null,
       bookData: null,
-      keyInputsSummary: buildKeyInputs(null, oeRange.assumptions),
-    }))
+      rangeDetail: range,
+      ...more,
+    }
   }
+  const methods: MethodData[] = [
+    build('pad', 'PAD', rangeLookup['quality-adjusted p/e'] || null, { basisData: padBasis ?? null }),
+    build('dcf', 'DCF', rangeLookup['dcf'] || null, { basisData: dcfBasis ?? null }),
+    build('book', 'Book value', rangeLookup['quality-adjusted book value'] || null, { bookData: bookBasis ?? null }),
+    // Insurers have this one method and none of the others
+    ...(insurerRange ? [build(INSURER_METHOD, 'Book value and return on equity', insurerRange)] : []),
+    ...(oeRange ? [build('owner earnings (buffett)', 'Owner earnings', oeRange)] : []),
+  ]
 
   // Filter out methods with zero data
   const visibleMethods = methods.filter(
-    (m) => m.intrinsicValuePerShare != null || m.mos != null || m.basisData != null || m.bookData != null || m.rangeDetail != null
+    (m) => m.basisData != null || m.bookData != null || m.rangeDetail != null
   )
+
+  const usedCount = visibleMethods.filter(method => method.used).length
 
   if (visibleMethods.length === 0) {
     const rationale = allMetrics.verdict_rationale as VerdictRationale | undefined
     return (
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Valuation Methods Comparison</h2>
+        <h2 className="text-xl font-bold text-gray-900 mb-4">How the value is worked out</h2>
         <p className="text-sm text-gray-500">{rationale?.summary || 'Not valued'}</p>
       </div>
     )
@@ -724,9 +635,12 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <h2 className="text-xl font-bold text-gray-900 mb-1">Valuation Methods Comparison</h2>
+      <h2 className="text-xl font-bold text-gray-900 mb-1">How the value is worked out</h2>
       <p className="text-sm text-gray-500 mb-2">
-        How we valued this company using {visibleMethods.length} {visibleMethods.length === 1 ? 'method' : 'methods'}. Click any method to see the full calculation.
+        {usedCount > 1 ? (<>
+          MOSEE values the company in {usedCount} ways and blends them. The <strong>middle value</strong> is an average, in which the
+          surer methods count more. The <strong>cautious value</strong> is the lowest one that any trusted method gives. Tap a method to see its sums.
+        </>) : 'Tap a method to see its sums.'}
       </p>
 
       {insurerCaveat(allMetrics) && (
@@ -739,7 +653,7 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
           <div>Current Price: <span className="font-semibold text-gray-900">{formatCurrency(stock.current_price)}</span></div>
           <div>Market Cap: <span className="font-semibold text-gray-900">{formatCurrency(stock.market_cap)}</span></div>
           {sharesOutstanding && (
-            <div>Shares: <span className="font-semibold text-gray-900">{formatCurrency(sharesOutstanding)}</span></div>
+            <div>Shares: <span className="font-semibold text-gray-900">{formatCount(sharesOutstanding)}</span></div>
           )}
         </div>
       )}
@@ -765,65 +679,9 @@ export function ValuationMethodsCard({ stock }: ValuationMethodsCardProps) {
 // Builder helpers
 // ============================================================================
 
-function buildMethod(opts: {
-  key: string
-  displayName: string
-  totalValue: number | null
-  perShareValue: number | null
-  mcap: number | null
-  marketCap: number | null
-  sharesOutstanding: number | null
-  mos: number | null
-  mosee: number | null
-  rangeDetail: ValuationRangeDetail | null
-  basisData: ValuationBreakdown | null
-  bookData: BookValueBreakdown | null
-  keyInputsSummary: string | null
-}): MethodData {
-  const r = opts.rangeDetail
-  const sh = opts.sharesOutstanding
-  const mk = opts.marketCap
-
-  return {
-    key: opts.key,
-    displayName: opts.displayName,
-    intrinsicValueTotal: opts.totalValue,
-    intrinsicValuePerShare: opts.perShareValue,
-    impliedMarketCap: opts.mcap,
-    upsidePercent: opts.mcap != null && mk ? ((opts.mcap - mk) / mk) * 100 : null,
-    conservative: r?.conservative ?? null,
-    base: r?.base ?? null,
-    optimistic: r?.optimistic ?? null,
-    conservativeMcap: r?.conservative != null && sh ? r.conservative * sh : null,
-    baseMcap: r?.base != null && sh ? r.base * sh : null,
-    optimisticMcap: r?.optimistic != null && sh ? r.optimistic * sh : null,
-    mos: opts.mos,
-    mosee: opts.mosee,
-    confidence: r?.confidence ?? null,
-    keyInputs: opts.keyInputsSummary,
-    basisData: opts.basisData,
-    bookData: opts.bookData,
-    rangeDetail: opts.rangeDetail,
-  }
-}
-
-function buildKeyInputs(
-  basisInputs: Record<string, number | string> | null | undefined,
-  rangeAssumptions: Record<string, unknown> | null | undefined,
-): string | null {
+function buildKeyInputs(rangeAssumptions: Record<string, unknown> | null | undefined): string | null {
   const parts: string[] = []
 
-  // From basis inputs
-  if (basisInputs) {
-    const dr = basisInputs.discount_rate ?? basisInputs.risk_free_rate
-    if (dr != null) parts.push(`Discount: ${typeof dr === 'number' ? `${(dr * 100).toFixed(1)}%` : dr}`)
-    const tg = basisInputs.terminal_growth
-    if (tg != null) parts.push(`Terminal Growth: ${typeof tg === 'number' ? `${(tg * 100).toFixed(1)}%` : tg}`)
-    const yrs = basisInputs.years
-    if (yrs != null) parts.push(`${yrs}yr projection`)
-  }
-
-  // From range assumptions
   if (rangeAssumptions) {
     if (!parts.length && rangeAssumptions.discount_rate != null) {
       parts.push(`Discount: ${((rangeAssumptions.discount_rate as number) * 100).toFixed(1)}%`)

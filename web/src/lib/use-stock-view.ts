@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react'
 import { applyFilters, extraFields, isFiltered, NO_FILTERS, readFilters, sortFor, writeFilters, type Filters, type Limits } from '@/lib/stock-filters'
 import { bestFirst, isSortField, sortStocks, type Sort, type SortField } from '@/lib/stock-sort'
+import { searchStocksAndIndustries } from '@/lib/search'
+import { useMarketSearch } from '@/lib/use-market-search'
 import type { ListStock } from '@/types/mosee'
+
+const NO_TICKERS: string[] = []
 
 /**
  * Filters, sorting and page number all live in the web address, so Back returns to the same
@@ -66,7 +70,10 @@ export function useStockView<T extends ListStock>({ stocks, ready, query, defaul
   const address = query === reported ? written ?? query : query
 
   const { filters, filtered, chosenSort, chosenPage, chosenSize } = useMemo(() => readView(address), [address])
-  const result = useMemo(() => (ready ? applyFilters(stocks, filters) : null), [stocks, ready, filters])
+  const unknown = useMemo(() => ready && filters.q !== '' && searchStocksAndIndustries(stocks, filters.q).length === 0, [stocks, ready, filters.q])
+  const { market } = useMarketSearch(unknown ? filters.q : '', NO_TICKERS)
+  const meant = market.map(listing => listing.symbol.toUpperCase()).join(' ')
+  const result = useMemo(() => (ready ? applyFilters(stocks, filters, meant.split(' ')) : null), [stocks, ready, filters, meant])
   const sort = chosenSort ?? bestFirst(sortFor(filters) ?? defaultSort)
   const { field, direction } = sort
   // The first rows are the top of the unfiltered list in its default order. For any other
